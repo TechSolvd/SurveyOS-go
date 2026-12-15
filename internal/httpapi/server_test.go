@@ -52,7 +52,7 @@ func setup(t *testing.T, mfa bool) (*server, *fixture) {
 		Grants: []access.Grant{{OfficeID: office, OfficeName: "North", Role: "employee", Permission: "dashboard.read"}},
 	}}, sessions: make(map[[32]byte]bool)}
 	provider := authtest.Provider{Code: "ok", Identity: access.Identity{Issuer: f.Issuer, Subject: f.Subject, MFA: mfa}}
-	s, err := New(origin, provider, f, f)
+	s, err := New(origin, provider, f, f, f, f)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -216,5 +216,47 @@ func TestBrowserCallbackError(t *testing.T) {
 	h.ServeHTTP(w, r)
 	if w.Code != 401 || !strings.Contains(w.Body.String(), `href="/"`) || strings.Contains(w.Body.String(), "private") {
 		t.Fatalf("unsafe or unusable callback: %d %s", w.Code, w.Body.String())
+	}
+}
+
+func (*fixture) Members(context.Context, [32]byte, string) ([]access.Member, error) {
+	return nil, access.ErrForbidden
+}
+func (*fixture) Events(context.Context, [32]byte, string) ([]access.Event, error) {
+	return nil, access.ErrForbidden
+}
+func (*fixture) ChangeRoles(context.Context, [32]byte, access.ChangeRoles) (int64, error) {
+	return 0, access.ErrForbidden
+}
+func (*fixture) Failure(context.Context, access.Failure) error { return nil }
+
+func TestRoleBodyLimits(t *testing.T) {
+	h, f := setup(t, true)
+	f.Principal.Grants = []access.Grant{{OfficeID: office, Role: "administrator", Permission: "grants.manage"}}
+	raw := randomToken()
+	f.sessions[sha256.Sum256([]byte(raw))] = true
+	for _, tc := range []struct {
+		media, body string
+		want        int
+	}{
+		{"text/plain", `{"roles":[]}`, 415},
+		{"application/json", `{"roles":[]}` + strings.Repeat(" ", 4096), 413},
+		{"application/json", `{"roles":[],"\u0072oles":["employee"]}`, 400},
+		{"application/json", `{"roles":[]}`, 403}, // Valid input reaches the rejecting fixture.
+	} {
+		r := httptest.NewRequest("PUT", origin+"/api/v1/offices/"+office+"/members/"+office+"/roles", strings.NewReader(tc.body))
+		r.ContentLength = -1
+		r.TransferEncoding = []string{"chunked"}
+		r.AddCookie(&http.Cookie{Name: sessionCookie, Value: raw})
+		r.Header.Set("Origin", origin)
+		r.Header.Set("If-Match", `"1"`)
+		r.Header.Set("Idempotency-Key", office)
+		r.Header.Set("X-CSRF-Token", csrf(raw))
+		r.Header.Set("Content-Type", tc.media)
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		if w.Code != tc.want {
+			t.Errorf("%s %d bytes: got %d want %d", tc.media, len(tc.body), w.Code, tc.want)
+		}
 	}
 }

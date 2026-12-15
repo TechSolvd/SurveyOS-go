@@ -1,0 +1,81 @@
+package httpapi
+
+import (
+	"context"
+	"log"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/TechSolvd/SurveyOS-go/internal/access"
+	"github.com/google/uuid"
+)
+
+type Audit interface {
+	Failure(context.Context, access.Failure) error
+}
+
+type responseStatus struct {
+	http.ResponseWriter
+	status int
+}
+
+func (w *responseStatus) WriteHeader(status int) {
+	w.status = status
+	w.ResponseWriter.WriteHeader(status)
+}
+
+func localID(input string) string {
+	id, err := uuid.Parse(input)
+	if err != nil {
+		return ""
+	}
+	return id.String()
+}
+
+func (s *server) observe(r *http.Request, w *responseStatus) {
+	if w.status < 400 {
+		return
+	}
+	f := access.Failure{RequestID: w.Header().Get("X-Request-ID"), Outcome: "failed", Reason: "http_" + strconv.Itoa(w.status)}
+	if w.status == 401 || w.status == 403 {
+		f.Outcome = "denied"
+	}
+	switch r.URL.Path {
+	case "/auth/login", "/auth/callback":
+		f.Action = "session.open"
+	case "/api/v1/logout":
+		f.Action = "session.revoke"
+	case "/api/v1/me":
+		if token(r, sessionCookie) == "" {
+			return
+		}
+		f.Action = "session.read"
+	case "/api/v1/dashboard":
+		f.Action = "dashboard.read"
+	case "/api/v1/members":
+		f.Action = "grants.read"
+	case "/api/v1/audit":
+		f.Action = "audit.read"
+	default:
+		parts := strings.Split(r.URL.Path, "/")
+		if len(parts) != 8 || !strings.HasPrefix(r.URL.Path, "/api/v1/offices/") || parts[5] != "members" || parts[7] != "roles" {
+			return
+		}
+		f.Action = "grants.replace"
+		f.OfficeID = localID(parts[4])
+		f.TargetID = localID(parts[6])
+	}
+	if f.Action != "session.open" {
+		f.SessionHash = sessionHash(r)
+		if strings.HasSuffix(f.Action, ".read") && f.Action != "session.read" {
+			f.OfficeID = localID(r.URL.Query().Get("officeId"))
+		}
+	}
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 2*time.Second)
+	defer cancel()
+	if err := s.audit.Failure(ctx, f); err != nil {
+		log.Printf("failure audit unavailable request_id=%s", f.RequestID)
+	}
+}

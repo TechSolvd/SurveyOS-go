@@ -32,7 +32,7 @@ func TestEmployeeRoutes(t *testing.T) {
 			t.Error("missing CSP")
 		}
 	}
-	if _, err := New(t.Context(), Config{}, nil, nil, dist); err == nil {
-		t.Fatal("accepted missing session writer")
+	if _, err := New(t.Context(), Config{}, nil, dist); err == nil {
+		t.Fatal("accepted missing database")
 	}
 }

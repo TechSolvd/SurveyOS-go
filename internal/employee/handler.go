@@ -22,17 +22,19 @@ type Config struct {
 	ClientSecret string
 }
 
-// New requires the production session transaction implementation and a trusted
-// Vite distribution. The caller owns pool lifetime and HTTPS termination.
-func New(ctx context.Context, cfg Config, pool *pgxpool.Pool, sessions httpapi.Sessions, dist fs.FS) (http.Handler, error) {
-	if pool == nil || sessions == nil || dist == nil {
+// New wires the production adapters and trusted Vite distribution.
+// The caller owns pool lifetime and HTTPS termination.
+func New(ctx context.Context, cfg Config, pool *pgxpool.Pool, dist fs.FS) (http.Handler, error) {
+	if pool == nil || dist == nil {
 		return nil, errors.New("incomplete employee dependencies")
 	}
 	provider, err := kinde.New(ctx, cfg.Issuer, cfg.ClientID, cfg.ClientSecret, cfg.Origin+"/auth/callback")
 	if err != nil {
 		return nil, err
 	}
-	api, err := httpapi.New(cfg.Origin, provider, postgres.New(pool), sessions)
+	sessions := postgres.NewSessions(pool)
+	store := postgres.New(pool)
+	api, err := httpapi.New(cfg.Origin, provider, sessions, sessions, store, store)
 	if err != nil {
 		return nil, err
 	}

@@ -39,6 +39,8 @@ type server struct {
 	provider  access.Provider
 	directory Directory
 	sessions  Sessions
+	admin     Administration
+	audit     Audit
 	now       func() time.Time
 	handler   http.Handler
 	requests  *rate.Limiter
@@ -48,13 +50,13 @@ type server struct {
 }
 
 // New serves the employee API and fixed same-origin login routes behind TLS.
-func New(origin string, provider access.Provider, directory Directory, sessions Sessions) (*server, error) {
+func New(origin string, provider access.Provider, directory Directory, sessions Sessions, admin Administration, audit Audit) (*server, error) {
 	u, err := url.Parse(origin)
-	if err != nil || u.Scheme != "https" || u.Hostname() == "" || origin != "https://"+u.Host || provider == nil || directory == nil || sessions == nil {
+	if err != nil || u.Scheme != "https" || u.Hostname() == "" || origin != "https://"+u.Host || provider == nil || directory == nil || sessions == nil || admin == nil || audit == nil {
 		return nil, errors.New("invalid employee API configuration")
 	}
 	s := &server{
-		origin: origin, provider: provider, directory: directory, sessions: sessions,
+		origin: origin, provider: provider, directory: directory, sessions: sessions, admin: admin, audit: audit,
 		now: time.Now, pending: make(map[string]attempt),
 		requests: rate.NewLimiter(100, 200), logins: rate.NewLimiter(5, 20),
 	}
@@ -85,18 +87,33 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		fail(w, 429)
 		return
 	}
-	if len(r.RequestURI) > 8192 || r.ContentLength != 0 || len(r.TransferEncoding) > 0 {
+	out := &responseStatus{ResponseWriter: w}
+	defer s.observe(r, out)
+	w = out
+	put := r.Method == http.MethodPut
+	if len(r.RequestURI) > 8192 || r.ContentLength > 4096 || (!put && (r.ContentLength != 0 || len(r.TransferEncoding) > 0)) {
 		fail(w, 413)
 		return
 	}
 	origins := r.Header.Values("Origin")
-	if (len(origins) > 0 || r.Method == http.MethodPost) && (len(origins) != 1 || origins[0] != s.origin) {
+	if (len(origins) > 0 || put || r.Method == http.MethodPost) && (len(origins) != 1 || origins[0] != s.origin) {
 		fail(w, 403)
 		return
 	}
 	if r.URL.Path != "/auth/callback" && r.Header.Get("Sec-Fetch-Site") == "cross-site" {
 		fail(w, 403)
 		return
+	}
+	if put {
+		if len(r.Header.Values("X-CSRF-Token")) != 1 || r.Header.Get("X-CSRF-Token") == "" {
+			fail(w, 403)
+			return
+		}
+		if r.Header.Get("If-Match") == "" {
+			fail(w, 428)
+			return
+		}
+		r.Body = http.MaxBytesReader(w, r.Body, 4096)
 	}
 	s.handler.ServeHTTP(w, r)
 }
