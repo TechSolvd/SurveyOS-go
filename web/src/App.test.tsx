@@ -145,3 +145,136 @@ it("rejects a mismatched office response and never renders it as empty work", as
   await screen.findByRole("alert");
   expect(screen.queryByText(/no assigned work/i)).toBeNull();
 });
+
+const admin = { ...employee, offices: [{ ...north, permissions: ["grants.manage"] }] };
+const member = {
+  staffId: "00000000-0000-4000-8000-000000000007",
+  displayName: "Cal Test",
+  version: 7,
+  roles: ["employee"],
+};
+const members = () => Response.json([member]);
+const click = async (name: string) => fireEvent.click(await screen.findByRole("button", { name }));
+async function editRoles() {
+  await click("Manage roles");
+  await click("Edit Cal Test");
+}
+
+it("keeps administrative permissions in their own office and restricts the audit projection", async () => {
+  const { request } = start(
+    Response.json({
+      ...employee,
+      offices: [admin.offices[0], { ...south, permissions: ["audit.read"] }],
+    }),
+    members(),
+    Response.json([
+      {
+        id: "event",
+        occurredAt: "2026-01-15T15:00:00Z",
+        action: "session.revoked",
+        outcome: "success",
+        extra: "hidden field",
+      },
+    ]),
+  );
+  const offices = await screen.findByRole("combobox", { name: /office/i });
+  fireEvent.change(offices, { target: { value: north.id } });
+  await click("Manage roles");
+  await screen.findByText("Cal Test");
+  expect(screen.queryByText("Audit history")).toBeNull();
+  fireEvent.change(offices, { target: { value: south.id } });
+  await click("Audit history");
+  await screen.findByText("session.revoked");
+  expect(screen.queryByText(/hidden field|Cal Test|Manage roles/)).toBeNull();
+  expect(request.mock.calls.map(([path]) => path)).toEqual([
+    "/api/v1/me",
+    "/api/v1/members?officeId=" + north.id,
+    "/api/v1/audit?officeId=" + south.id,
+  ]);
+});
+
+it("confirms membership termination and revalidates the session after a write", async () => {
+  const { request } = start(
+    Response.json(admin),
+    members(),
+    Response.json({ version: 8 }),
+    failure(401),
+  );
+  await editRoles();
+  fireEvent.click(screen.getByLabelText("Employee"));
+  await click("End membership");
+  expect(request).toHaveBeenCalledTimes(2);
+  await click("Confirm end membership");
+  await screen.findByRole("link", { name: "Sign in" });
+  expect(request.mock.calls[2]?.[1]?.body).toBe('{"roles":[]}');
+  expect(screen.queryByText("Cal Test")).toBeNull();
+});
+
+it("preserves the exact role command and key on retry after an uncertain result", async () => {
+  const { request } = start(
+    Response.json(admin),
+    members(),
+    failure(503),
+    Response.json({ version: 8 }),
+    Response.json(admin),
+    Response.json([{ ...member, version: 8, roles: ["employee", "billing"] }]),
+  );
+  await editRoles();
+  fireEvent.click(screen.getByLabelText("Billing"));
+  await click("Save roles");
+  await click("Retry update");
+  await screen.findByText("Roles updated");
+  const [url, init] = request.mock.calls[2]!;
+  expect(url).toBe(`/api/v1/offices/${north.id}/members/${member.staffId}/roles`);
+  expect(init?.method).toBe("PUT");
+  const headers = new Headers(init?.headers);
+  expect(headers.get("x-csrf-token")).toBe(admin.csrfToken);
+  expect(headers.get("if-match")).toBe('"7"');
+  expect(headers.get("idempotency-key")).toMatch(/^[0-9a-f-]{36}$/);
+  expect(init?.body).toBe(JSON.stringify({ roles: ["employee", "billing"] }));
+  expect(request.mock.calls[3]).toEqual(request.mock.calls[2]);
+});
+
+it.each([409, 412])(
+  "keeps the draft intact after a %s conflict and requires explicit review",
+  async (status) => {
+    const { request } = start(
+      Response.json(admin),
+      members(),
+      failure(status),
+      Response.json([{ ...member, roles: ["coordinator"], version: 8 }]),
+    );
+    await editRoles();
+    fireEvent.click(screen.getByLabelText("Billing"));
+    await click("Save roles");
+    await screen.findByRole("alert");
+    expect((screen.getByLabelText("Billing") as HTMLInputElement).checked).toBe(true);
+    expect(request).toHaveBeenCalledTimes(3);
+    await click("Review latest roles");
+    await screen.findByText(/Current roles: Coordinator/);
+    expect((screen.getByLabelText("Billing") as HTMLInputElement).checked).toBe(true);
+    expect(request.mock.calls[3]?.[0]).toBe("/api/v1/members?officeId=" + north.id);
+  },
+);
+
+it("shows a forbidden change without implying it succeeded", async () => {
+  const { request } = start(Response.json(admin), members(), failure(403));
+  await editRoles();
+  fireEvent.click(screen.getByLabelText("Administrator"));
+  await click("Save roles");
+  await screen.findByRole("alert");
+  expect(screen.queryByText("Roles updated")).toBeNull();
+  expect(screen.queryByText(member.displayName)).toBeNull();
+  expect(request).toHaveBeenCalledTimes(3);
+});
+
+it("discards membership data after session expiry while editing", async () => {
+  const { client } = start(Response.json(admin), members(), failure(401));
+  await editRoles();
+  fireEvent.click(screen.getByLabelText("Auditor"));
+  await click("Save roles");
+  await screen.findByRole("link", { name: "Sign in" });
+  await waitFor(() =>
+    expect(JSON.stringify(client.getQueriesData({}))).not.toContain(member.staffId),
+  );
+});

@@ -1,13 +1,9 @@
 import { useEffect, useState } from "react";
-import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getDashboard, getMe, logout, type Employee, type Office } from "./api.gen";
 
-const request = { cache: "no-store", mode: "same-origin", redirect: "error" } as const;
-
-function endSession(client: QueryClient) {
-  void client.cancelQueries();
-  client.setQueryData(["session"], null);
-}
+import { endSession, request } from "./session";
+import { OfficeTools } from "./OfficeTools";
 
 function Brand() {
   return (
@@ -210,6 +206,7 @@ function Workspace({ employee }: { employee: Employee }) {
           <Denied />
         )}
       </section>
+      {office && <OfficeTools key={office.id} office={office} employee={employee} />}
     </>
   );
 }

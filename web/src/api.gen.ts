@@ -40,10 +40,38 @@ export interface Failure {
   requestId: string;
 }
 
+export interface Member {
+  staffId: string;
+  displayName: string;
+  /** @minimum 1 */
+  version: number;
+  /** Empty for an ended membership */
+  roles: string[];
+}
+
+export interface RoleChange {
+  /** An empty list ends membership. A nonempty list sets all office roles. */
+  roles: string[];
+}
+
+export interface RoleResult {
+  /** @minimum 1 */
+  version: number;
+}
+
+export interface AuditEvent {
+  id: string;
+  action: string;
+  outcome: string;
+  occurredAt: string;
+}
+
 /**
  * Request failed. Use the request ID when reporting a problem.
  */
 export type FailureResponse = Failure;
+
+export type OfficeFilterParameter = string;
 
 export type GetDashboardParams = {
   officeId: string;
@@ -52,6 +80,22 @@ export type GetDashboardParams = {
 export type LogoutHeaders = {
   /** @minLength 1 */
   "X-CSRF-Token": string;
+};
+
+export type ListMembersParams = {
+  officeId: OfficeFilterParameter;
+};
+
+export type ChangeRolesHeaders = {
+  /** @pattern ^"[1-9][0-9]*"$ */
+  "If-Match": string;
+  "Idempotency-Key": string;
+  /** @minLength 1 */
+  "X-CSRF-Token": string;
+};
+
+export type ListEventsParams = {
+  officeId: OfficeFilterParameter;
 };
 
 export type HTTPStatusCode1xx = 100 | 101 | 102 | 103;
@@ -262,4 +306,178 @@ export const logout = async (
 
   const data: logoutResponse["data"] = body ? JSON.parse(body) : undefined;
   return { data, status: res.status, headers: res.headers } as logoutResponse;
+};
+
+export type listMembersResponse200 = {
+  data: Member[];
+  status: 200;
+};
+
+export type listMembersResponseDefault = {
+  data: FailureResponse;
+  status: Exclude<HTTPStatusCodes, 200>;
+};
+
+export type listMembersResponseSuccess = listMembersResponse200 & {
+  headers: Headers;
+};
+export type listMembersResponseError = listMembersResponseDefault & {
+  headers: Headers;
+};
+
+export type listMembersResponse = listMembersResponseSuccess | listMembersResponseError;
+
+export const getListMembersUrl = (params: ListMembersParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/members?${stringifiedParams}` : `/api/v1/members`;
+};
+
+/**
+ * @summary List current and ended memberships in an office with grants.manage
+ */
+export const listMembers = async (
+  params: ListMembersParams,
+  options?: RequestInit,
+): Promise<listMembersResponse> => {
+  const res = await fetch(getListMembersUrl(params), {
+    ...options,
+    method: "GET",
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: listMembersResponse["data"] = body ? JSON.parse(body) : {};
+  return { data, status: res.status, headers: res.headers } as listMembersResponse;
+};
+
+export type changeRolesResponse200 = {
+  data: RoleResult;
+  status: 200;
+};
+
+export type changeRolesResponse403 = {
+  data: FailureResponse;
+  status: 403;
+};
+
+export type changeRolesResponse404 = {
+  data: FailureResponse;
+  status: 404;
+};
+
+export type changeRolesResponse409 = {
+  data: FailureResponse;
+  status: 409;
+};
+
+export type changeRolesResponse412 = {
+  data: FailureResponse;
+  status: 412;
+};
+
+export type changeRolesResponseDefault = {
+  data: FailureResponse;
+  status: Exclude<HTTPStatusCodes, 200 | 403 | 404 | 409 | 412>;
+};
+
+export type changeRolesResponseSuccess = changeRolesResponse200 & {
+  headers: Headers;
+};
+export type changeRolesResponseError = (
+  | changeRolesResponse403
+  | changeRolesResponse404
+  | changeRolesResponse409
+  | changeRolesResponse412
+  | changeRolesResponseDefault
+) & {
+  headers: Headers;
+};
+
+export type changeRolesResponse = changeRolesResponseSuccess | changeRolesResponseError;
+
+export const getChangeRolesUrl = (officeId: string, staffId: string) => {
+  return `/api/v1/offices/${officeId}/members/${staffId}/roles`;
+};
+
+/**
+ * @summary Replace the roles of an existing member in this office
+ */
+export const changeRoles = async (
+  officeId: string,
+  staffId: string,
+  roleChange: RoleChange,
+  headers: ChangeRolesHeaders,
+  options?: RequestInit,
+): Promise<changeRolesResponse> => {
+  const res = await fetch(getChangeRolesUrl(officeId, staffId), {
+    ...options,
+    method: "PUT",
+    headers: getHeaders({ "Content-Type": "application/json" }, headers, options?.headers),
+    body: JSON.stringify(roleChange),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: changeRolesResponse["data"] = body ? JSON.parse(body) : {};
+  return { data, status: res.status, headers: res.headers } as changeRolesResponse;
+};
+
+export type listEventsResponse200 = {
+  data: AuditEvent[];
+  status: 200;
+};
+
+export type listEventsResponseDefault = {
+  data: FailureResponse;
+  status: Exclude<HTTPStatusCodes, 200>;
+};
+
+export type listEventsResponseSuccess = listEventsResponse200 & {
+  headers: Headers;
+};
+export type listEventsResponseError = listEventsResponseDefault & {
+  headers: Headers;
+};
+
+export type listEventsResponse = listEventsResponseSuccess | listEventsResponseError;
+
+export const getListEventsUrl = (params: ListEventsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/audit?${stringifiedParams}` : `/api/v1/audit`;
+};
+
+/**
+ * @summary Read the most recent events in an office with audit.read
+ */
+export const listEvents = async (
+  params: ListEventsParams,
+  options?: RequestInit,
+): Promise<listEventsResponse> => {
+  const res = await fetch(getListEventsUrl(params), {
+    ...options,
+    method: "GET",
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: listEventsResponse["data"] = body ? JSON.parse(body) : {};
+  return { data, status: res.status, headers: res.headers } as listEventsResponse;
 };

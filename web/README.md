@@ -33,3 +33,13 @@ provisioned. The runner starts a local preview on port 4173. The tests
 intercept the API with synthetic office data at 360 and 1280 pixels and
 exercise keyboard navigation, office permissions and sign-out. They do
 not contact Kinde or exercise the database.
+
+## Office tools
+
+Each office exposes only its granted tools. Administrators can edit an
+existing membership, including an ended one. Removing every role requires
+explicit confirmation. A conflict keeps the draft and prompts the operator
+to review current roles before resubmitting. After a timeout, use **Retry
+update** in the same editor to resend the original command and key.
+Auditors see the most recent 25 events in the selected office. The API
+checks authorization for every read and write.

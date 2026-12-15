@@ -65,3 +65,56 @@ test("keyboard office change clears the prior view and sign-out removes session 
   const stored = await page.evaluate(() => JSON.stringify([localStorage, sessionStorage]));
   expect(stored).not.toMatch(/synthetic|Ada Test/);
 });
+
+test("an administrator can explicitly end office membership without reading work or audit records", async ({
+  page,
+}) => {
+  const staffId = "00000000-0000-4000-8000-000000000099";
+  const routes: string[] = [];
+  let ended = false;
+  await page.route("**/api/v1/**", (route) => {
+    const req = route.request();
+    const path = new URL(req.url()).pathname;
+    routes.push(path);
+    if (path === "/api/v1/me")
+      return route.fulfill({
+        json: {
+          userId: "00000000-0000-4000-8000-000000000003",
+          displayName: "Dee Test",
+          csrfToken: "synthetic",
+          offices: [{ id: north, name: "North", permissions: ["grants.manage"] }],
+        },
+      });
+    if (path === "/api/v1/members")
+      return route.fulfill({
+        json: [
+          {
+            staffId,
+            displayName: "Cal Test",
+            version: ended ? 3 : 2,
+            roles: ended ? [] : ["employee"],
+          },
+        ],
+      });
+    if (path === `/api/v1/offices/${north}/members/${staffId}/roles`) {
+      expect(req.method()).toBe("PUT");
+      expect(req.postDataJSON()).toEqual({ roles: [] });
+      expect(req.headers()["if-match"]).toBe('"2"');
+      expect(req.headers()["x-csrf-token"]).toBe("synthetic");
+      ended = true;
+      return route.fulfill({ json: { version: 3 } });
+    }
+    return route.abort();
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Manage roles" }).click();
+  await page.getByRole("button", { name: "Edit Cal Test" }).click();
+  await page.getByLabel("Employee").uncheck();
+  await page.getByRole("button", { name: "End membership" }).click();
+  expect(ended).toBe(false);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.getByRole("button", { name: "Confirm end membership" }).click();
+  await expect(page.getByText("Membership ended")).toBeVisible();
+  expect(routes).not.toContain("/api/v1/dashboard");
+  expect(routes).not.toContain("/api/v1/audit");
+});
