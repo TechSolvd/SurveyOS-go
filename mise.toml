@@ -1,5 +1,6 @@
 [tools]
 go = "1.27.5"
+sqlc = "1.31.1"
 node = "26.14.0"
 shellcheck = "0.11.0"
 shfmt = "3.14.1"

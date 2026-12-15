@@ -327,6 +327,10 @@ verify-signatures base:
 audit: _ready
     {{ run }} -T audit bash dev/audit.sh
 
+# Stream the pinned executable and synthetic probes without a shared volume.
+_migration-archive:
+    @{{ run }} -T acceptance tar -cf - -C /home/developer/.local/bin goose -C /workspace/db migrations tests
+
 test-integration: _ready
     just -f dev/justfile test-integration
 

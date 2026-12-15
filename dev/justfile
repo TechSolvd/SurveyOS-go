@@ -45,6 +45,16 @@ test-integration: check-db
     trap '{{ compose }} -p "$project" down || exit 1' EXIT
     {{ compose }} -p "$project" up --pull never -d --wait db
     {{ compose }} -p "$project" exec -T db psql -X -v ON_ERROR_STOP=1 -U postgres -d surveyos < smoke.sql
+    (cd .. && just _migration-archive) | {{ compose }} -p "$project" exec -T --user postgres db bash -ec '
+        cd "$(mktemp -d)"
+        tar -xf -
+        export GOOSE_DRIVER=postgres GOOSE_DBSTRING="host=/var/run/postgresql user=postgres dbname=surveyos sslmode=disable"
+        ./goose -dir migrations up
+        psql -X -v ON_ERROR_STOP=1 -U postgres -d surveyos -f tests/access.sql
+        ./goose -dir migrations down
+        ./goose -dir migrations up
+        psql -X -v ON_ERROR_STOP=1 -U postgres -d surveyos -f tests/access.sql
+    '
 
 verify: check
     cd .. && just verify

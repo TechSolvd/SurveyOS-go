@@ -11,6 +11,9 @@ work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 mkdir "$work/source"
 git ls-files -z --cached --others --exclude-standard |
+    while IFS= read -r -d '' path; do
+        if [[ -e "$path" || -L "$path" ]]; then printf '%s\0' "$path"; fi
+    done |
     tar --null --no-recursion -T - -cf - | tar -C "$work/source" -xf -
 cd "$work/source"
 packages="$(go list ./...)"
@@ -19,6 +22,7 @@ if [[ "$stage" == check ]]; then
     if [[ -z "$packages" ]]; then echo 'No Go packages for generation, vet or tests'; fi
     if [[ -z "$web_source" ]]; then echo 'Only web manifests present, no web checks or tests yet'; fi
     go mod verify
+    if [[ -f sqlc.yaml ]]; then sqlc vet; fi
     unformatted="$(gofmt -l .)"
     if [[ -n "$unformatted" ]]; then
         printf 'Run gofmt on:\n%s\n' "$unformatted" >&2
