@@ -16,6 +16,8 @@ cd "$work/source"
 packages="$(go list ./...)"
 web_source="$(find web -type f ! -name package.json ! -name package-lock.json -print -quit)"
 if [[ "$stage" == check ]]; then
+    if [[ -z "$packages" ]]; then echo 'No Go packages for generation, vet or tests'; fi
+    if [[ -z "$web_source" ]]; then echo 'Only web manifests present, no web checks or tests yet'; fi
     go mod verify
     unformatted="$(gofmt -l .)"
     if [[ -n "$unformatted" ]]; then

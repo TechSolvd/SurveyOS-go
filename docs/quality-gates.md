@@ -29,8 +29,10 @@ Each application must implement the following Just recipes:
 | test             | Execute unit tests                   |
 | test-integration | Execute integration tests            |
 | test-acceptance  | Execute independent acceptance tests |
-| build            | Verify application builds            |
-| verify           | Execute all mandatory quality gates  |
+| build            | Provision the tool image, dependencies and PostgreSQL |
+| verify           | Run deterministic checks through the final application build |
+| audit            | Check current dependency advisories |
+| verify-signatures | Authenticate the proposed commit range on the trusted host |
 
 ## Execution Contract
 

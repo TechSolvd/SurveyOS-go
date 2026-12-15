@@ -279,12 +279,14 @@ Run `just format` to format the Justfile and shell scripts. Inspect changes
 before committing. `just verify` checks formatting, runs ShellCheck on hooks
 and test scripts, Hadolint on the development image, and actionlint and
 offline zizmor on GitHub Actions. It checks that each template JSON
-configuration contains one object. CI uses the same image and commands.
+configuration contains one object. It also runs the [application checks](docs/development.md),
+PostgreSQL integration, offline acceptance and final application builds.
+CI uses the same image and commands.
 Pin tools in `mise.toml` and rebuild after version changes.
 
 Inspect and reuse the application's existing tools and CI first. The project
-owns its configuration and thresholds. The following recommendations fill
-gaps without adding language tools to the shared image.
+owns its configuration and thresholds. The shared image includes Go, govulncheck and Node.
+The following recommendations cover additional tooling.
 
 ### Go applications (including Atlas-go)
 
@@ -315,7 +317,7 @@ paths and build targets to the application's modules.
   this container because nested namespace creation can fail under Docker.
   Never copy that invocation onto the host. It can write only its temporary clone and
   provider state on mounted storage. The Codex mount protects .git/config, hooks, .gitattributes,
-  justfile, mise.toml and tool configuration. Commit changes to these and
+  justfile, mise.toml, dev/ and tool configuration. Commit changes to these and
   acceptance tests before implementation. Check host-executable files before running
   them on the host. Containers use only the project mise.toml and global
   tools. Keep CLAUDE.local.md outside this checkout. Codex cannot edit the
