@@ -1,0 +1,216 @@
+package httpapi
+
+import (
+	"context"
+	"crypto/sha256"
+	"crypto/subtle"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"net/url"
+	"slices"
+	"sync"
+	"time"
+
+	"github.com/TechSolvd/SurveyOS-go/internal/access"
+	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
+	"golang.org/x/time/rate"
+)
+
+// Directory reads current access from local records on every request.
+type Directory interface {
+	Lookup(context.Context, string, string) ([]access.Binding, error)
+	Current(context.Context, [32]byte) (access.Principal, error)
+}
+
+// Sessions is the transaction boundary. Open must recheck the binding and
+// local access, rotate the previous digest and record audit before success.
+// Revoke must invalidate the digest and record audit before success.
+type Sessions interface {
+	Open(ctx context.Context, id access.Identity, principal access.Principal, digest, previous [32]byte, requestID string) error
+	Revoke(ctx context.Context, digest [32]byte, requestID string) error
+}
+
+type server struct {
+	origin    string
+	provider  access.Provider
+	directory Directory
+	sessions  Sessions
+	now       func() time.Time
+	handler   http.Handler
+	requests  *rate.Limiter
+	logins    *rate.Limiter
+	mu        sync.Mutex
+	pending   map[string]attempt
+}
+
+// New serves the employee API and fixed same-origin login routes behind TLS.
+func New(origin string, provider access.Provider, directory Directory, sessions Sessions) (*server, error) {
+	u, err := url.Parse(origin)
+	if err != nil || u.Scheme != "https" || u.Hostname() == "" || origin != "https://"+u.Host || provider == nil || directory == nil || sessions == nil {
+		return nil, errors.New("invalid employee API configuration")
+	}
+	s := &server{origin: origin, provider: provider, directory: directory, sessions: sessions, now: time.Now, requests: rate.NewLimiter(100, 200), logins: rate.NewLimiter(5, 20), pending: make(map[string]attempt)}
+	r := chi.NewRouter()
+	r.Get("/auth/login", s.login)
+	r.Get("/auth/callback", s.callback)
+	r.NotFound(func(w http.ResponseWriter, _ *http.Request) { fail(w, 404) })
+	r.MethodNotAllowed(func(w http.ResponseWriter, _ *http.Request) { fail(w, 405) })
+	s.handler = HandlerWithOptions(s, ChiServerOptions{BaseRouter: r, ErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, _ error) {
+		if r.Method == http.MethodPost {
+			fail(w, 403)
+			return
+		}
+		fail(w, 400)
+	}})
+	return s, nil
+}
+func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	h := w.Header()
+	h.Set("X-Request-ID", uuid.NewString())
+	h.Set("Cache-Control", "no-store")
+	h.Set("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
+	h.Set("X-Content-Type-Options", "nosniff")
+	h.Set("Referrer-Policy", "no-referrer")
+	if !s.requests.Allow() || (r.URL.Path == "/auth/login" && !s.logins.Allow()) {
+		h.Set("Retry-After", "1")
+		fail(w, 429)
+		return
+	}
+	if len(r.RequestURI) > 8192 || r.ContentLength != 0 || len(r.TransferEncoding) > 0 {
+		fail(w, 413)
+		return
+	}
+	origins := r.Header.Values("Origin")
+	if (len(origins) > 0 || r.Method == http.MethodPost) && (len(origins) != 1 || origins[0] != s.origin) {
+		fail(w, 403)
+		return
+	}
+	if r.URL.Path != "/auth/callback" && r.Header.Get("Sec-Fetch-Site") == "cross-site" {
+		fail(w, 403)
+		return
+	}
+	s.handler.ServeHTTP(w, r)
+}
+func respond(w http.ResponseWriter, status int, data any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	// All response types have fixed JSON encodings. A disconnected client cannot be retried.
+	_ = json.NewEncoder(w).Encode(data)
+}
+func fail(w http.ResponseWriter, status int) {
+	respond(w, status, Failure{Code: http.StatusText(status), RequestId: w.Header().Get("X-Request-ID")})
+}
+func authError(w http.ResponseWriter, err error) {
+	if errors.Is(err, access.ErrRejected) {
+		fail(w, 401)
+		return
+	}
+	fail(w, 503)
+}
+
+const sessionCookie = "__Host-session"
+
+func token(r *http.Request, name string) string {
+	cookies := r.CookiesNamed(name)
+	if len(cookies) != 1 {
+		return ""
+	}
+	raw := cookies[0].Value
+	decoded, err := base64.RawURLEncoding.Strict().DecodeString(raw)
+	if err != nil || len(decoded) != 32 || len(raw) != 43 {
+		return ""
+	}
+	return raw
+}
+func csrf(raw string) string {
+	sum := sha256.Sum256([]byte("surveyos.csrf.v1:" + raw))
+	return base64.RawURLEncoding.EncodeToString(sum[:])
+}
+func (s *server) current(w http.ResponseWriter, r *http.Request) (access.Principal, bool) {
+	raw := token(r, sessionCookie)
+	if raw == "" {
+		fail(w, 401)
+		return access.Principal{}, false
+	}
+	p, err := s.directory.Current(r.Context(), sha256.Sum256([]byte(raw)))
+	if err != nil {
+		authError(w, err)
+		return access.Principal{}, false
+	}
+	return p, true
+}
+func (s *server) GetMe(w http.ResponseWriter, r *http.Request) {
+	p, ok := s.current(w, r)
+	if !ok {
+		return
+	}
+	id, err := uuid.Parse(p.UserID)
+	if err != nil {
+		fail(w, 503)
+		return
+	}
+	me := Employee{UserId: id, DisplayName: p.DisplayName, CsrfToken: csrf(token(r, sessionCookie))}
+	indexes := make(map[string]int)
+	for _, g := range p.Grants {
+		if !p.Allows(g.OfficeID, g.Permission) {
+			continue
+		}
+		i, found := indexes[g.OfficeID]
+		if !found {
+			office, err := uuid.Parse(g.OfficeID)
+			if err != nil {
+				fail(w, 503)
+				return
+			}
+			i = len(me.Offices)
+			indexes[g.OfficeID] = i
+			me.Offices = append(me.Offices, Office{Id: office, Name: g.OfficeName})
+		}
+		o := &me.Offices[i]
+		if !slices.Contains(o.Permissions, g.Permission) {
+			o.Permissions = append(o.Permissions, g.Permission)
+		}
+	}
+	if len(me.Offices) == 0 {
+		fail(w, 401)
+		return
+	}
+	respond(w, 200, me)
+}
+func (s *server) GetDashboard(w http.ResponseWriter, r *http.Request, params GetDashboardParams) {
+	p, ok := s.current(w, r)
+	if !ok {
+		return
+	}
+	q, err := url.ParseQuery(r.URL.RawQuery)
+	if err != nil || len(q) != 1 || len(q["officeId"]) != 1 {
+		fail(w, 400)
+		return
+	}
+	if !p.Allows(params.OfficeId.String(), "dashboard.read") {
+		fail(w, 403)
+		return
+	}
+	// E1 has no work records. E2 owns the first scoped work projection.
+	respond(w, 200, Dashboard{OfficeId: params.OfficeId, AsOf: s.now().UTC(), Rows: []map[string]any{}})
+}
+func (s *server) Logout(w http.ResponseWriter, r *http.Request, params LogoutParams) {
+	raw := token(r, sessionCookie)
+	if raw == "" {
+		fail(w, 401)
+		return
+	}
+	if subtle.ConstantTimeCompare([]byte(params.XCSRFToken), []byte(csrf(raw))) != 1 {
+		fail(w, 403)
+		return
+	}
+	if err := s.sessions.Revoke(r.Context(), sha256.Sum256([]byte(raw)), w.Header().Get("X-Request-ID")); err != nil {
+		authError(w, err)
+		return
+	}
+	setCookie(w, sessionCookie, "", -1)
+	w.WriteHeader(204)
+}
