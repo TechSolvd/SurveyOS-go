@@ -163,6 +163,28 @@ func TestPostgresRuntime(t *testing.T) {
 			t.Fatalf("failed check %s: %v", query, err)
 		}
 	}
+	if !postgres.Ready(ctx, runtime) || postgres.Ready(ctx, owner) {
+		t.Fatal("expected only restricted runtime ready")
+	}
+	for _, grant := range []string{
+		"UPDATE (revoked_at) ON sessions", "UPDATE (last_used_at) ON sessions",
+		"UPDATE (ended_at) ON memberships", "UPDATE (version) ON offices", "UPDATE (version) ON staff",
+		"INSERT ON role_grants", "DELETE ON role_grants", "DELETE ON command_receipts",
+		"SELECT (action) ON audit_events", "SELECT ON employee_scope",
+	} {
+		if _, err := owner.Exec(ctx, "REVOKE "+grant+" FROM e1_http_runtime"); err != nil {
+			t.Fatal(err)
+		}
+		if postgres.Ready(ctx, runtime) {
+			t.Fatal("ready without", grant)
+		}
+		if _, err := owner.Exec(ctx, "GRANT "+grant+" TO e1_http_runtime"); err != nil {
+			t.Fatal(err)
+		}
+		if !postgres.Ready(ctx, runtime) {
+			t.Fatal("not ready after restoring", grant)
+		}
+	}
 	check(runtime, `SELECT current_user='e1_http_runtime'
         AND NOT has_column_privilege('audit_events','change_facts','SELECT')
         AND NOT has_table_privilege('audit_events','UPDATE,DELETE,TRUNCATE')
