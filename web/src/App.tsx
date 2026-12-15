@@ -230,11 +230,14 @@ export function App() {
         </div>
       </header>
       <main className="mx-auto max-w-4xl px-4 py-10 sm:py-20">
+        {session.isRefetchError && (
+          <p role="alert">Refresh failed. Showing the last confirmed session.</p>
+        )}
         {session.isPending ? (
           <p className="message" role="status">
             Checking your session…
           </p>
-        ) : session.isError ? (
+        ) : session.isLoadingError ? (
           <Retry onRetry={() => void session.refetch()} />
         ) : !session.data ? (
           <SignIn />

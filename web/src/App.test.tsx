@@ -278,3 +278,24 @@ it("discards membership data after session expiry while editing", async () => {
     expect(JSON.stringify(client.getQueriesData({}))).not.toContain(member.staffId),
   );
 });
+
+it.each(["members", "session"])("keeps the retry key across a failed %s refresh", async (key) => {
+  const { client, request } = start(
+    Response.json(admin),
+    members(),
+    failure(503),
+    failure(503),
+    Response.json({ version: 8 }),
+    Response.json(admin),
+    members(),
+  );
+  await editRoles();
+  fireEvent.click(screen.getByLabelText("Billing"));
+  await click("Save roles");
+  await screen.findByRole("button", { name: "Retry update" });
+  await client.refetchQueries({ queryKey: [key] });
+  await screen.findByText(/Refresh failed/);
+  await click("Retry update");
+  await screen.findByText("Roles updated");
+  expect(request.mock.calls[4]).toEqual(request.mock.calls[2]);
+});

@@ -189,7 +189,7 @@ function OfficeList<T>({
     if (list.data?.status === 401) endSession(client);
   }, [client, list.data]);
   if (list.isPending) return <p role="status">Loading office records…</p>;
-  if (list.isError)
+  if (list.isLoadingError)
     return (
       <div role="alert">
         <p>Unable to load office records.</p>
@@ -204,10 +204,17 @@ function OfficeList<T>({
         These office records are unavailable. Check your permission or reload the office.
       </p>
     );
-  return children(list.data.data, async () => {
-    const result = await list.refetch();
-    return result.data?.status === 200 ? result.data.data : [];
-  });
+  return (
+    <>
+      {list.isRefetchError && (
+        <p role="alert">Refresh failed. Showing the last confirmed office records.</p>
+      )}
+      {children(list.data.data, async () => {
+        const result = await list.refetch();
+        return result.isSuccess && result.data.status === 200 ? result.data.data : [];
+      })}
+    </>
+  );
 }
 
 function Members({ office, employee }: Props) {
