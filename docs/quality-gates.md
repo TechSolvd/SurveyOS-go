@@ -5,16 +5,17 @@
 Define a standardized verification interface for human
 developers, AI agents, and CI/CD.
 
-## Template checks
+## Foundation checks
 
-The template exercises Git hooks through `test-acceptance` and checks
-runner isolation and implementation guards through `test`. A Docker stub
-exercises host recipes without mounting real logins. There are no
-application services to integration-test. On the host and in CI,
-build the tool image before running `verify`. CI checks tool versions first.
-`verify` runs the checks in the offline acceptance service with a read-only
-checkout and no provider volumes. This requires Docker on the host only.
-The application contract below applies when adopting the template.
+Follow the [CI instructions](development.md). Build provisions the tool image,
+dependency caches and pinned PostgreSQL image. Verification runs static checks,
+application checks, workflow tests and failure probes, host PostgreSQL
+integration, offline acceptance and application builds in order. The database
+runs in a separate disposable Compose project. Acceptance has a read-only
+checkout, no provider volumes and no network. The separate audit step uses
+current advisory data. Pull requests also require full-range signature checks.
+The application has no endpoints, migrations or browser features yet. Add
+their integration and browser tests when those components land.
 
 ## Required Recipes
 
@@ -28,8 +29,10 @@ Each application must implement the following Just recipes:
 | test             | Execute unit tests                   |
 | test-integration | Execute integration tests            |
 | test-acceptance  | Execute independent acceptance tests |
-| build            | Verify application builds            |
-| verify           | Execute all mandatory quality gates  |
+| build            | Provision the tool image, dependencies and PostgreSQL |
+| verify           | Run deterministic checks through the final application build |
+| audit            | Check current dependency advisories |
+| verify-signatures | Authenticate the proposed commit range on the trusted host |
 
 ## Execution Contract
 

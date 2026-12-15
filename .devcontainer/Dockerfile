@@ -63,4 +63,10 @@ COPY --chown=${USER_UID}:${USER_GID} mise.toml ./
 # Login shells reset PATH on Debian.
 RUN mise install \
     && echo "export PATH=\"\$HOME/.local/share/mise/shims:\$PATH\"" >> "$HOME/.profile"
+ENV GOTOOLCHAIN=local
+RUN mise exec -- sfw go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
+COPY --chown=${USER_UID}:${USER_GID} go.mod go.sum* ./
+RUN mise exec -- sfw go mod download
+COPY --chown=${USER_UID}:${USER_GID} web/package*.json ./web/
+RUN mise exec -- sfw npm --prefix web ci --ignore-scripts --no-audit --no-fund
 CMD ["sleep", "infinity"]

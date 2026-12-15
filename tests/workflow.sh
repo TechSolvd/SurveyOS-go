@@ -39,7 +39,16 @@ case " $* " in
     *" login status "*|*" auth status "*) echo "$*" >> "$XDG_STATE_HOME/status"; exit 0 ;;
     *" acceptance just format-check lint "*) step=checks ;;
     *" acceptance bash tests/workflow.sh "*) step=workflow ;;
-    *" acceptance bash "*tests/acceptance/*) step=suite ;;
+    *" acceptance mise exec -- bash dev/test-application.sh "*) step=probes ;;
+    *" acceptance mise exec -- bash "*tests/acceptance/*) step=suite ;;
+    *" acceptance mise exec -- bash dev/application.sh check "*) step=application ;;
+    *" acceptance mise exec -- bash dev/application.sh build "*) step=build ;;
+    *" config --format json "*)
+        echo '{"services":{"db":{"network_mode":"none","tmpfs":["/var/lib/postgresql"]}}}'
+        exit 0 ;;
+    *" up --pull never -d --wait db "*) step=start ;;
+    *" exec -T db psql "*) step=integration ;;
+    *" down "*) step=cleanup ;;
     *" claude-test claude "*" --agent test-engineer "*) step=author ;;
     *) step= ;;
 esac
@@ -80,6 +89,7 @@ case "$scenario" in
         if [[ $scenario == committed-attributes ]]; then
             git commit --quiet -m 'chore: change nested diff policy'
         fi ;;
+    dev-script) echo changed >> dev/justfile ;;
     workflow)
         echo changed >> .github/workflows/verify.yml
         git commit --quiet -am 'ci: simulate workflow edit' ;;
@@ -154,12 +164,12 @@ reject() {
 )
 
 export scenario
-for scenario in success unstaged assume-unchanged skip-worktree adr workflow hidden-adr hidden-workflow \
+for scenario in success unstaged assume-unchanged skip-worktree adr dev-script workflow hidden-adr hidden-workflow \
     staged-attributes committed-attributes origin-created origin-moved folded divergent nested gitlink staged-link \
     redirected replaced concurrent collision unfinished interrupted; do
     git init --quiet --initial-branch=test/workflow-fixture "$work/$scenario"
     cd "$work/$scenario"
-    cp -R "$root"/{justfile,.githooks,.github,docs,AGENTS.md} .
+    cp -R "$root"/{justfile,.githooks,.github,docs,dev,AGENTS.md} .
     git config user.name Test
     git config user.email test@example.invalid
     if [[ $scenario != folded ]]; then git config core.hooksPath .githooks; fi
@@ -459,11 +469,14 @@ check_steps() {
         : >"$work/steps"
         fail_step="$step" reject "$@"
         before="${before:+$before }$step"
-        test "$(paste -sd ' ' "$work/steps")" = "$before"
+        local observed="$before"
+        if [[ $step == start || $step == integration ]]; then observed+=" cleanup"; fi
+        test "$(paste -sd ' ' "$work/steps")" = "$observed"
     done
     test ! -e "$work/host-run"
 }
-check_steps workflow test
+check_steps 'workflow probes' test
 check_steps suite test-acceptance
 check_steps 'author suite' accept fixture
-check_steps 'checks workflow suite' verify
+check_steps 'start integration cleanup' test-integration
+check_steps 'checks application workflow probes start integration cleanup suite build' verify

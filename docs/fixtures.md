@@ -1,0 +1,57 @@
+# Synthetic employee dashboard fixture
+
+Proposed inputs for [E1 and E2](backlog.md). After approval, Claude can use
+these inputs to derive independent tests from the [functional cases](functional.md)
+and [technical criteria](technical.md). No seed data or tests run from this file.
+
+Freeze time at 2026-01-15T15:00:00Z, 10:00 in America/New_York. Both offices
+use that zone. Reset before each case. Use the labels below to look up the
+distinct IDs returned by the system. Use synthetic identities and local
+test doubles only.
+
+## E1 · Empty home and identity
+
+Create North and South offices. Give North staff Ada Test, Cal Test and
+Dee Test exactly one grant each, respectively employee, coordinator and
+administrator. Give Ari Test only the South employee grant. Ada and Ari
+share initials. No staff member belongs to both offices.
+
+- F01.A–B, N01–N03. With no jobs, Ada sees North and an empty home.
+  Ari sees South. Neither sees the other office. Dee can manage North
+  grants but cannot inspect business records.
+- N01, N03. After logout, a request using the former session returns 401.
+  An authenticated attempt by Ada to change grants returns 403. Neither
+  request changes any grant.
+
+## E2 · Matching names and distinct work
+
+Start from E1. In each office create a distinct active client named Fixture
+Company. Give each job the local client, boundary survey service, quote
+stage and a target date of 2026-01-22. Job numbers below are examples
+pending B1. Use distinct fictional site labels.
+
+| Office | Job | Name | Site | Crew duty |
+| --- | --- | --- | --- | --- |
+| North | Q001 | Marker East | Test Site A | Ada |
+| North | Q002 | Marker West | Test Site B | Unassigned |
+| South | Q001 | Marker South | Test Site C | Ari |
+
+On North Q001 assign Ada three open tasks due at 09:59, 10:00 and 10:01
+on the frozen local date. Add a done task and a cancelled task due at 09:00.
+
+- F02.A–C, F05.B. Ada sees one job and three unfinished tasks, one overdue,
+  one due now and one upcoming. Cal sees two jobs in the North office queue.
+  Completing Ada's first task removes the overdue item and leaves the job
+  in quote. Compare counts with the matching detail lists.
+- F02.B–C, F03.B, N02–N03. Searching Marker returns only permitted jobs.
+  Ada's search for Marker South returns zero matches. Requests for North
+  Q002 and South Q001 by ID return 404 for Ada. Dee sees neither job.
+  Check that foreign site labels and IDs never appear in results or recents.
+- F01.C, N02. Have Ada open North Q001. Remove her employee grant, then
+  restore the grant and sign in again. Expect no jobs or recents until
+  reassignment. A fresh crew assignment restores only North Q001 access.
+- F02.B, N03. In a separate run add North Q003 through Q151, each named
+  Marker followed by its number, with distinct sites and no assignee.
+  Cal's North office search for Marker returns 151 distinct jobs over
+  seven default pages, six of 25 and one of 1. Repeat unchanged and compare
+  the ordered IDs. Ari's job must never appear.

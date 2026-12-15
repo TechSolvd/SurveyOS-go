@@ -1,4 +1,37 @@
-# AI-assisted development template
+# SurveyOS-Go
+
+SurveyOS-Go is a planned land surveying operations platform. The first release
+focuses on employee work, from intake and project coordination through field
+time and billing. The repository contains discovery, proposed specifications
+and a development baseline. There is no runnable employee application yet.
+
+- Start with the [consolidated decision review](docs/decisions.md) and
+  [dependency-ordered backlog](docs/backlog.md).
+- Trace [legacy findings](docs/legacy.md) to [employee workflows](docs/functional.md)
+  and [technical acceptance criteria](docs/technical.md).
+- Review [architecture and module ownership](docs/architecture.md),
+  [database rules](docs/database.md) and [DBML](docs/surveyos.dbml).
+- Use [application development](docs/development.md) alongside the
+  [quality gates](docs/quality-gates.md) and
+  [accepted agent isolation model](docs/adr/0001-local-development.md).
+
+**SurveyOS-Go requires signed commits for all pull requests.** Configure a
+trusted host signer in addition to the template Git author and hooks. Keep
+signing credentials outside agent environments. Template recovery validates
+commit subjects but cannot guarantee signatures. Run `git verify-commit` for
+each proposed commit on the trusted host as described in the
+[development guide](docs/development.md). If signing or verification is
+unavailable, leave work pending. Never bypass signing.
+
+## Continuous integration
+
+[Verify](.github/workflows/verify.yml) runs on pull requests and main.
+Run `just build`, `just versions`, `just verify` and `just audit` locally.
+Before publishing, fetch the base and check the full proposed range with
+`just verify-signatures "$(git rev-parse origin/main)"`. See the
+[CI guide](docs/development.md) for provisioning and application checks.
+
+## AI-assisted development template
 
 Use one local checkout and one development image. Claude Code writes independent
 acceptance tests, Codex implements changes with native subagents, and Claude
@@ -85,7 +118,7 @@ just rabbit main
 `just accept` returns a nonzero status when the suite fails. Check the output
 to distinguish expected failures from authoring or infrastructure errors.
 Run `just verify`, `just test` and `just test-acceptance` on the host after
-`just init`. All delegate test execution to the offline, read-only acceptance service.
+`just init`. Tests use the offline, read-only acceptance service. The host runs PostgreSQL integration separately.
 Inside Codex, run project unit checks only. The host runs final verification
 after Codex exits. Start acceptance authoring, implementation and review with
 a clean checkout. Commit or stash all tracked edits, including unstaged changes.
@@ -220,8 +253,7 @@ inside ignored directories. Changes outside the mounted workspace are ephemeral.
    application Compose files and lockfiles. `just hooks` sets the repository's
    hooks path to `.githooks`. Reconcile any existing hook manager first.
 2. Pin application runtimes and package managers in `mise.toml`, for example
-   Go for a Go application. Run `just init` after changes. Only that file enters
-   the build context alongside the Dockerfile. Node supports the agent tools.
+   Go for a Go application. Run `just init` after changes. The image build also receives the Go and web dependency manifests and lockfiles.
    Python is optional. When needed use `uv python install <version>` and
    `mise sync python --uv`. Acquire dependencies through Socket Firewall
    where supported, for example `sfw npm ci` or `sfw uv sync --locked`.
@@ -247,12 +279,14 @@ Run `just format` to format the Justfile and shell scripts. Inspect changes
 before committing. `just verify` checks formatting, runs ShellCheck on hooks
 and test scripts, Hadolint on the development image, and actionlint and
 offline zizmor on GitHub Actions. It checks that each template JSON
-configuration contains one object. CI uses the same image and commands.
+configuration contains one object. It also runs the [application checks](docs/development.md),
+PostgreSQL integration, offline acceptance and final application builds.
+CI uses the same image and commands.
 Pin tools in `mise.toml` and rebuild after version changes.
 
 Inspect and reuse the application's existing tools and CI first. The project
-owns its configuration and thresholds. The following recommendations fill
-gaps without adding language tools to the shared image.
+owns its configuration and thresholds. The shared image includes Go, govulncheck and Node.
+The following recommendations cover additional tooling.
 
 ### Go applications (including Atlas-go)
 
@@ -283,7 +317,7 @@ paths and build targets to the application's modules.
   this container because nested namespace creation can fail under Docker.
   Never copy that invocation onto the host. It can write only its temporary clone and
   provider state on mounted storage. The Codex mount protects .git/config, hooks, .gitattributes,
-  justfile, mise.toml and tool configuration. Commit changes to these and
+  justfile, mise.toml, dev/ and tool configuration. Commit changes to these and
   acceptance tests before implementation. Check host-executable files before running
   them on the host. Containers use only the project mise.toml and global
   tools. Keep CLAUDE.local.md outside this checkout. Codex cannot edit the
