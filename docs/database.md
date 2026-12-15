@@ -159,8 +159,11 @@ finish. Force audit insertion failure separately and verify zero partial writes.
 
 Keep recipient and terms as intentional snapshots. Identify an offer by job
 number and positive revision. Use one partial unique index on project ID for
-statuses draft, sent or accepted. A replacement atomically supersedes the
-previous open revision under project lock. Freeze sent terms. Require a sent
+statuses draft, sent or accepted. Only draft and sent revisions are open.
+Under the project lock, recheck the current revision and status before
+atomically superseding an open offer and inserting its replacement. Reject
+replacement after acceptance. Cancellation preserves the accepted revision
+and its evidence. Freeze sent terms. Require a sent
 timestamp for sent and decided offers. Require a unique decision ID, recorder, signer identity,
 decision instant and ready proposal evidence together for acceptance or
 rejection. The evidence version is immutable and protected against retirement

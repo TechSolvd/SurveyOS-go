@@ -139,7 +139,10 @@ and end-exclusive. Use exact USD cents pending currency approval.
   office-local calendar day. After midnight reject late acceptance even if
   an expiry process has yet to run.
 - **C.** Acceptance moves the project to research once. Rejection leaves it
-  in quote. Racing acceptance against supersession cannot leave both a new
+  in quote. After acceptance, attempt to replace the accepted revision.
+  Expect rejection, no new draft, unchanged accepted terms and evidence,
+  and the project still in research. Repeat with a stale draft request.
+  Racing acceptance against supersession cannot leave both a new
   draft and a contract. Simulate failure after saving evidence association.
   Expect neither decision nor stage change. No email, payment, automatic
   invoice, customer login or public link results from recording a decision.
