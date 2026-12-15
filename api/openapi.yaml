@@ -97,9 +97,11 @@ paths:
         - name: Idempotency-Key
           in: header
           required: true
+          description: Random lowercase UUIDv4. Reuse only for retries of this command.
           schema:
             type: string
             format: uuid
+            pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
         - name: X-CSRF-Token
           in: header
           required: true

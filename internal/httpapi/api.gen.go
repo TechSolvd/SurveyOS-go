@@ -100,7 +100,9 @@ type ListMembersParams struct {
 
 // ChangeRolesParams defines parameters for ChangeRoles.
 type ChangeRolesParams struct {
-	IfMatch        string             `json:"If-Match"`
+	IfMatch string `json:"If-Match"`
+
+	// IdempotencyKey Random lowercase UUIDv4. Reuse only for retries of this command.
 	IdempotencyKey openapi_types.UUID `json:"Idempotency-Key"`
 	XCSRFToken     string             `json:"X-CSRF-Token"`
 }

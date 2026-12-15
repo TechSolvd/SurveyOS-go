@@ -155,9 +155,6 @@ func lockRoleChange(ctx context.Context, tx pgx.Tx, hash [32]byte, cmd access.Ch
 	if fresh != actor || !slices.Contains(locked, actor) {
 		return "", access.ErrRejected
 	}
-	if !slices.Contains(locked, cmd.StaffID) {
-		return "", access.ErrNotFound
-	}
 	return actor, nil
 }
 
@@ -169,6 +166,8 @@ func changeRoles(ctx context.Context, tx pgx.Tx, hash [32]byte, cmd access.Chang
 	q := sqlcgen.New(tx)
 	// Authorize the actor on every attempt. Target disablement prevents
 	// new writes but cannot erase the result of a committed command.
+	// The deletion statement is the single database cutoff for this
+	// attempt. Do not apply a second time predicate to the surviving row.
 	key := sqlcgen.RoleReceiptParams{ActorID: actor, RequestKey: cmd.Key}
 	if err = q.DeleteExpiredRoleReceipt(ctx, sqlcgen.DeleteExpiredRoleReceiptParams(key)); err != nil {
 		return 0, err

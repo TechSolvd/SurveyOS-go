@@ -163,6 +163,9 @@ func TestPostgresAdmin(t *testing.T) {
 	}
 	denied(manager, command(employee, 2), access.ErrNotFound)
 	exec("UPDATE staff SET disabled_at=NULL WHERE id=$1", employee)
+	foreignReplay := replace
+	foreignReplay.StaffID = foreign
+	denied(manager, foreignReplay, access.ErrConflict)
 	modified := replace
 	modified.Roles = []string{"billing"}
 	denied(manager, modified, access.ErrConflict)

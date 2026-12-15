@@ -90,6 +90,10 @@ export type ListMembersParams = {
 export type ChangeRolesHeaders = {
   /** @pattern ^"[1-9][0-9]*"$ */
   "If-Match": string;
+  /**
+   * Random lowercase UUIDv4. Reuse only for retries of this command.
+   * @pattern ^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$
+   */
   "Idempotency-Key": string;
   /** @minLength 1 */
   "X-CSRF-Token": string;
