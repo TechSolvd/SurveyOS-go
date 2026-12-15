@@ -11,8 +11,8 @@ import (
 
 const current = `-- name: Current :many
 SELECT user_id::text AS user_id, staff_id::text AS staff_id, display_name,
-       office_id::text AS office_id, office_name, role_code, permission_code
-FROM current_employee_scope
+       office_id::text AS office_id, office_name, role_code, permission_code, o.time_zone
+FROM current_employee_scope JOIN offices o ON o.id = office_id
 WHERE token_hash = $1
 ORDER BY office_name, office_id, role_code, permission_code
 `
@@ -25,6 +25,7 @@ type CurrentRow struct {
 	OfficeName     string
 	RoleCode       string
 	PermissionCode string
+	TimeZone       string
 }
 
 func (q *Queries) Current(ctx context.Context, tokenHash []byte) ([]CurrentRow, error) {
@@ -44,6 +45,7 @@ func (q *Queries) Current(ctx context.Context, tokenHash []byte) ([]CurrentRow, 
 			&i.OfficeName,
 			&i.RoleCode,
 			&i.PermissionCode,
+			&i.TimeZone,
 		); err != nil {
 			return nil, err
 		}
@@ -57,8 +59,8 @@ func (q *Queries) Current(ctx context.Context, tokenHash []byte) ([]CurrentRow, 
 
 const lookup = `-- name: Lookup :many
 SELECT user_id::text AS user_id, staff_id::text AS staff_id,
-       display_name, office_id::text AS office_id, office_name, role_code, permission_code
-FROM employee_scope
+       display_name, office_id::text AS office_id, office_name, role_code, permission_code, o.time_zone
+FROM employee_scope JOIN offices o ON o.id = office_id
 WHERE issuer = $1 AND subject = $2
 ORDER BY office_name, office_id, role_code, permission_code
 `
@@ -76,6 +78,7 @@ type LookupRow struct {
 	OfficeName     string
 	RoleCode       string
 	PermissionCode string
+	TimeZone       string
 }
 
 func (q *Queries) Lookup(ctx context.Context, arg LookupParams) ([]LookupRow, error) {
@@ -95,6 +98,7 @@ func (q *Queries) Lookup(ctx context.Context, arg LookupParams) ([]LookupRow, er
 			&i.OfficeName,
 			&i.RoleCode,
 			&i.PermissionCode,
+			&i.TimeZone,
 		); err != nil {
 			return nil, err
 		}
