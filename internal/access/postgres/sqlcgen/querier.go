@@ -9,8 +9,25 @@ import (
 )
 
 type Querier interface {
+	AddGrants(ctx context.Context, arg AddGrantsParams) error
+	AppendRoleEvent(ctx context.Context, arg AppendRoleEventParams) error
+	BumpStaff(ctx context.Context, arg BumpStaffParams) (int64, error)
 	Current(ctx context.Context, tokenHash []byte) ([]CurrentRow, error)
+	DeleteExpiredRoleReceipt(ctx context.Context, arg DeleteExpiredRoleReceiptParams) error
+	Events(ctx context.Context, arg EventsParams) ([]EventsRow, error)
+	HasOtherAdministrator(ctx context.Context, arg HasOtherAdministratorParams) (bool, error)
+	LockActorSession(ctx context.Context, tokenHash []byte) (string, error)
+	LockOffice(ctx context.Context, officeID string) (string, error)
+	LockRoleCommand(ctx context.Context, lockID int64) error
+	LockStaff(ctx context.Context, arg LockStaffParams) ([]string, error)
 	Lookup(ctx context.Context, arg LookupParams) ([]LookupRow, error)
+	Members(ctx context.Context, arg MembersParams) ([]MembersRow, error)
+	RemoveGrants(ctx context.Context, arg RemoveGrantsParams) error
+	RevokeStaffSessions(ctx context.Context, staffID string) error
+	RoleReceipt(ctx context.Context, arg RoleReceiptParams) (RoleReceiptRow, error)
+	RoleTarget(ctx context.Context, arg RoleTargetParams) (RoleTargetRow, error)
+	SaveRoleReceipt(ctx context.Context, arg SaveRoleReceiptParams) error
+	SetMembership(ctx context.Context, arg SetMembershipParams) (int64, error)
 }
 
 var _ Querier = (*Queries)(nil)

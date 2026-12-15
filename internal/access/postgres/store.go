@@ -10,14 +10,18 @@ import (
 
 //go:generate sqlc generate -f ../../../sqlc.yaml
 
-// Store reads active bindings and sessions from PostgreSQL.
+// Store resolves active employees and manages office permissions.
 type Store struct {
-	queries sqlcgen.Querier
+	db      sqlcgen.DBTX
+	queries interface {
+		Current(context.Context, []byte) ([]sqlcgen.CurrentRow, error)
+		Lookup(context.Context, sqlcgen.LookupParams) ([]sqlcgen.LookupRow, error)
+	}
 }
 
 // New uses the caller's connection pool or transaction.
 func New(pool sqlcgen.DBTX) *Store {
-	return &Store{queries: sqlcgen.New(pool)}
+	return &Store{db: pool, queries: sqlcgen.New(pool)}
 }
 
 // Lookup returns at most one binding for an exact verified issuer and subject.
