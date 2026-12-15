@@ -1,0 +1,126 @@
+package work
+
+import (
+	"cmp"
+	"crypto/sha256"
+	"encoding/json"
+	"net/mail"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/TechSolvd/SurveyOS-go/internal/access"
+	"github.com/google/uuid"
+)
+
+func commandID(raw string) bool {
+	id, err := uuid.Parse(raw)
+	return err == nil && id != uuid.Nil && id.String() == raw
+}
+
+func nonBlank(s string) bool {
+	return s != "" && strings.TrimSpace(s) == s && !strings.ContainsRune(s, 0)
+}
+
+func validAssignments(a []Assignment) bool {
+	for i, v := range a {
+		if !commandID(v.StaffID) || (i > 0 && v == a[i-1]) {
+			return false
+		}
+		switch v.Duty {
+		case "manager", "researcher", "crew", "drafter", "checker":
+		default:
+			return false
+		}
+	}
+	return true
+}
+
+func validQuote(in Input) bool {
+	if !commandID(in.ClientID) || !nonBlank(in.Name) || !nonBlank(in.SiteAddress) || !nonBlank(in.Service) ||
+		(in.County != "" && !nonBlank(in.County)) || !validAssignments(in.Assignments) {
+		return false
+	}
+	if in.TargetDate != "" {
+		d, err := time.Parse(time.DateOnly, in.TargetDate)
+		if err != nil || d.Year() == 0 {
+			return false
+		}
+	}
+	return (in.EstimatedFieldMinutes == nil || *in.EstimatedFieldMinutes >= 0) && (in.EstimatedPoints == nil || *in.EstimatedPoints >= 0)
+}
+
+func validContact(in Input) bool {
+	if !nonBlank(in.Name) || (in.Email == "" && in.Phone == "") || (in.Phone != "" && !nonBlank(in.Phone)) {
+		return false
+	}
+	if in.Email != "" {
+		a, err := mail.ParseAddress(in.Email)
+		if err != nil || a.Address != in.Email {
+			return false
+		}
+	}
+	return true
+}
+
+func validInput(action string, in Input) bool {
+	switch action {
+	case "client.create", "client.edit":
+		return (in.Kind == "person" || in.Kind == "organization") && nonBlank(in.Name) && nonBlank(in.BillingAddress)
+	case "contact.create", "contact.edit":
+		return validContact(in)
+	case "project.create":
+		return validQuote(in)
+	case "project.assign":
+		return in.Assignments != nil && validAssignments(in.Assignments)
+	case "task.create", "task.edit":
+		return nonBlank(in.Title) && (in.AssigneeID == "" || commandID(in.AssigneeID))
+	case "task.status":
+		return in.Status == "in_progress" || in.Status == "done" || in.Status == "cancelled"
+	case "client.archive", "contact.retire", "contact.primary", "project.view":
+		return true
+	}
+	return false
+}
+
+func validTarget(c Command) bool {
+	create := c.Action == "client.create" || c.Action == "project.create"
+	child := c.Action == "contact.edit" || c.Action == "contact.retire" || c.Action == "contact.primary" || c.Action == "task.edit" || c.Action == "task.status"
+	if create && c.ID != "" || !create && !commandID(c.ID) || child && !commandID(c.ChildID) || !child && c.ChildID != "" {
+		return false
+	}
+	if create || c.Action == "project.view" {
+		return c.Version == 0
+	}
+	return c.Version > 0
+}
+
+// Correlation IDs change across retries. The key and action select the
+// receipt, while the digest binds its exact scope, precondition and payload.
+func commandDigest(c Command) ([32]byte, error) {
+	key, err := uuid.Parse(c.Key)
+	if err != nil || key.Version() != 4 || key.Variant() != uuid.RFC4122 || key.String() != c.Key ||
+		!commandID(c.RequestID) || !commandID(c.OfficeID) || !validTarget(c) {
+		return [32]byte{}, access.ErrInvalid
+	}
+	c.Key, c.RequestID = "", ""
+	c.Input.Assignments = slices.Clone(c.Input.Assignments)
+	slices.SortFunc(c.Input.Assignments, func(a, b Assignment) int {
+		return cmp.Or(cmp.Compare(a.StaffID, b.StaffID), cmp.Compare(a.Duty, b.Duty))
+	})
+	if c.Action == "project.create" && c.Input.Assignments == nil {
+		c.Input.Assignments = []Assignment{}
+	}
+	if c.Input.DueAt != "" {
+		due, err := time.Parse(time.RFC3339Nano, c.Input.DueAt)
+		if err != nil || due.UTC().Year() < 1 || due.UTC().Year() > 9999 {
+			return [32]byte{}, access.ErrInvalid
+		}
+		c.Input.DueAt = due.UTC().Format(time.RFC3339Nano)
+	}
+	if !validInput(c.Action, c.Input) {
+		return [32]byte{}, access.ErrInvalid
+	}
+	data, err := json.Marshal(c)
+	return sha256.Sum256(data), err
+}
