@@ -112,12 +112,11 @@ func fail(w http.ResponseWriter, status int) {
 	respond(w, status, Failure{Code: strings.ToLower(strings.ReplaceAll(http.StatusText(status), " ", "_")), RequestId: w.Header().Get("X-Request-ID")})
 }
 
-func authError(w http.ResponseWriter, err error) {
+func authStatus(err error) int {
 	if errors.Is(err, access.ErrRejected) {
-		fail(w, 401)
-		return
+		return http.StatusUnauthorized
 	}
-	fail(w, 503)
+	return http.StatusServiceUnavailable
 }
 
 const sessionCookie = "__Host-session"
@@ -148,7 +147,7 @@ func (s *server) current(w http.ResponseWriter, r *http.Request) (access.Princip
 	}
 	p, err := s.directory.Current(r.Context(), sha256.Sum256([]byte(raw)))
 	if err != nil {
-		authError(w, err)
+		fail(w, authStatus(err))
 		return access.Principal{}, false
 	}
 	return p, true
@@ -222,7 +221,7 @@ func (s *server) Logout(w http.ResponseWriter, r *http.Request, params LogoutPar
 		return
 	}
 	if err := s.sessions.Revoke(r.Context(), sha256.Sum256([]byte(raw)), w.Header().Get("X-Request-ID")); err != nil {
-		authError(w, err)
+		fail(w, authStatus(err))
 		return
 	}
 	setCookie(w, sessionCookie, "", -1)

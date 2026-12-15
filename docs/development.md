@@ -22,8 +22,9 @@ rollout. See [ADR 0003](adr/0003-identity.md) for migration limits.
 
 The five-minute login challenge is held in one server process. Restarting it
 or routing the callback to a different replica requires restarting sign-in.
-Use a single process until shared challenge storage is reviewed. Bound request
-rates and header sizes at the trusted edge as well. Redact callback queries.
+Use a single process until shared challenge storage is reviewed. Before rollout,
+require per-client rate limiting and header limits at the trusted edge. The
+process-wide rate limits are shared backstops. Redact callback queries.
 The browser can request only a fixed return to the home page.
 
 A3 gates the production `httpapi.Sessions` implementation, including

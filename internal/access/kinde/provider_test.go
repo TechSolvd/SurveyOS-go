@@ -217,3 +217,37 @@ func sign(t *testing.T, claims map[string]any, key jose.SigningKey) string {
 	}
 	return raw
 }
+
+func TestSigningKeyOutage(t *testing.T) {
+	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw := sign(t, map[string]any{"iss": issuer, "aud": "employee", "sub": "User-A", "iat": time.Now().Unix(), "exp": time.Now().Add(time.Hour).Unix(), "acr": "mfa", "nonce": "nonce"}, jose.SigningKey{Algorithm: jose.RS256, Key: key})
+	for _, status := range []int{0, 503} {
+		rt := roundTrip(func(r *http.Request) (*http.Response, error) {
+			switch r.URL.String() {
+			case issuer + "/.well-known/openid-configuration":
+				return response(t, 200, metadata()), nil
+			case issuer + "/token":
+				return response(t, 200, map[string]any{"access_token": "ignored", "id_token": raw}), nil
+			case issuer + "/keys":
+				if status == 0 {
+					return nil, context.DeadlineExceeded
+				}
+				return response(t, status, "private"), nil
+			default:
+				t.Fatalf("unexpected endpoint %s", r.URL)
+				return nil, nil
+			}
+		})
+		p, err := newProvider(t.Context(), issuer, "employee", "secret", callback, rt)
+		if err != nil {
+			t.Fatal(err)
+		}
+		id, err := p.Exchange(t.Context(), "code", "verifier", "nonce")
+		if id != (access.Identity{}) || err != access.ErrUnavailable {
+			t.Errorf("key service status %d: %v, %v", status, id, err)
+		}
+	}
+}

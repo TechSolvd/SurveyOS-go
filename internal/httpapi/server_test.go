@@ -207,3 +207,14 @@ func TestStateAndRequestBoundaries(t *testing.T) {
 		t.Fatal("missing retry guidance")
 	}
 }
+
+func TestBrowserCallbackError(t *testing.T) {
+	h, _ := setup(t, true)
+	r := httptest.NewRequest("GET", origin+"/auth/callback?error_description=private", nil)
+	r.Header.Set("Accept", "text/html,application/xhtml+xml")
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, r)
+	if w.Code != 401 || !strings.Contains(w.Body.String(), `href="/"`) || strings.Contains(w.Body.String(), "private") {
+		t.Fatalf("unsafe or unusable callback: %d %s", w.Code, w.Body.String())
+	}
+}

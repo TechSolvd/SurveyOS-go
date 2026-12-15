@@ -99,6 +99,12 @@ func (p *Provider) Exchange(ctx context.Context, code, verifier, nonce string) (
 
 	raw, _ := token.Extra("id_token").(string)
 	id, err := p.verifier.Verify(ctx, raw)
+	// go-oidc v3.22 flattens the key-set error with %v. Match only its
+	// retrieval failure prefix, never propagate upstream response text.
+	// All other verification failures still reject the identity.
+	if err != nil && strings.HasPrefix(err.Error(), "failed to verify signature: fetching keys ") {
+		return access.Identity{}, access.ErrUnavailable
+	}
 	if err != nil || id.Nonce != nonce || strings.TrimSpace(id.Subject) == "" || !p.acceptsClaims(id) {
 		return access.Identity{}, access.ErrRejected
 	}

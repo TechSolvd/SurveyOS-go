@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"net/http"
 	"net/url"
+	"strings"
 	"time"
 
 	"github.com/TechSolvd/SurveyOS-go/internal/access"
@@ -58,6 +59,21 @@ func (s *server) login(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, target, http.StatusFound)
 }
 
+func callbackError(w http.ResponseWriter, r *http.Request, err error) {
+	status := authStatus(err)
+	if !strings.Contains(r.Header.Get("Accept"), "text/html") {
+		fail(w, status)
+		return
+	}
+	message := "Your employee sign-in could not be verified."
+	if status == http.StatusServiceUnavailable {
+		message = "Sign-in is temporarily unavailable. Please try again later."
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.WriteHeader(status)
+	_, _ = w.Write([]byte(`<!doctype html><html lang="en"><meta name="viewport" content="width=device-width, initial-scale=1"><title>SurveyOS sign-in</title><main><h1>Sign-in failed</h1><p>` + message + `</p><a href="/">Return to SurveyOS</a></main></html>`))
+}
+
 func (s *server) callback(w http.ResponseWriter, r *http.Request) {
 	browser := token(r, loginCookie)
 	s.mu.Lock()
@@ -67,33 +83,33 @@ func (s *server) callback(w http.ResponseWriter, r *http.Request) {
 	setCookie(w, loginCookie, "", -1)
 	q, err := url.ParseQuery(r.URL.RawQuery)
 	if err != nil || !found || !s.now().Before(a.expires) || len(q["state"]) != 1 || q.Get("state") != a.state || len(q["code"]) != 1 || q.Get("code") == "" || q.Has("error") || q.Has("return") {
-		fail(w, 401)
+		callbackError(w, r, access.ErrRejected)
 		return
 	}
 	ctx := r.Context()
 	id, err := s.provider.Exchange(ctx, q.Get("code"), a.verifier, a.nonce)
 	if err != nil {
-		authError(w, err)
+		callbackError(w, r, err)
 		return
 	}
 	if !id.MFA {
-		fail(w, 401)
+		callbackError(w, r, access.ErrRejected)
 		return
 	}
 	bindings, err := s.directory.Lookup(ctx, id.Issuer, id.Subject)
 	if err != nil {
-		authError(w, err)
+		callbackError(w, r, err)
 		return
 	}
 	p, err := access.Resolve(id, bindings)
 	if err != nil {
-		authError(w, err)
+		callbackError(w, r, err)
 		return
 	}
 	raw := randomToken()
 	previous := sha256.Sum256([]byte(token(r, sessionCookie)))
 	if err = s.sessions.Open(ctx, id, p, sha256.Sum256([]byte(raw)), previous, w.Header().Get("X-Request-ID")); err != nil {
-		authError(w, err)
+		callbackError(w, r, err)
 		return
 	}
 	setCookie(w, sessionCookie, raw, 0)
