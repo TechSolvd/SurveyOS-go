@@ -54,7 +54,108 @@ paths:
           description: Session revoked
         default:
           $ref: '#/components/responses/Failure'
+  /api/v1/members:
+    get:
+      operationId: listMembers
+      summary: List current and ended memberships in an office with grants.manage
+      parameters:
+        - $ref: '#/components/parameters/OfficeFilter'
+      responses:
+        '200':
+          description: Operator-provisioned staff in this office only
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Member'
+        default:
+          $ref: '#/components/responses/Failure'
+  /api/v1/offices/{officeId}/members/{staffId}/roles:
+    put:
+      operationId: changeRoles
+      summary: Replace the roles of an existing member in this office
+      parameters:
+        - name: officeId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: staffId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: If-Match
+          in: header
+          required: true
+          schema:
+            type: string
+            pattern: '^"[1-9][0-9]*"$'
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: X-CSRF-Token
+          in: header
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RoleChange'
+      responses:
+        '200':
+          description: Committed staff version, including on replay
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoleResult'
+        '403':
+          $ref: '#/components/responses/Failure'
+        '404':
+          $ref: '#/components/responses/Failure'
+        '409':
+          $ref: '#/components/responses/Failure'
+        '412':
+          $ref: '#/components/responses/Failure'
+        default:
+          $ref: '#/components/responses/Failure'
+  /api/v1/audit:
+    get:
+      operationId: listEvents
+      summary: Read the most recent events in an office with audit.read
+      parameters:
+        - $ref: '#/components/parameters/OfficeFilter'
+      responses:
+        '200':
+          description: Newest events first
+          content:
+            application/json:
+              schema:
+                type: array
+                maxItems: 25
+                items:
+                  $ref: '#/components/schemas/AuditEvent'
+        default:
+          $ref: '#/components/responses/Failure'
 components:
+  parameters:
+    OfficeFilter:
+      name: officeId
+      in: query
+      required: true
+      schema:
+        type: string
+        format: uuid
   securitySchemes:
     session:
       type: apiKey
@@ -131,3 +232,58 @@ components:
           type: string
         requestId:
           type: string
+    Member:
+      type: object
+      additionalProperties: false
+      required: [staffId, displayName, version, roles]
+      properties:
+        staffId:
+          type: string
+          format: uuid
+        displayName:
+          type: string
+        version:
+          type: integer
+          format: int64
+          minimum: 1
+        roles:
+          description: Empty for an ended membership
+          type: array
+          uniqueItems: true
+          items:
+            type: string
+    RoleChange:
+      type: object
+      additionalProperties: false
+      required: [roles]
+      properties:
+        roles:
+          description: An empty list ends membership. A nonempty list sets all office roles.
+          type: array
+          uniqueItems: true
+          items:
+            type: string
+    RoleResult:
+      type: object
+      additionalProperties: false
+      required: [version]
+      properties:
+        version:
+          type: integer
+          format: int64
+          minimum: 1
+    AuditEvent:
+      type: object
+      additionalProperties: false
+      required: [id, action, outcome, occurredAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        action:
+          type: string
+        outcome:
+          type: string
+        occurredAt:
+          type: string
+          format: date-time
