@@ -601,7 +601,7 @@ func TestWorkContractProjectAssign(t *testing.T) {
 
 	// The list is required but may be empty; null and omitted are errors.
 	got := wcAccepts(t, s.action, with([]wcField{{"assignments", `[]`}}))
-	if got.ID != wcParent || len(got.Input.Assignments) != 0 {
+	if got.ID != wcParent || got.Input.Assignments == nil || len(got.Input.Assignments) != 0 {
 		t.Fatalf("empty list decoded as %+v", got)
 	}
 	wcRejects(t, s.action, with([]wcField{{"assignments", `null`}}))
@@ -713,6 +713,9 @@ func TestWorkContractRepeatable(t *testing.T) {
 // really contain the JSON unicode escape, not its decoded character.
 func wcRejectsEscaped(t *testing.T, action, body, escaped string) {
 	t.Helper()
+	if escaped == "" || escaped[0] != 92 {
+		t.Fatalf("test bug: escape %q must start with a backslash", escaped)
+	}
 	if !strings.Contains(body, escaped) {
 		t.Fatalf("test bug: wire bytes %q lack escape %q", body, escaped)
 	}
@@ -722,7 +725,7 @@ func wcRejectsEscaped(t *testing.T, action, body, escaped string) {
 // A duplicate name is still a duplicate when one spelling uses a JSON unicode
 // escape: the envelope member input (u0069 is "i") for every action.
 func TestWorkContractEscapedDuplicateInput(t *testing.T) {
-	const esc = `input`
+	esc := wcEscape("input")
 	for _, s := range wcSpecs() {
 		t.Run(s.action, func(t *testing.T) {
 			wcAccepts(t, s.action, s.body())
@@ -746,7 +749,7 @@ func TestWorkContractEscapedDuplicateInput(t *testing.T) {
 // The same for the project.create input member proposal (u0070 is "p"): the
 // explicit boolean cannot be supplied twice, whatever the spelling or order.
 func TestWorkContractEscapedDuplicateProposal(t *testing.T) {
-	const esc = `proposal`
+	esc := wcEscape("proposal")
 	var spec wcSpec
 	for _, s := range wcSpecs() {
 		if s.action == "project.create" {
