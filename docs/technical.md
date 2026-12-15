@@ -1,7 +1,9 @@
 # Employee application technical specification
 
-A1 and A2 govern employee access and API boundaries for [F01–F12](functional.md). No endpoint or service described
-here is live. Apply [approval dependencies](decisions.md) before implementation.
+A1, A2 and A3 govern E1. The [implemented API](../api/openapi.yaml) covers
+employee sessions, the empty dashboard, office roles and recent audit events.
+The remaining [F01–F12](functional.md) operations are planned. Apply
+[approval dependencies](decisions.md) before implementation.
 
 ## N01 · Authentication and session lifecycle
 

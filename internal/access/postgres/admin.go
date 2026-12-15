@@ -167,14 +167,8 @@ func changeRoles(ctx context.Context, tx pgx.Tx, hash [32]byte, cmd access.Chang
 		return 0, err
 	}
 	q := sqlcgen.New(tx)
-	target, err := q.RoleTarget(ctx, sqlcgen.RoleTargetParams{OfficeID: cmd.OfficeID, StaffID: cmd.StaffID})
-	if errors.Is(err, pgx.ErrNoRows) {
-		return 0, access.ErrNotFound
-	}
-	if err != nil {
-		return 0, err
-	}
-
+	// Authorize the actor on every attempt. Target disablement prevents
+	// new writes but cannot erase the result of a committed command.
 	key := sqlcgen.RoleReceiptParams{ActorID: actor, RequestKey: cmd.Key}
 	if err = q.DeleteExpiredRoleReceipt(ctx, sqlcgen.DeleteExpiredRoleReceiptParams(key)); err != nil {
 		return 0, err
@@ -189,6 +183,14 @@ func changeRoles(ctx context.Context, tx pgx.Tx, hash [32]byte, cmd access.Chang
 	if !errors.Is(err, pgx.ErrNoRows) {
 		return 0, err
 	}
+	target, err := q.RoleTarget(ctx, sqlcgen.RoleTargetParams{OfficeID: cmd.OfficeID, StaffID: cmd.StaffID})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return 0, access.ErrNotFound
+	}
+	if err != nil {
+		return 0, err
+	}
+
 	if target.Version != cmd.Version {
 		return 0, access.ErrStale
 	}

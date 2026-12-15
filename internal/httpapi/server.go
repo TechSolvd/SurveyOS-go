@@ -87,6 +87,10 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		fail(w, 429)
 		return
 	}
+	// Bound pool waits and transaction retries, leaving time for failure audit.
+	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+	defer cancel()
+	r = r.WithContext(ctx)
 	out := &responseStatus{ResponseWriter: w}
 	defer s.observe(r, out)
 	w = out

@@ -157,6 +157,12 @@ func TestPostgresAdmin(t *testing.T) {
 	if _, err := store.Current(ctx, reader); !errors.Is(err, access.ErrRejected) {
 		t.Fatalf("active session survived role change: %v", err)
 	}
+	exec("UPDATE staff SET disabled_at=now() WHERE id=$1", employee)
+	if v, err := store.ChangeRoles(ctx, manager, replace); err != nil || v != 2 {
+		t.Fatalf("receipt after disable: %v %v", v, err)
+	}
+	denied(manager, command(employee, 2), access.ErrNotFound)
+	exec("UPDATE staff SET disabled_at=NULL WHERE id=$1", employee)
 	modified := replace
 	modified.Roles = []string{"billing"}
 	denied(manager, modified, access.ErrConflict)

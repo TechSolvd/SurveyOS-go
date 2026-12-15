@@ -262,3 +262,15 @@ func TestRoleBodyLimits(t *testing.T) {
 		}
 	}
 }
+
+func TestRequestDeadline(t *testing.T) {
+	h, _ := setup(t, true)
+	h.handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		deadline, ok := r.Context().Deadline()
+		if !ok || time.Until(deadline) > 30*time.Second {
+			t.Error("request needs a bounded deadline")
+		}
+		w.WriteHeader(204)
+	})
+	request(t, h, "/api/v1/me", nil, "", "", 204)
+}
