@@ -218,7 +218,7 @@ count() { grep -E -c "$@" "$work/code.sql" || true; }
 [[ "$(count '^BEGIN;$')" == 1 ]] || fail 'expected exactly one BEGIN;'
 [[ "$(count '^ROLLBACK;$')" == 1 ]] || fail 'expected exactly one ROLLBACK;'
 [[ "$(count -i -e '(^|[^A-Za-z_])(COMMIT|SAVEPOINT|PREPARE TRANSACTION)')" == 0 ]] || fail 'SQL must not commit or end the transaction early'
-[[ "$(count '^[[:space:]]*\\')" == 0 ]] || fail 'SQL must not contain psql meta-commands'
+[[ "$(count '^[[:space:]]*[\]')" == 0 ]] || fail 'SQL must not contain psql meta-commands'
 [[ "$(count '^DO \$\$$')" -ge 2 ]] || fail 'expected DO blocks'
 dollars="$(grep -o '\$\$' "$work/code.sql" | wc -l)"
 ((dollars % 2 == 0)) || fail 'unbalanced dollar quotes'
