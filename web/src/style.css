@@ -39,3 +39,90 @@
     @apply border-teal-900 bg-teal-900 text-white hover:bg-teal-800;
   }
 }
+
+@layer components {
+  .workspace {
+    @apply space-y-5 p-4 wrap-anywhere sm:p-6;
+  }
+  .workspace h3 {
+    @apply text-lg font-semibold;
+  }
+  .workspace fieldset {
+    min-width: 0;
+  }
+  .workspace .button {
+    @apply px-3 text-sm disabled:cursor-not-allowed disabled:opacity-60;
+  }
+  .workspace [aria-pressed="true"] {
+    @apply border-teal-800 bg-teal-50 text-teal-900;
+  }
+  .line {
+    @apply flex flex-wrap items-center gap-3;
+  }
+  .link {
+    @apply min-h-11 cursor-pointer text-left font-semibold text-teal-800 underline underline-offset-4 hover:text-teal-950 disabled:opacity-60;
+  }
+  .record {
+    @apply space-y-3 rounded-xl border border-slate-200 p-4;
+  }
+  .editor {
+    @apply grid gap-4 rounded-xl bg-slate-100 p-4;
+  }
+  .fields {
+    @apply grid gap-4 sm:grid-cols-2;
+  }
+  .field {
+    @apply flex min-w-0 flex-col gap-1 text-sm font-semibold text-slate-700;
+  }
+  .field input,
+  .field select {
+    @apply min-h-11 w-full min-w-0 rounded-lg border border-slate-300 bg-white px-3 text-base font-normal text-slate-950;
+  }
+  .check {
+    @apply inline-flex min-h-11 items-center gap-2 capitalize;
+  }
+  .check input {
+    @apply size-5 accent-teal-800;
+  }
+  .metric {
+    @apply rounded-xl bg-teal-50 p-3 text-sm font-semibold text-teal-900;
+  }
+  .metric strong {
+    @apply block text-2xl font-semibold tabular-nums;
+  }
+  .metric dd {
+    @apply text-base text-slate-950;
+  }
+  .notice {
+    @apply flex flex-wrap items-center gap-3 text-red-900;
+  }
+  .badge {
+    @apply rounded-md bg-slate-100 px-2 py-1 font-semibold capitalize;
+  }
+  .jobs {
+    @apply w-full table-fixed text-left text-sm;
+  }
+  .jobs th,
+  .jobs td {
+    @apply border-b border-slate-200 px-2 py-3 align-top;
+  }
+  .jobs th {
+    @apply bg-slate-50 text-slate-600;
+  }
+  @media (width < 48rem) {
+    .jobs,
+    .jobs tbody,
+    .jobs td {
+      display: block;
+    }
+    .jobs thead {
+      @apply sr-only;
+    }
+    .jobs tr {
+      @apply mb-3 grid grid-cols-2 rounded-xl border border-slate-200 p-2;
+    }
+    .jobs td {
+      @apply border-none;
+    }
+  }
+}
