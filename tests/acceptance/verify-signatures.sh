@@ -68,17 +68,18 @@ mk() {
 # kind PARENT KIND LABEL: print a commit of the given kind on PARENT.
 kind() {
     local parent="$1" kind="$2" label="$3" good bad
+    # An empty PARENT creates a root commit: pass no -p at all.
     case "$kind" in
-    good) mk trusted "chore: $label" "$parent" ;;
-    unsigned) mk - "chore: $label" "$parent" ;;
-    untrusted) mk other "chore: $label" "$parent" ;;
-    invalid)
-        # Valid signature header, altered content.
-        good="$(mk trusted "chore: $label original" "$parent")"
-        bad="$(git -C "$repo" cat-file commit "$good")"
-        bad="${bad/original/tampered}"
-        printf '%s\n' "$bad" | git -C "$repo" hash-object -t commit -w --stdin
-        ;;
+        good) mk trusted "chore: $label" ${parent:+"$parent"} ;;
+        unsigned) mk - "chore: $label" ${parent:+"$parent"} ;;
+        untrusted) mk other "chore: $label" ${parent:+"$parent"} ;;
+        invalid)
+            # Valid signature header, altered content.
+            good="$(mk trusted "chore: $label original" ${parent:+"$parent"})"
+            bad="$(git -C "$repo" cat-file commit "$good")"
+            bad="${bad/original/tampered}"
+            printf '%s\n' "$bad" | git -C "$repo" hash-object -t commit -w --stdin
+            ;;
     esac
 }
 
