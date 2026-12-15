@@ -708,6 +708,71 @@ func TestWorkContractRepeatable(t *testing.T) {
 		t.Fatalf("second decode changed: %+v, %v", second, err)
 	}
 }
+
+// wcRejectsEscaped rejects body after proving the bytes sent to the decoder
+// really contain the JSON unicode escape, not its decoded character.
+func wcRejectsEscaped(t *testing.T, action, body, escaped string) {
+	t.Helper()
+	if !strings.Contains(body, escaped) {
+		t.Fatalf("test bug: wire bytes %q lack escape %q", body, escaped)
+	}
+	wcRejects(t, action, body)
+}
+
+// A duplicate name is still a duplicate when one spelling uses a JSON unicode
+// escape: the envelope member input (u0069 is "i") for every action.
+func TestWorkContractEscapedDuplicateInput(t *testing.T) {
+	const esc = `input`
+	for _, s := range wcSpecs() {
+		t.Run(s.action, func(t *testing.T) {
+			wcAccepts(t, s.action, s.body())
+			top := s.top(s.input)
+			in := wcObject(s.input)
+			for _, v := range []string{in, `{}`, `null`, `"x"`} {
+				dup := wcField{esc, v}
+				first := wcField{`input`, in}
+				// Escaped duplicate after, and before, the literal member.
+				wcRejectsEscaped(t, s.action, wcObject(wcPlus(top, dup)), esc)
+				wcRejectsEscaped(t, s.action, wcObject(append([]wcField{dup}, top...)), esc)
+				// Escaped member first, literal member second.
+				wcRejectsEscaped(t, s.action, wcObject(append(wcWithout(top, "input"), dup, first)), esc)
+			}
+			// Both spellings escaped.
+			wcRejectsEscaped(t, s.action, wcObject(append(wcWithout(top, "input"), wcField{esc, in}, wcField{esc, in})), esc)
+		})
+	}
+}
+
+// The same for the project.create input member proposal (u0070 is "p"): the
+// explicit boolean cannot be supplied twice, whatever the spelling or order.
+func TestWorkContractEscapedDuplicateProposal(t *testing.T) {
+	const esc = `proposal`
+	var spec wcSpec
+	for _, s := range wcSpecs() {
+		if s.action == "project.create" {
+			spec = s
+		}
+	}
+	if spec.action == "" {
+		t.Fatal("test bug: project.create spec missing")
+	}
+	wcAccepts(t, spec.action, spec.body())
+	with := func(in []wcField) string { return wcObject(spec.top(in)) }
+	base := wcWithout(spec.input, "proposal")
+	for _, a := range []string{`true`, `false`} {
+		for _, b := range []string{`true`, `false`, `null`, `"true"`} {
+			lit := wcField{`proposal`, a}
+			dup := wcField{esc, b}
+			// Literal then escaped, escaped then literal, and both escaped.
+			wcRejectsEscaped(t, spec.action, with(wcPlus(base, lit, dup)), esc)
+			wcRejectsEscaped(t, spec.action, with(wcPlus(base, dup, lit)), esc)
+			wcRejectsEscaped(t, spec.action, with(wcPlus(base, wcField{esc, a}, dup)), esc)
+		}
+	}
+	// Escaped duplicate appended to, or leading, the full valid input.
+	wcRejectsEscaped(t, spec.action, with(wcPlus(spec.input, wcField{esc, `true`})), esc)
+	wcRejectsEscaped(t, spec.action, with(append([]wcField{{esc, `false`}}, spec.input...)), esc)
+}
 GO
 
 expected_tests="$(grep -c '^func TestWorkContract' "$test_file")"
