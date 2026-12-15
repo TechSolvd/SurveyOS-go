@@ -232,7 +232,7 @@ it("reuses the same key after a lost response and a return to the directory", as
     { rows: [record] },
     failure(503),
     home,
-    { rows: [record] },
+    { rows: [{ ...record, version: 5 }] },
     failure(401),
   );
   await click(/^clients$/i);

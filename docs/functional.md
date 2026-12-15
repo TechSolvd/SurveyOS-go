@@ -70,7 +70,8 @@ and end-exclusive. Use exact USD cents pending currency approval.
   matches, traverse every result exactly once in stable order on an unchanged
   dataset. Open a detail view and return with filters and position intact.
   Show the ten latest distinct jobs viewed by that user, excluding any
-  that have become inaccessible.
+  that have become inaccessible. A coordinator who loses a duty but retains
+  office-wide visibility keeps the recent job.
 - **C.** Detail shows the client and site, service, target date, assignees,
   next task, stage history, authorized schedule, effort and document summaries.
   Counts agree with a drill-down using the same filters. Distinguish no matches,

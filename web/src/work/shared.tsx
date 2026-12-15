@@ -108,8 +108,8 @@ export function useWrite(done: (result: WorkResult) => void) {
   const client = useQueryClient();
   // Remember an uncertain request across editor and office navigation in
   // this login only. A definitive response releases its exact payload.
-  function fingerprint({ action, body, version }: Omit<Submission, "key" | "started">) {
-    return JSON.stringify([office.id, action, body, action.endsWith(".create") ? null : version]);
+  function fingerprint({ action, body }: Pick<Submission, "action" | "body">) {
+    return JSON.stringify([office.id, action, body]);
   }
   const [pause, setPause] = useState(0);
   useEffect(() => {
@@ -203,8 +203,8 @@ export function useWrite(done: (result: WorkResult) => void) {
     conflict,
     send: (action: string, body: WorkCommand, version?: number) => {
       if (locked) return;
-      const id = fingerprint({ action, body, version });
-      // An uncertain child create may already have advanced the parent.
+      const id = fingerprint({ action, body });
+      // An uncertain write may already have advanced the parent.
       // Retry its original precondition together with its original key.
       const submission = context.pendingRequests.get(id) ?? {
         action,

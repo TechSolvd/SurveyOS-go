@@ -189,6 +189,11 @@ func TestWorkCommands(t *testing.T) {
 	run(employee, done, access.ErrNotFound)
 	run(employee, view, access.ErrNotFound)
 	exec("INSERT INTO role_grants VALUES ($1,$2,'employee')", north, coordinator)
+	dual := Assignment{StaffID: coordinator, Duty: "manager"}
+	direct = do("project.assign", direct, "", Input{Assignments: []Assignment{dual}})
+	run(manager, workCommand(north, "project.view", Result{ID: direct.ID}, "", Input{}), nil)
+	do("project.assign", direct, "", Input{Assignments: []Assignment{}})
+	check("SELECT count(*)=1 FROM recent_projects WHERE staff_id=$1 AND project_id=$2", coordinator, direct.ID)
 	exec("DELETE FROM role_grants WHERE staff_id=$1 AND role_code='coordinator'", coordinator)
 	run(manager, create, access.ErrForbidden)
 	run(manager, quote, access.ErrForbidden)

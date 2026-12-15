@@ -145,7 +145,9 @@ func (w *writer) replaceDuties(ctx context.Context) error {
 	}
 	_, err = w.tx.Exec(ctx, `DELETE FROM recent_projects r WHERE office_id=$1 AND project_id=$2
 		AND staff_id=ANY($3::text[]::uuid[]) AND NOT EXISTS
-		(SELECT FROM project_assignments a WHERE a.project_id=r.project_id AND a.staff_id=r.staff_id)`,
+		(SELECT FROM project_assignments a WHERE a.project_id=r.project_id AND a.staff_id=r.staff_id)
+        AND NOT EXISTS (SELECT FROM employee_scope e WHERE e.office_id=r.office_id AND e.staff_id=r.staff_id
+            AND e.role_code='coordinator' AND e.permission_code='dashboard.read')`,
 		w.OfficeID, w.ID, prior)
 	return err
 }

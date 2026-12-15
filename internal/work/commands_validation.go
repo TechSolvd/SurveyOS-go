@@ -117,7 +117,7 @@ func commandDigest(c Command) ([32]byte, error) {
 	}
 	if c.Input.DueAt != "" {
 		due, err := time.Parse(time.RFC3339Nano, c.Input.DueAt)
-		if err != nil || !deadline.MatchString(c.Input.DueAt) || due.UTC().Year() < 1 || due.UTC().Year() > 9999 {
+		if err != nil || !deadline.MatchString(c.Input.DueAt) || due.Year() < 1 || due.UTC().Year() < 1 || due.UTC().Year() > 9999 {
 			return [32]byte{}, access.ErrInvalid
 		}
 		c.Input.DueAt = due.UTC().Format(time.RFC3339Nano)
