@@ -1,17 +1,50 @@
 # Employee data model
 
-**Proposed for PostgreSQL 19.** The [DBML](surveyos.dbml) defines relations,
+**PostgreSQL 19.** The [DBML](surveyos.dbml) defines relations,
 nullability, candidate keys, lookup indexes and foreign keys. This companion
 specifies additional migration constraints and transactional rules. Neither
 file applies DDL. Review with the [workflow scenarios](functional.md),
 [legacy evidence](legacy.md) and [approval register](decisions.md).
-Provision only approved slices. F11 and F12 are conditional design sketches.
+The [Goose migration](../db/migrations/00001_access.sql) implements the E1
+access tables and read views only. The remaining diagram describes planned
+slices. F11 and F12 are conditional design sketches.
+
+## E1 · Employee access in PostgreSQL
+
+A reviewed operator binds a verified external identity to a local `users.id`
+UUID. Each `external_identities` row has its own UUID and an exact unique
+`(issuer, subject)` pair with bytewise collation. Keep revoked pairs reserved.
+A provider change requires a newly verified binding to the existing local
+user. Revoke the old binding and its sessions. Never match email, names or
+a subject alone, or transfer an existing binding to another user.
+
+One local user can have at most one staff record. Employee access requires
+that record, an active membership, an office role grant and a matching
+`role_permissions` row. PostgreSQL owns the role and permission catalogs
+and the employee relationships. Ignore provider roles and organization claims.
+The migration seeds only E1 policy. It creates no employees, customers or
+grants. Phase 2 will require an independently authorized customer relationship
+and scoped client access in PostgreSQL. A shared user ID confers no such access.
+
+The [sqlc queries](../db/queries/access.sql) resolve exact bindings through
+`employee_scope`. Each authenticated read uses `current_employee_scope` to
+recheck access, including the binding UUID, staff UUID and current staff
+version. Database statement time must fall before absolute expiry and less
+than 30 minutes after last use. Reject future last-use timestamps. The
+absolute lifetime cannot exceed eight hours. A session read never extends
+its life. Session creation, rotation, last-use updates, revocation and audited
+administrative writes depend on the [A3 decision](decisions.md).
+
+Grant the read-only runtime database role schema usage and SELECT on these
+two views only. Keep table ownership and migration privileges separate.
+The [synthetic probes](../db/tests/access.sql) roll back all fixture data.
+Run them after a fresh migration and a down/up cycle in a disposable database.
+Use synthetic identities only under A7. Never import prior accounts or tokens.
 
 ## Identity, scope and history
 
 - F01. One firm. An office owns its clients, leads, projects and numbers.
-  One person can work in several offices. A person has a unique, case-sensitive
-  issuer and subject pair. Never match on name or email. Keep ended memberships
+  One person can work in several offices. Keep ended memberships
   for referential integrity, remove their grants and revoke sessions on access
   loss. Serialize grant changes and global disable operations on affected
   office rows in sorted order before staff locks. Prevent concurrent removal
