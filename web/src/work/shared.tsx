@@ -39,6 +39,8 @@ export function timestamp(date: string, office: Office) {
   });
 }
 
+class Unavailable extends Error {}
+
 type Reply<T> = { status: 200; data: T } | { status: Exclude<HTTPStatusCodes, 200>; data: unknown };
 export function useRead<T>(
   key: unknown[],
@@ -53,16 +55,22 @@ export function useRead<T>(
     queryFn: async ({ signal }) => {
       const reply = await fetcher({ ...request, signal });
       if (reply.status === 401) endSession(client, office.employee);
-      if (reply.status === 403 || reply.status === 404) office.deny();
+      if (reply.status === 403) office.deny();
+      if (reply.status === 404) throw new Unavailable();
       if (reply.status !== 200 || (validate && !validate(reply.data))) throw Error("Read failed");
       return reply.data;
     },
   });
   return {
     ...result,
+    data: result.isError ? undefined : result.data,
     notice: result.isPending ? (
       <p role="status" className="message">
         Loading…
+      </p>
+    ) : result.error instanceof Unavailable ? (
+      <p role="alert" className="message">
+        This record is unavailable.
       </p>
     ) : result.isError ? (
       <div className="message" role="alert">
@@ -113,8 +121,11 @@ export function useWrite(done: (result: WorkResult) => void) {
     onSuccess: async (response, { action }) => {
       if (!isCurrent(client, employee)) return;
       if (response.status === 401) endSession(client, employee);
-      if (response.status === 403 || response.status === 404) context.deny();
-      if (action !== "project.view" && [200, 201, 409, 412].includes(response.status))
+      if (response.status === 403) context.deny();
+      if (
+        response.status === 404 ||
+        (action !== "project.view" && [200, 201, 409, 412].includes(response.status))
+      )
         await client.invalidateQueries({ queryKey: prefix(context) });
     },
   });
@@ -143,6 +154,10 @@ export function useWrite(done: (result: WorkResult) => void) {
     </div>
   ) : save.isPending ? (
     <p role="status">Saving…</p>
+  ) : status === 404 ? (
+    <p className="notice" role="alert">
+      This record or selection is unavailable. Check the updated choices.
+    </p>
   ) : conflict ? (
     <p className="notice" role="alert">
       Conflict. Compare the current record with your draft before retrying.

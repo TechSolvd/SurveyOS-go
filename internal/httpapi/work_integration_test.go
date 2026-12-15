@@ -72,7 +72,7 @@ func TestRuntimeWorkspace(t *testing.T) {
 		t.Fatal(page)
 	}
 	p = ada.command(t, "task.status", id+`"childId":"`+detail.Tasks[0].Id.String()+`","input":{"status":"done"}}`, p.Version, 200)
-	cal.command(t, "project.assign", id+`"input":{"assignments":[]}}`, p.Version, 200)
+	p = cal.command(t, "project.assign", id+`"input":{"assignments":[]}}`, p.Version, 200)
 	ada.get(t, path, 404, nil)
 	var empty Dashboard
 	ada.get(t, home, 200, &empty)
@@ -111,6 +111,15 @@ func TestRuntimeWorkspace(t *testing.T) {
 		if len(seen) == 25 {
 			cal.get(t, next+"&stage=quote", 422, nil)
 		}
+	}
+	cal.command(t, "project.assign", id+`"input":{"assignments":[{"staffId":"`+staff+`","duty":"crew"}]}}`, p.Version, 200)
+	seed("Dee Test", "administrator")
+	admin := loginRuntime(t, pool, "Dee Test")
+	admin.replace(t, staff, uuid.NewString(), `{"roles":[]}`, 200)
+	var after ProjectDetail
+	cal.get(t, path, 200, &after)
+	if len(after.History) != 1 || len(after.Assignments) != 0 {
+		t.Fatal(after)
 	}
 	if len(seen) != 151 {
 		t.Fatal(len(seen))

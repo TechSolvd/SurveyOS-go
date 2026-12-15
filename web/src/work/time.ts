@@ -25,3 +25,8 @@ export function dueInstant(value: string, zone: string) {
     );
   return Array.from(matches)[0];
 }
+
+export function age(start: string, asOf: string, zone = "America/New_York") {
+  const day = (value: string) => Date.parse(localInput(value, zone).slice(0, 10) + "T00:00:00Z");
+  return Math.max(0, (day(asOf) - day(start)) / 86400000);
+}

@@ -1,3 +1,4 @@
+import { age } from "./time";
 import { useState, useEffect, useRef, type RefObject, type ReactNode } from "react";
 import { useTable } from "@tanstack/react-table";
 import {
@@ -255,10 +256,6 @@ function Results({
   );
 }
 
-function age(start: string, asOf: string) {
-  return Math.max(0, Math.floor((Date.parse(asOf) - Date.parse(start)) / 86400000));
-}
-
 function Jobs({ rows, asOf, view }: { rows: Job[]; asOf: string; view: (id: string) => void }) {
   const { office } = useOffice();
   const table = useTable({
@@ -304,7 +301,8 @@ function Jobs({ rows, asOf, view }: { rows: Job[]; asOf: string; view: (id: stri
                 {job.held ? " · On hold" : ""}
               </span>
               <p>
-                Job age {age(job.createdAt, asOf)}d · In stage {age(job.stageEnteredAt, asOf)}d
+                Job age {age(job.createdAt, asOf, office.timeZone)}d · In stage{" "}
+                {age(job.stageEnteredAt, asOf, office.timeZone)}d
               </p>
             </td>
             <td>

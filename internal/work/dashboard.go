@@ -130,8 +130,10 @@ func (s *Store) Project(ctx context.Context, hash [32]byte, office, id string) (
 		if err != nil {
 			return err
 		}
-		d.History, err = collect[StageEvent](ctx, sc.tx, `SELECT stage,occurred_at FROM project_history
- WHERE project_id=$1 ORDER BY version`, id)
+		d.History, err = collect[StageEvent](ctx, sc.tx, `SELECT stage,occurred_at FROM (
+ SELECT version,stage,occurred_at,lag(stage) OVER (ORDER BY version) AS prior_stage
+ FROM project_history WHERE project_id=$1
+ ) changes WHERE stage IS DISTINCT FROM prior_stage ORDER BY version`, id)
 		return err
 	})
 	return d, err

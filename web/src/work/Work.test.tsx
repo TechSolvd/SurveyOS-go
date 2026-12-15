@@ -201,3 +201,26 @@ it("searches before client creation and omits contact fields that are unavailabl
     input: { name: "Ada Test", email: "ada@example.test", primary: true },
   });
 });
+
+it("refreshes the queue when a job disappears before recording a view", async () => {
+  start(employee, home, failure(404), { ...home, rows: [], total: 0 });
+  await click(/260001/);
+  await screen.findByText(/record or selection is unavailable/i);
+  expect(screen.queryByText("No dashboard access")).toBeNull();
+});
+it("keeps office navigation when detail becomes unavailable after recording a view", async () => {
+  start(employee, home, { id: job.id, version: 3 }, failure(404), home);
+  await click(/260001/);
+  await screen.findByText(/record is unavailable/i);
+  await click(/back to results/i);
+  await screen.findByText("260001");
+});
+it("retains a client draft when a selection disappears", async () => {
+  start(coordinator, home, { rows: [record] }, failure(404), { rows: [record] });
+  await click(/^clients$/i);
+  await click(/^edit client$/i);
+  fireEvent.change(screen.getByLabelText("Billing address"), { target: { value: "My draft" } });
+  await click(/^save client$/i);
+  await screen.findByText(/record or selection is unavailable/i);
+  expect(screen.getByDisplayValue("My draft")).toBeDefined();
+});

@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"net/mail"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -12,6 +13,9 @@ import (
 	"github.com/TechSolvd/SurveyOS-go/internal/access"
 	"github.com/google/uuid"
 )
+
+// Match PostgreSQL microsecond precision and civil UTC offsets through ±14:00.
+var deadline = regexp.MustCompile(`^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]{1,6})?(Z|[+-]((0[0-9]|1[0-3]):[0-5][0-9]|14:00))$`)
 
 func commandID(raw string) bool {
 	id, err := uuid.Parse(raw)
@@ -113,7 +117,7 @@ func commandDigest(c Command) ([32]byte, error) {
 	}
 	if c.Input.DueAt != "" {
 		due, err := time.Parse(time.RFC3339Nano, c.Input.DueAt)
-		if err != nil || due.UTC().Year() < 1 || due.UTC().Year() > 9999 {
+		if err != nil || !deadline.MatchString(c.Input.DueAt) || due.UTC().Year() < 1 || due.UTC().Year() > 9999 {
 			return [32]byte{}, access.ErrInvalid
 		}
 		c.Input.DueAt = due.UTC().Format(time.RFC3339Nano)

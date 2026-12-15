@@ -52,6 +52,8 @@ func TestCommandValidation(t *testing.T) {
 		workCommand(office, "project.assign", p, "", Input{Assignments: []Assignment{{StaffID: worker.StaffID, Duty: "owner"}}}),
 		workCommand(office, "project.create", Result{}, "", quote),
 		workCommand(office, "task.create", p, "", Input{Title: "Study", DueAt: "2026-03-01T09:00:00"}),
+		workCommand(office, "task.create", p, "", Input{Title: "Study", DueAt: "2026-03-01T09:00:00+23:00"}),
+		workCommand(office, "task.edit", p, uuid.NewString(), Input{Title: "Study", DueAt: "2026-03-01T09:00:00.1234567Z"}),
 		workCommand(office, "task.create", p, "", Input{Title: " "}),
 		workCommand(office, "task.status", p, uuid.NewString(), Input{Status: "unknown"}),
 		workCommand(office, "client.create", Result{}, "", Input{Kind: "user", Name: "Employee", BillingAddress: "Test"}),
