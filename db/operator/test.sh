@@ -60,12 +60,27 @@ sql -c "INSERT INTO role_grants VALUES ('$north','$cal','administrator'), ('$sou
     INSERT INTO sessions (token_hash,identity_id,staff_id,staff_version,created_at,last_used_at,expires_at)
     SELECT sha256('test'::bytea),identity_id,staff_id,staff_version,now(),now(),now()+interval '1 hour'
     FROM employee_scope WHERE staff_id='$cal' AND office_id='$north'"
+sql -c "INSERT INTO clients(office_id,kind,name) VALUES ('$south','person','Client');
+    INSERT INTO projects(office_id,client_id,job_number,name,service,site_address,stage,archived_at)
+        SELECT office_id,id,allocate_job_number(true),'Project','Survey','Fixture','cancelled',now() FROM clients;
+    INSERT INTO project_assignments SELECT office_id,id,'$cal','crew' FROM projects;
+    INSERT INTO recent_projects(office_id,project_id,staff_id) SELECT office_id,id,'$cal' FROM projects;
+    INSERT INTO tasks(office_id,project_id,assignee_id,title,status)
+        SELECT office_id,id,'$cal',state,state FROM projects CROSS JOIN unnest(ARRAY['open','done']) t(state)"
 reject disable -v staff_id="$cal" -v expected_version=1
 sql -c "ALTER TABLE audit_events ADD CONSTRAINT audit_unavailable CHECK (false) NOT VALID"
 reject disable -v staff_id="$cal" -v expected_version=2
 check "(SELECT count(*) FROM current_employee_scope WHERE staff_id='$cal')=2"
+check "(SELECT count(*) FROM project_assignments)=1 AND (SELECT count(*) FROM recent_projects)=1"
+check "(SELECT count(*) FROM tasks WHERE assignee_id='$cal' AND version=1)=2"
 sql -c "ALTER TABLE audit_events DROP CONSTRAINT audit_unavailable"
 review disable -v staff_id="$cal" -v expected_version=2
+check "NOT EXISTS (SELECT FROM project_assignments) AND NOT EXISTS (SELECT FROM recent_projects)"
+check "(SELECT assignee_id IS NULL AND version=2 FROM tasks WHERE status='open')"
+check "(SELECT assignee_id='$cal' AND version=1 FROM tasks WHERE status='done')"
+check "(SELECT version=2 AND stage='cancelled' AND archived_at IS NOT NULL FROM projects)"
+check "(SELECT h.archived AND h.version=2 AND a.action='work.revoke' AND a.actor_id IS NULL
+    FROM project_history h JOIN audit_events a ON a.id=h.event_id)"
 check "(SELECT version=3 AND disabled_at IS NOT NULL FROM staff WHERE id='$cal')"
 check "(SELECT u.disabled_at IS NOT NULL AND e.revoked_at IS NOT NULL FROM users u JOIN external_identities e ON e.user_id=u.id WHERE e.subject='cal')"
 check "NOT EXISTS (SELECT FROM sessions WHERE staff_id='$cal' AND revoked_at IS NULL)"

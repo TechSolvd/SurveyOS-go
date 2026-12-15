@@ -47,7 +47,11 @@ Global disablement locks the affected offices in UUID order before staff.
 It refuses to remove the last eligible administrator in any office. First
 appoint a reviewed replacement through the office administrator workflow.
 Disablement revokes every local binding and session, ends active memberships,
-removes all grants and retains the original UUIDs and history. Terminate
+removes all grants and retains the original UUIDs and history. It clears
+recents and current duties across every office, releases unfinished tasks
+and records each affected project change. Supply EXECUTE on
+`revoke_work_access(uuid,uuid,uuid,uuid,boolean)` plus the corresponding work
+table privileges to the operator. The function runs as the caller. Terminate
 provider access separately. No reactivation or provider transfer is implied.
 
 Each successful operation records the staff UUID, resulting version, database

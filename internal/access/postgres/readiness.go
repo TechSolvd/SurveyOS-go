@@ -30,7 +30,38 @@ func Ready(ctx context.Context, pool *pgxpool.Pool) bool {
  AND has_column_privilege('sessions','revoked_at','UPDATE')
  AND has_column_privilege('memberships','ended_at','UPDATE')
  AND has_column_privilege('offices','version','UPDATE')
- AND has_column_privilege('staff','version','UPDATE')`).Scan(&permitted)
+ AND has_column_privilege('staff','version','UPDATE')
+ AND has_function_privilege('allocate_job_number(boolean)', 'EXECUTE')
+ AND has_function_privilege('revoke_work_access(uuid,uuid,uuid,uuid,boolean)', 'EXECUTE')
+ AND NOT has_function_privilege('allocate_job_number_at(boolean,timestamptz)', 'EXECUTE')
+ AND NOT has_function_privilege('convert_proposal_number(uuid,bigint)', 'EXECUTE')
+ AND NOT has_column_privilege('projects','job_number','UPDATE')
+ AND NOT has_table_privilege('projects','DELETE,TRUNCATE')
+ AND NOT has_column_privilege('projects','stage','INSERT,UPDATE')
+ AND (SELECT bool_and(NOT has_any_column_privilege(rel, 'INSERT,UPDATE')
+                      AND NOT has_table_privilege(rel, 'DELETE,TRUNCATE'))
+      FROM unnest(ARRAY['company_numbering_settings','annual_job_counters',
+                        'job_allocations','project_identifiers']) AS t(rel))
+ AND (SELECT bool_and(has_table_privilege(rel, 'SELECT'))
+      FROM unnest(ARRAY['clients','contacts','projects','tasks','project_assignments',
+                        'recent_projects','project_history','project_identifiers']) AS t(rel))
+ AND (SELECT bool_and(has_table_privilege(rel, 'INSERT'))
+      FROM unnest(ARRAY['clients','contacts','tasks','project_assignments',
+                        'recent_projects','project_history']) AS t(rel))
+ AND (SELECT bool_and(has_column_privilege('projects', col, 'INSERT'))
+      FROM unnest(ARRAY['id','office_id','client_id','job_number','name','service','site_address',
+                        'county','target_date','estimated_field_minutes','estimated_points']) AS t(col))
+ AND (SELECT bool_and(has_column_privilege(rel, col, 'UPDATE')) FROM (VALUES
+        ('clients','name'), ('clients','kind'), ('clients','billing_address'),
+        ('clients','archived_at'), ('clients','version'), ('contacts','name'),
+        ('contacts','email'), ('contacts','phone'), ('contacts','is_primary'),
+        ('contacts','retired_at'), ('projects','version'), ('tasks','title'),
+        ('tasks','assignee_id'), ('tasks','due_at'), ('tasks','status'),
+        ('tasks','version'), ('recent_projects','viewed_at')) AS t(rel,col))
+ AND has_table_privilege('project_assignments','DELETE')
+ AND has_table_privilege('recent_projects','DELETE')
+ AND NOT has_any_column_privilege('project_history','UPDATE')
+ AND NOT has_table_privilege('project_history','DELETE,TRUNCATE')`).Scan(&permitted)
 
 	return err == nil && permitted
 }

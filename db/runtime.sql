@@ -11,4 +11,17 @@ GRANT UPDATE (version) ON offices TO :"runtime";
 GRANT UPDATE (ended_at) ON memberships TO :"runtime";
 GRANT UPDATE (last_used_at, revoked_at) ON sessions TO :"runtime";
 GRANT DELETE ON role_grants, command_receipts TO :"runtime";
+
+GRANT SELECT ON clients, contacts, projects, tasks, project_assignments, recent_projects,
+    project_history, project_identifiers TO :"runtime";
+GRANT INSERT ON clients, contacts, tasks, project_assignments, recent_projects, project_history TO :"runtime";
+GRANT INSERT (id,office_id,client_id,job_number,name,service,site_address,county,target_date,
+              estimated_field_minutes,estimated_points) ON projects TO :"runtime";
+GRANT UPDATE (name,kind,billing_address,archived_at,version) ON clients TO :"runtime";
+GRANT UPDATE (name,email,phone,is_primary,retired_at) ON contacts TO :"runtime";
+GRANT UPDATE (version) ON projects TO :"runtime";
+GRANT UPDATE (title,assignee_id,due_at,status,version) ON tasks TO :"runtime";
+GRANT UPDATE (viewed_at) ON recent_projects TO :"runtime";
+GRANT DELETE ON project_assignments, recent_projects TO :"runtime";
+GRANT EXECUTE ON FUNCTION allocate_job_number(boolean), revoke_work_access(uuid,uuid,uuid,uuid,boolean) TO :"runtime";
 COMMIT;
