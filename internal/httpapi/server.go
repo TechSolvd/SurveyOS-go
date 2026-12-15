@@ -46,6 +46,7 @@ type server struct {
 	now       func() time.Time
 	handler   http.Handler
 	requests  *rate.Limiter
+	callers   callerLimits
 	logins    *rate.Limiter
 	mu        sync.Mutex
 	pending   map[string]attempt
@@ -59,6 +60,11 @@ func New(origin string, provider access.Provider, directory Directory, sessions 
 	}
 	// Match the browser's serialized origin. The configured OIDC callback
 	// remains exact and is registered separately with the provider.
+	for _, ch := range u.Hostname() {
+		if ch > 127 {
+			return nil, errors.New("configure the ASCII form of the employee host")
+		}
+	}
 	host := strings.ToLower(u.Hostname())
 	if addr, err := netip.ParseAddr(host); err == nil && addr.Is6() {
 		host = "[" + addr.String() + "]"
@@ -99,7 +105,7 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	h.Set("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
 	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("Referrer-Policy", "no-referrer")
-	if !s.requests.Allow() || (r.URL.Path == "/auth/login" && !s.logins.Allow()) {
+	if !s.callers.allow(r, s.now()) || (r.URL.Path == "/auth/login" && !s.logins.Allow()) || !s.requests.Allow() {
 		h.Set("Retry-After", "1")
 		fail(w, 429)
 		return
@@ -134,7 +140,7 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			fail(w, 428)
 			return
 		}
-		r.Body = http.MaxBytesReader(w, r.Body, 4096)
+		r.Body = http.MaxBytesReader(out.ResponseWriter, r.Body, 4096)
 	}
 	s.handler.ServeHTTP(w, r)
 }

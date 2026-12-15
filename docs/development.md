@@ -12,7 +12,7 @@ separate from provider volumes and agent containers.
 
 `internal/employee.New` composes the built web distribution, generated Chi
 handlers, Kinde adapter and PostgreSQL session and command adapters. Pass a trusted HTTPS
-origin without a trailing slash, exact issuer, confidential client ID and
+origin with an ASCII hostname and no trailing slash, exact issuer, confidential client ID and
 secret from server configuration. The callback is the origin followed by
 `/auth/callback`. Never include credentials in source, logs or browser assets.
 The current adapter requires discovery and endpoints on the configured
@@ -24,7 +24,10 @@ The five-minute login challenge is held in one server process. Restarting it
 or routing the callback to a different replica requires restarting sign-in.
 Use a single process until shared challenge storage is reviewed. Before rollout,
 require per-client rate limiting and header limits at the trusted edge. The
-process-wide limits are shared backstops. Count throttled requests at the
+application limits each TCP peer before the process-wide backstop. It ignores
+forwarded address headers. Requests through a proxy share its allowance of 20
+requests per second with a burst of 40 and two login starts per second with a
+burst of eight. Confirm proxy capacity before rollout. Count throttled requests at the
 edge before they reach audit storage. Alert on growth from anonymous failures,
 lock contention, unavailable dependencies and missed failure audits. Use the
 request ID and server-defined failure class. Redact callback queries.
