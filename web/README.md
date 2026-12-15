@@ -1,0 +1,35 @@
+# Employee workspace
+
+Serve the contents of `web/dist` at the same origin as the API. The sign-in
+link opens the backend route `/auth/login`. The browser holds no provider
+credentials or provider tokens. Its only session material is the HttpOnly
+cookie managed by the server and the in-memory CSRF token from `/api/v1/me`.
+
+From this directory, use the repository's mise versions and the committed
+lockfile. Install the build tools and dependencies before going offline.
+
+```sh
+mise exec -- sfw npm ci --ignore-scripts --no-audit --no-fund
+mise exec -- npm run generate
+mise exec -- npm run check
+mise exec -- npm test
+mise exec -- npm run build
+```
+
+After changing [OpenAPI](../api/openapi.yaml), commit the regenerated
+`src/api.gen.ts` with the specification. The root verification checks drift.
+
+## Browser checks
+
+Build first. With Chromium installed, run the pinned Playwright runner
+against the production bundle. The following command uses system Chromium.
+
+```sh
+PLAYWRIGHT_CHROMIUM_EXECUTABLE=/usr/bin/chromium mise exec -- npm run test:browser
+```
+
+Omit the variable if the matching Playwright Chromium build is already
+provisioned. The runner starts a local preview on port 4173. The tests
+intercept the API with synthetic office data at 360 and 1280 pixels and
+exercise keyboard navigation, office permissions and sign-out. They do
+not contact Kinde or exercise the database.
