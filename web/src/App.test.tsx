@@ -384,3 +384,12 @@ it("reloads members after abandoning an uncertain save", async () => {
   await screen.findByText("Billing");
   expect(request.mock.calls.at(-1)?.[0]).toBe("/api/v1/members?officeId=" + north.id);
 });
+
+it("does not reuse a cached dashboard denial after same-user sign-in", async () => {
+  const { client } = start(Response.json(admin), Response.json(home));
+  await screen.findByText(admin.displayName);
+  client.setQueryData(["dashboard", admin.userId, north.id], 401);
+  client.setQueryData(["session"], { ...employee, csrfToken: "renewed" });
+  await screen.findByText(/no assigned work/i);
+  expect(client.getQueryData(["session"])).not.toBeNull();
+});

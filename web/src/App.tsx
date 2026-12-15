@@ -91,10 +91,10 @@ function Denied() {
   );
 }
 
-function Work({ employee, office }: { employee: Employee; office: Office }) {
+function Work({ employee, office, scope }: { employee: Employee; office: Office; scope: string }) {
   const client = useQueryClient();
   const home = useQuery({
-    queryKey: ["dashboard", employee.userId, office.id],
+    queryKey: ["dashboard", employee.userId, office.id, scope],
     gcTime: 0,
     queryFn: async ({ signal }) => {
       const response = await getDashboard({ officeId: office.id }, { ...request, signal });
@@ -145,6 +145,9 @@ function Work({ employee, office }: { employee: Employee; office: Office }) {
 
 function Workspace({ employee }: { employee: Employee }) {
   const client = useQueryClient();
+  // A re-authenticated employee gets a new workspace. Keep secrets out
+  // of cache keys and never consume another session's cached responses.
+  const [scope] = useState(() => crypto.randomUUID());
   const [choice, choose] = useState("");
   const { offices } = employee;
   const office = offices.length === 1 ? offices[0] : offices.find(({ id }) => id === choice);
@@ -201,7 +204,7 @@ function Workspace({ employee }: { employee: Employee }) {
           </select>
         </div>
         {office?.permissions.includes("dashboard.read") ? (
-          <Work employee={employee} office={office} />
+          <Work scope={scope} employee={employee} office={office} />
         ) : !office && offices.length ? (
           <p role="status" className="message">
             Choose an office to view your work.
@@ -210,7 +213,7 @@ function Workspace({ employee }: { employee: Employee }) {
           <Denied />
         )}
       </section>
-      {office && <OfficeTools key={office.id} office={office} employee={employee} />}
+      {office && <OfficeTools scope={scope} key={office.id} office={office} employee={employee} />}
     </>
   );
 }

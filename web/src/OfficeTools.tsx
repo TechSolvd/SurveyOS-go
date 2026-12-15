@@ -12,7 +12,7 @@ import {
 } from "./api.gen";
 import { endSession, isCurrent, request } from "./session";
 
-type Props = { office: Office; employee: Employee };
+type Props = { office: Office; employee: Employee; scope: string };
 
 const roles = ["administrator", "coordinator", "employee", "billing", "auditor"];
 function label(role: string) {
@@ -26,6 +26,7 @@ function roleSummary(member: Member) {
 
 function RoleEditor({
   office,
+  scope,
   employee,
   member,
   review,
@@ -74,7 +75,7 @@ function RoleEditor({
       if (!isCurrent(client, owner)) return;
       if (status === 401) endSession(client, owner);
       if (status === 403 || status === 404) {
-        const queryKey = ["members", owner.userId, office.id];
+        const queryKey = ["members", owner.userId, office.id, scope];
         await client.cancelQueries({ queryKey });
         if (isCurrent(client, owner) && client.getQueryState(queryKey))
           client.setQueryData(queryKey, { status });
@@ -83,7 +84,7 @@ function RoleEditor({
         await client.invalidateQueries({ queryKey: ["session"] });
         if (isCurrent(client, owner)) {
           close(true);
-          await client.invalidateQueries({ queryKey: ["members", owner.userId, office.id] });
+          await client.invalidateQueries({ queryKey: ["members", owner.userId, office.id, scope] });
         }
       }
     },
@@ -262,13 +263,13 @@ function OfficeList<T>({
   );
 }
 
-function Members({ office, employee }: Props) {
+function Members({ office, employee, scope }: Props) {
   const [editing, setEditing] = useState("");
   const [updated, setUpdated] = useState(false);
   return (
     <OfficeList<Member>
       employee={employee}
-      queryKey={["members", employee.userId, office.id]}
+      queryKey={["members", employee.userId, office.id, scope]}
       load={async (signal) =>
         readList(await listMembers({ officeId: office.id }, { ...request, signal }))
       }
@@ -305,6 +306,7 @@ function Members({ office, employee }: Props) {
                   </div>
                   {editing === member.staffId ? (
                     <RoleEditor
+                      scope={scope}
                       employee={employee}
                       office={office}
                       member={member}
@@ -329,11 +331,11 @@ function Members({ office, employee }: Props) {
   );
 }
 
-function History({ office, employee }: Props) {
+function History({ office, employee, scope }: Props) {
   return (
     <OfficeList<AuditEvent>
       employee={employee}
-      queryKey={["events", employee.userId, office.id]}
+      queryKey={["events", employee.userId, office.id, scope]}
       load={async (signal) =>
         readList(await listEvents({ officeId: office.id }, { ...request, signal }))
       }
@@ -361,7 +363,7 @@ function History({ office, employee }: Props) {
   );
 }
 
-export function OfficeTools({ office, employee }: Props) {
+export function OfficeTools({ office, employee, scope }: Props) {
   const [view, setView] = useState<"members" | "events" | null>(null);
   const manage = office.permissions.includes("grants.manage");
   const audit = office.permissions.includes("audit.read");
@@ -388,8 +390,10 @@ export function OfficeTools({ office, employee }: Props) {
           </button>
         )}
       </div>
-      {manage && view === "members" && <Members office={office} employee={employee} />}
-      {audit && view === "events" && <History office={office} employee={employee} />}
+      {manage && view === "members" && (
+        <Members scope={scope} office={office} employee={employee} />
+      )}
+      {audit && view === "events" && <History scope={scope} office={office} employee={employee} />}
     </section>
   );
 }
