@@ -91,10 +91,10 @@ function Denied() {
   );
 }
 
-function Work({ userId, office }: { userId: string; office: Office }) {
+function Work({ employee, office }: { employee: Employee; office: Office }) {
   const client = useQueryClient();
   const home = useQuery({
-    queryKey: ["dashboard", userId, office.id],
+    queryKey: ["dashboard", employee.userId, office.id],
     gcTime: 0,
     queryFn: async ({ signal }) => {
       const response = await getDashboard({ officeId: office.id }, { ...request, signal });
@@ -111,8 +111,8 @@ function Work({ userId, office }: { userId: string; office: Office }) {
     },
   });
   useEffect(() => {
-    if (home.data === 401) endSession(client);
-  }, [client, home.data]);
+    if (home.data === 401) endSession(client, employee);
+  }, [client, employee, home.data]);
   if (home.isPending || home.data === 401)
     return (
       <p role="status" className="message">
@@ -154,7 +154,7 @@ function Workspace({ employee }: { employee: Employee }) {
       const response = await logout({ "X-CSRF-Token": employee.csrfToken }, request);
       if (response.status !== 204 && response.status !== 401) throw new Error("Sign out failed");
     },
-    onSuccess: () => endSession(client),
+    onSuccess: () => endSession(client, employee),
   });
   return (
     <>
@@ -197,7 +197,7 @@ function Workspace({ employee }: { employee: Employee }) {
           </select>
         </div>
         {office?.permissions.includes("dashboard.read") ? (
-          <Work userId={employee.userId} office={office} />
+          <Work employee={employee} office={office} />
         ) : !office && offices.length ? (
           <p role="status" className="message">
             Choose an office to view your work.

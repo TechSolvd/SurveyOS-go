@@ -341,3 +341,44 @@ it("keeps the original key when a retry is throttled", async () => {
   await screen.findByText("Roles updated");
   expect(request.mock.calls[4]).toEqual(request.mock.calls[2]);
 });
+
+it.each(["logout", "roles"])(
+  "ignores a stale %s completion after a session change",
+  async (kind) => {
+    const { client, request } = start(Response.json(admin), members());
+    await screen.findByText(admin.displayName);
+    if (kind === "roles") {
+      await editRoles();
+      fireEvent.click(screen.getByLabelText("Billing"));
+    }
+    let finish!: (response: Response) => void;
+    const pending = new Promise<Response>((resolve) => {
+      finish = resolve;
+    });
+    request.mockImplementationOnce(() => pending);
+    await click(kind === "roles" ? "Save roles" : "Sign out");
+    await waitFor(() => expect(client.isMutating()).toBe(1));
+    const next = { ...admin, userId: "another", displayName: "Next Test", csrfToken: "next" };
+    client.setQueryData(["session"], next);
+    await screen.findByText(next.displayName);
+    finish(kind === "roles" ? failure(401) : new Response(null, { status: 204 }));
+    await waitFor(() => expect(client.isMutating()).toBe(0));
+    expect(client.getQueryData(["session"])).toEqual(next);
+  },
+);
+
+it("reloads members after abandoning an uncertain save", async () => {
+  const { request } = start(
+    Response.json(admin),
+    members(),
+    failure(503),
+    Response.json([{ ...member, roles: ["billing"], version: 8 }]),
+  );
+  await editRoles();
+  fireEvent.click(screen.getByLabelText("Billing"));
+  await click("Save roles");
+  await screen.findByRole("button", { name: "Retry update" });
+  await click("Cancel");
+  await screen.findByText("Billing");
+  expect(request.mock.calls.at(-1)?.[0]).toBe("/api/v1/members?officeId=" + north.id);
+});

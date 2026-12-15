@@ -10,7 +10,7 @@ import {
   type Office,
   type HTTPStatusCodes,
 } from "./api.gen";
-import { endSession, request } from "./session";
+import { endSession, isCurrent, request } from "./session";
 
 type Props = { office: Office; employee: Employee };
 
@@ -70,15 +70,17 @@ function RoleEditor({
       return response.status;
     },
     onSuccess: async (status) => {
-      if (status === 401) endSession(client);
+      if (!isCurrent(client, employee)) return;
+      if (status === 401) endSession(client, employee);
       if (status === 403 || status === 404) {
         const queryKey = ["members", employee.userId, office.id];
         await client.cancelQueries({ queryKey });
-        if (client.getQueryState(queryKey)) client.setQueryData(queryKey, { status });
+        if (isCurrent(client, employee) && client.getQueryState(queryKey))
+          client.setQueryData(queryKey, { status });
       }
       if (status === 200) {
         await client.invalidateQueries({ queryKey: ["session"] });
-        if (client.getQueryData(["session"])) {
+        if (isCurrent(client, employee)) {
           close(true);
           await client.invalidateQueries({ queryKey: ["members", employee.userId, office.id] });
         }
@@ -100,6 +102,12 @@ function RoleEditor({
       save.reset();
       setConfirm(false);
     }
+  }
+  async function cancelEdit() {
+    // An uncertain write may already have committed. Keep its key and
+    // draft until the server can confirm the current office membership.
+    if (save.isError && !(await review())) return;
+    close(false);
   }
   function submit() {
     if (!draft.length && !confirm) setConfirm(true);
@@ -180,7 +188,7 @@ function RoleEditor({
             </button>
           )
         )}
-        <button className="button" disabled={save.isPending} onClick={() => close(false)}>
+        <button className="button" disabled={save.isPending} onClick={() => void cancelEdit()}>
           Cancel
         </button>
       </div>
@@ -200,10 +208,12 @@ function readList<T>(
 }
 
 function OfficeList<T>({
+  employee,
   queryKey,
   load,
   children,
 }: {
+  employee: Employee;
   queryKey: string[];
   load: (signal: AbortSignal) => Promise<ReadResult<T>>;
   children: (items: T[], reload: () => Promise<T[]>) => ReactNode;
@@ -211,8 +221,8 @@ function OfficeList<T>({
   const client = useQueryClient();
   const list = useQuery({ queryKey, queryFn: ({ signal }) => load(signal), gcTime: 0 });
   useEffect(() => {
-    if (list.data?.status === 401) endSession(client);
-  }, [client, list.data]);
+    if (list.data?.status === 401) endSession(client, employee);
+  }, [client, employee, list.data]);
   if (list.isPending) return <p role="status">Loading office records…</p>;
   if (list.isLoadingError)
     return (
@@ -247,6 +257,7 @@ function Members({ office, employee }: Props) {
   const [updated, setUpdated] = useState(false);
   return (
     <OfficeList<Member>
+      employee={employee}
       queryKey={["members", employee.userId, office.id]}
       load={async (signal) =>
         readList(await listMembers({ officeId: office.id }, { ...request, signal }))
@@ -311,6 +322,7 @@ function Members({ office, employee }: Props) {
 function History({ office, employee }: Props) {
   return (
     <OfficeList<AuditEvent>
+      employee={employee}
       queryKey={["events", employee.userId, office.id]}
       load={async (signal) =>
         readList(await listEvents({ officeId: office.id }, { ...request, signal }))

@@ -91,6 +91,10 @@ func TestEmployeeLogin(t *testing.T) {
 		case issuer + "/.well-known/openid-configuration":
 			return response(t, 200, metadata()), nil
 		case issuer + "/keys":
+			if err := r.Context().Err(); err != nil {
+				t.Error("signing key fetch retained canceled startup context")
+				return nil, err
+			}
 			return response(t, 200, jose.JSONWebKeySet{Keys: []jose.JSONWebKey{{Key: &key.PublicKey, Use: "sig", Algorithm: "RS256"}}}), nil
 		case issuer + "/token":
 			if err := r.ParseForm(); err != nil {
@@ -117,7 +121,9 @@ func TestEmployeeLogin(t *testing.T) {
 		t.Errorf("unexpected request to %s", r.URL)
 		return response(t, 400, nil), nil
 	})
-	p, err := newProvider(t.Context(), issuer, "employee", "secret", callback, rt)
+	startup, cancel := context.WithCancel(t.Context())
+	p, err := newProvider(startup, issuer, "employee", "secret", callback, rt)
+	cancel() // The server releases startup before the first key fetch.
 	if err != nil {
 		t.Fatal(err)
 	}
