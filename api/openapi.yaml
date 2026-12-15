@@ -1,0 +1,133 @@
+openapi: 3.0.3
+info:
+  title: SurveyOS employee API
+  version: 1.0.0
+security:
+  - session: []
+paths:
+  /api/v1/me:
+    get:
+      operationId: getMe
+      summary: Read the current employee and active office choices
+      responses:
+        '200':
+          description: Current session, including a CSRF token for same-origin writes
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Employee'
+        default:
+          $ref: '#/components/responses/Failure'
+  /api/v1/dashboard:
+    get:
+      operationId: getDashboard
+      summary: Read work in a permitted office
+      parameters:
+        - name: officeId
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Work visible to the current employee
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Dashboard'
+        default:
+          $ref: '#/components/responses/Failure'
+  /api/v1/logout:
+    post:
+      operationId: logout
+      summary: Revoke the current session
+      parameters:
+        - name: X-CSRF-Token
+          in: header
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        '204':
+          description: Session revoked
+        default:
+          $ref: '#/components/responses/Failure'
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: __Host-session
+  responses:
+    Failure:
+      description: Request failed. Use the request ID when reporting a problem.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Failure'
+  schemas:
+    Employee:
+      type: object
+      additionalProperties: false
+      required: [userId, displayName, csrfToken, offices]
+      properties:
+        userId:
+          type: string
+          format: uuid
+        displayName:
+          type: string
+        csrfToken:
+          type: string
+          minLength: 1
+        offices:
+          type: array
+          items:
+            $ref: '#/components/schemas/Office'
+    Office:
+      type: object
+      additionalProperties: false
+      required: [id, name, permissions]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        permissions:
+          type: array
+          uniqueItems: true
+          items:
+            type: string
+    Dashboard:
+      type: object
+      additionalProperties: false
+      required: [asOf, officeId, rows, total]
+      properties:
+        asOf:
+          type: string
+          format: date-time
+        officeId:
+          type: string
+          format: uuid
+        rows:
+          type: array
+          description: Empty until work records are introduced.
+          maxItems: 0
+          items:
+            type: object
+            additionalProperties: false
+        total:
+          type: integer
+          minimum: 0
+          maximum: 0
+    Failure:
+      type: object
+      additionalProperties: false
+      required: [code, requestId]
+      properties:
+        code:
+          type: string
+        requestId:
+          type: string
