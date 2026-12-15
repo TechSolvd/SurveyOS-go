@@ -1,0 +1,37 @@
+set shell := ["bash", "-euo", "pipefail", "-c"]
+
+compose := "docker compose -f compose.yaml"
+project := "surveyos-" + replace_regex(sha256(justfile_directory()), "^(.{12}).*", "$1")
+tools := "mise exec go@1.27.5 node@26.14.0 --"
+export GOTOOLCHAIN := "local"
+
+default:
+    @just -f justfile --list
+
+check:
+    just -f justfile --unstable --fmt --check
+    {{ compose }} -p {{ project }} config --format json | jq -e '.services.db | .network_mode == "none" and (.ports == null) and (.volumes == null) and (.tmpfs == ["/var/lib/postgresql"])'
+    cd .. && {{ tools }} go env GOVERSION | grep -Fx "go$(awk '/^go / {print $2}' go.mod)"
+    cd .. && GOPROXY=off {{ tools }} go mod tidy -diff
+    cd ../web && version="$({{ tools }} node -p process.versions.node)" && jq -e --arg version "$version" '.engines.node == $version' package.json
+    cd ../web && version="$({{ tools }} npm --version)" && jq -e --arg manager "npm@$version" '.private == true and .packageManager == $manager' package.json
+
+db-up:
+    {{ compose }} -p {{ project }} up -d --wait db
+
+db-shell:
+    {{ compose }} -p {{ project }} exec db psql -X -U postgres -d surveyos
+
+db-down:
+    {{ compose }} -p {{ project }} down
+
+test-integration:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    project="{{ project }}-test-$(cat /proc/sys/kernel/random/uuid)"
+    trap '{{ compose }} -p "$project" down || exit 1' EXIT
+    {{ compose }} -p "$project" up -d --wait db
+    {{ compose }} -p "$project" exec -T db psql -X -v ON_ERROR_STOP=1 -U postgres -d surveyos < smoke.sql
+
+verify: check test-integration
+    cd .. && just verify
