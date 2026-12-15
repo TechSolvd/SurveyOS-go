@@ -6,7 +6,6 @@ import (
 
 	"github.com/TechSolvd/SurveyOS-go/internal/access"
 	"github.com/TechSolvd/SurveyOS-go/internal/access/postgres/sqlcgen"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 //go:generate sqlc generate -f ../../../sqlc.yaml
@@ -16,8 +15,8 @@ type Store struct {
 	queries sqlcgen.Querier
 }
 
-// New uses the caller's connection pool.
-func New(pool *pgxpool.Pool) *Store {
+// New uses the caller's connection pool or transaction.
+func New(pool sqlcgen.DBTX) *Store {
 	return &Store{queries: sqlcgen.New(pool)}
 }
 

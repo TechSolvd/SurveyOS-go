@@ -26,17 +26,20 @@ type fixture struct {
 func (f *fixture) Lookup(context.Context, string, string) ([]access.Binding, error) {
 	return []access.Binding{f.Binding}, nil
 }
+
 func (f *fixture) Current(_ context.Context, k [32]byte) (access.Principal, error) {
 	if !f.sessions[k] || f.Disabled {
 		return access.Principal{}, access.ErrRejected
 	}
 	return f.Principal, nil
 }
+
 func (f *fixture) Open(_ context.Context, _ access.Identity, _ access.Principal, k, old [32]byte, _ string) error {
 	delete(f.sessions, old)
 	f.sessions[k] = true
 	return nil
 }
+
 func (f *fixture) Revoke(_ context.Context, k [32]byte, _ string) error {
 	delete(f.sessions, k)
 	return nil
@@ -55,6 +58,7 @@ func setup(t *testing.T, mfa bool) (*server, *fixture) {
 	}
 	return s, f
 }
+
 func request(t *testing.T, h http.Handler, path string, c *http.Cookie, from, csrf string, want int) *http.Response {
 	t.Helper()
 	method := http.MethodGet
@@ -78,6 +82,7 @@ func request(t *testing.T, h http.Handler, path string, c *http.Cookie, from, cs
 	}
 	return w.Result()
 }
+
 func cookie(t *testing.T, r *http.Response, name string) *http.Cookie {
 	t.Helper()
 	for _, c := range r.Cookies() {
@@ -88,6 +93,7 @@ func cookie(t *testing.T, r *http.Response, name string) *http.Cookie {
 	t.Fatalf("missing secure %s", name)
 	return nil
 }
+
 func begin(t *testing.T, h http.Handler) (string, *http.Cookie) {
 	t.Helper()
 	res := request(t, h, "/auth/login", nil, "", "", 302)
@@ -101,6 +107,7 @@ func begin(t *testing.T, h http.Handler) (string, *http.Cookie) {
 	}
 	return "/auth/callback?code=ok&state=" + q.Get("state"), cookie(t, res, "__Host-login")
 }
+
 func TestEmployeeLifecycle(t *testing.T) {
 	s, f := setup(t, true)
 	path, browser := begin(t, s)
@@ -136,6 +143,7 @@ func TestEmployeeLifecycle(t *testing.T) {
 	request(t, s, "/api/v1/logout", c, origin, employee.CsrfToken, 204)
 	request(t, s, "/api/v1/me", c, "", "", 401)
 }
+
 func TestRejectLogin(t *testing.T) {
 	s, f := setup(t, true)
 	request(t, s, "/auth/login?return=https://example.invalid", nil, "", "", 400)
@@ -158,5 +166,44 @@ func TestRejectLogin(t *testing.T) {
 		if len(store.sessions) != 0 {
 			t.Fatal("invalid principal")
 		}
+	}
+}
+
+type unavailableSessions struct{}
+
+func (unavailableSessions) Open(context.Context, access.Identity, access.Principal, [32]byte, [32]byte, string) error {
+	return access.ErrUnavailable
+}
+
+func (unavailableSessions) Revoke(context.Context, [32]byte, string) error {
+	return access.ErrUnavailable
+}
+
+func TestLoginRequiresSessionCommit(t *testing.T) {
+	h, _ := setup(t, true)
+	h.sessions = unavailableSessions{}
+	path, browser := begin(t, h)
+	res := request(t, h, path, browser, "", "", 503)
+	for _, c := range res.Cookies() {
+		if c.Name == sessionCookie {
+			t.Fatal("session cookie issued before commit")
+		}
+	}
+	request(t, h, path, browser, "", "", 401)
+}
+
+func TestStateAndRequestBoundaries(t *testing.T) {
+	h, _ := setup(t, true)
+	path, first := begin(t, h)
+	_, other := begin(t, h)
+	request(t, h, path, other, "", "", 401)
+	request(t, h, path, first, "", "", 303)
+	request(t, h, "/api/v1/me", nil, "", "", 401)
+	request(t, h, "/portal", nil, "", "", 404)
+	request(t, h, "/auth/login?"+strings.Repeat("a", 8193), nil, "", "", 413)
+	h.requests.SetBurst(0)
+	r := request(t, h, "/auth/login", nil, "", "", 429)
+	if r.Header.Get("Retry-After") == "" {
+		t.Fatal("missing retry guidance")
 	}
 }

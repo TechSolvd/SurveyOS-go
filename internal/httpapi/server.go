@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -52,7 +53,11 @@ func New(origin string, provider access.Provider, directory Directory, sessions 
 	if err != nil || u.Scheme != "https" || u.Hostname() == "" || origin != "https://"+u.Host || provider == nil || directory == nil || sessions == nil {
 		return nil, errors.New("invalid employee API configuration")
 	}
-	s := &server{origin: origin, provider: provider, directory: directory, sessions: sessions, now: time.Now, requests: rate.NewLimiter(100, 200), logins: rate.NewLimiter(5, 20), pending: make(map[string]attempt)}
+	s := &server{
+		origin: origin, provider: provider, directory: directory, sessions: sessions,
+		now: time.Now, pending: make(map[string]attempt),
+		requests: rate.NewLimiter(100, 200), logins: rate.NewLimiter(5, 20),
+	}
 	r := chi.NewRouter()
 	r.Get("/auth/login", s.login)
 	r.Get("/auth/callback", s.callback)
@@ -67,6 +72,7 @@ func New(origin string, provider access.Provider, directory Directory, sessions 
 	}})
 	return s, nil
 }
+
 func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	h := w.Header()
 	h.Set("X-Request-ID", uuid.NewString())
@@ -94,15 +100,18 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	s.handler.ServeHTTP(w, r)
 }
+
 func respond(w http.ResponseWriter, status int, data any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
 	// All response types have fixed JSON encodings. A disconnected client cannot be retried.
 	_ = json.NewEncoder(w).Encode(data)
 }
+
 func fail(w http.ResponseWriter, status int) {
-	respond(w, status, Failure{Code: http.StatusText(status), RequestId: w.Header().Get("X-Request-ID")})
+	respond(w, status, Failure{Code: strings.ToLower(strings.ReplaceAll(http.StatusText(status), " ", "_")), RequestId: w.Header().Get("X-Request-ID")})
 }
+
 func authError(w http.ResponseWriter, err error) {
 	if errors.Is(err, access.ErrRejected) {
 		fail(w, 401)
@@ -125,10 +134,12 @@ func token(r *http.Request, name string) string {
 	}
 	return raw
 }
+
 func csrf(raw string) string {
 	sum := sha256.Sum256([]byte("surveyos.csrf.v1:" + raw))
 	return base64.RawURLEncoding.EncodeToString(sum[:])
 }
+
 func (s *server) current(w http.ResponseWriter, r *http.Request) (access.Principal, bool) {
 	raw := token(r, sessionCookie)
 	if raw == "" {
@@ -142,6 +153,7 @@ func (s *server) current(w http.ResponseWriter, r *http.Request) (access.Princip
 	}
 	return p, true
 }
+
 func (s *server) GetMe(w http.ResponseWriter, r *http.Request) {
 	p, ok := s.current(w, r)
 	if !ok {
@@ -180,6 +192,7 @@ func (s *server) GetMe(w http.ResponseWriter, r *http.Request) {
 	}
 	respond(w, 200, me)
 }
+
 func (s *server) GetDashboard(w http.ResponseWriter, r *http.Request, params GetDashboardParams) {
 	p, ok := s.current(w, r)
 	if !ok {
@@ -197,6 +210,7 @@ func (s *server) GetDashboard(w http.ResponseWriter, r *http.Request, params Get
 	// E1 has no work records. E2 owns the first scoped work projection.
 	respond(w, 200, Dashboard{OfficeId: params.OfficeId, AsOf: s.now().UTC(), Rows: []map[string]any{}})
 }
+
 func (s *server) Logout(w http.ResponseWriter, r *http.Request, params LogoutParams) {
 	raw := token(r, sessionCookie)
 	if raw == "" {

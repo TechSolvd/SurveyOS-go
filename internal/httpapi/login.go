@@ -21,6 +21,7 @@ func randomToken() string {
 	rand.Read(buf[:])
 	return base64.RawURLEncoding.EncodeToString(buf[:])
 }
+
 func setCookie(w http.ResponseWriter, name, value string, age int) {
 	http.SetCookie(w, &http.Cookie{Name: name, Value: value, MaxAge: age, Path: "/", Secure: true, HttpOnly: true, SameSite: http.SameSiteLaxMode})
 }
@@ -56,6 +57,7 @@ func (s *server) login(w http.ResponseWriter, r *http.Request) {
 	target := s.provider.AuthorizationURL(a.state, a.nonce, base64.RawURLEncoding.EncodeToString(challenge[:]))
 	http.Redirect(w, r, target, http.StatusFound)
 }
+
 func (s *server) callback(w http.ResponseWriter, r *http.Request) {
 	browser := token(r, loginCookie)
 	s.mu.Lock()
