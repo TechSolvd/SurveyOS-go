@@ -190,22 +190,7 @@ func TestPostgresRuntime(t *testing.T) {
         AND NOT has_column_privilege('audit_events','change_facts','SELECT')
         AND NOT has_table_privilege('audit_events','UPDATE,DELETE,TRUNCATE')
         AND NOT has_column_privilege('external_identities','subject','UPDATE')`)
-	if _, err := owner.Exec(ctx, "INSERT INTO offices(id,code,name,time_zone) VALUES ($1::text::uuid,'N','North','UTC')", office); err != nil {
-		t.Fatal(err)
-	}
-	seed := func(name, role string) string {
-		t.Helper()
-		var id string
-		err := owner.QueryRow(ctx, `WITH u AS (INSERT INTO users DEFAULT VALUES RETURNING id),
-            identity AS (INSERT INTO external_identities(issuer,subject,user_id) SELECT 'https://login.invalid',$1,id FROM u),
-            s AS (INSERT INTO staff(user_id,display_name) SELECT id,$1 FROM u RETURNING id),
-            m AS (INSERT INTO memberships(office_id,staff_id) SELECT $2::text::uuid,id FROM s RETURNING office_id,staff_id)
-            INSERT INTO role_grants SELECT office_id,staff_id,$3 FROM m RETURNING staff_id::text`, name, office, role).Scan(&id)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return id
-	}
+	seed := runtimeFixtures(t, owner)
 	adminID := seed("Dee Test", "administrator")
 	target := seed("Ada Test", "employee")
 	seed("Ari Test", "auditor")
@@ -256,4 +241,26 @@ func TestPostgresRuntime(t *testing.T) {
 	if changed != 1 || blocked < 1 {
 		t.Fatalf("unexpected scoped events: %d changes, %d denied", changed, blocked)
 	}
+}
+
+func runtimeFixtures(t *testing.T, owner *pgxpool.Pool) func(string, string) string {
+	t.Helper()
+	ctx := t.Context()
+	if _, err := owner.Exec(ctx, "INSERT INTO offices(id,code,name,time_zone) VALUES ($1::text::uuid,'N','North','UTC')", office); err != nil {
+		t.Fatal(err)
+	}
+	seed := func(name, role string) string {
+		t.Helper()
+		var id string
+		err := owner.QueryRow(ctx, `WITH u AS (INSERT INTO users DEFAULT VALUES RETURNING id),
+            identity AS (INSERT INTO external_identities(issuer,subject,user_id) SELECT 'https://login.invalid',$1,id FROM u),
+            s AS (INSERT INTO staff(user_id,display_name) SELECT id,$1 FROM u RETURNING id),
+            m AS (INSERT INTO memberships(office_id,staff_id) SELECT $2::text::uuid,id FROM s RETURNING office_id,staff_id)
+            INSERT INTO role_grants SELECT office_id,staff_id,$3 FROM m RETURNING staff_id::text`, name, office, role).Scan(&id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	return seed
 }
