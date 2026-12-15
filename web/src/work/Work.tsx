@@ -85,7 +85,7 @@ function Home({ hidden }: { hidden: boolean }) {
     const route = new URL(location.href);
     for (const name of Object.keys(choices(office))) {
       const value = values[name as keyof Filters];
-      if (value) route.searchParams.set(name, value);
+      if (value) route.searchParams.set(name, String(value));
       else route.searchParams.delete(name);
     }
     history.replaceState(history.state, "", route);
