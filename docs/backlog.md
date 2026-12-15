@@ -6,6 +6,7 @@ Use [decision IDs](decisions.md), [functional scenarios](functional.md) and
 Within each priority, take the earliest unblocked work. Every item inherits
 N02 scope, N03 interface behavior and N06 audit requirements. Apply N04 to
 every mutation and N05 to any file path.
+Use the [synthetic dashboard fixture](fixtures.md) to plan E1 and E2 coverage.
 
 | Priority / ID | Deliverable | Depends on | Exit evidence beyond the common gates |
 | --- | --- | --- | --- |
