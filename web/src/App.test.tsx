@@ -342,30 +342,32 @@ it("keeps the original key when a retry is throttled", async () => {
   expect(request.mock.calls[4]).toEqual(request.mock.calls[2]);
 });
 
-it.each(["logout", "roles"])(
-  "ignores a stale %s completion after a session change",
-  async (kind) => {
-    const { client, request } = start(Response.json(admin), members());
-    await screen.findByText(admin.displayName);
-    if (kind === "roles") {
-      await editRoles();
-      fireEvent.click(screen.getByLabelText("Billing"));
-    }
-    let finish!: (response: Response) => void;
-    const pending = new Promise<Response>((resolve) => {
-      finish = resolve;
-    });
-    request.mockImplementationOnce(() => pending);
-    await click(kind === "roles" ? "Save roles" : "Sign out");
-    await waitFor(() => expect(client.isMutating()).toBe(1));
-    const next = { ...admin, userId: "another", displayName: "Next Test", csrfToken: "next" };
-    client.setQueryData(["session"], next);
-    await screen.findByText(next.displayName);
-    finish(kind === "roles" ? failure(401) : new Response(null, { status: 204 }));
-    await waitFor(() => expect(client.isMutating()).toBe(0));
-    expect(client.getQueryData(["session"])).toEqual(next);
-  },
-);
+it.each([
+  ["logout", "another"],
+  ["roles", "another"],
+  ["logout", admin.userId],
+  ["roles", admin.userId],
+])("ignores a stale %s completion after a session change to %s", async (kind, userId) => {
+  const { client, request } = start(Response.json(admin), members());
+  await screen.findByText(admin.displayName);
+  if (kind === "roles") {
+    await editRoles();
+    fireEvent.click(screen.getByLabelText("Billing"));
+  }
+  let finish!: (response: Response) => void;
+  const pending = new Promise<Response>((resolve) => {
+    finish = resolve;
+  });
+  request.mockImplementationOnce(() => pending);
+  await click(kind === "roles" ? "Save roles" : "Sign out");
+  await waitFor(() => expect(client.isMutating()).toBe(1));
+  const next = { ...admin, userId, displayName: "Next Test", csrfToken: "next" };
+  client.setQueryData(["session"], next);
+  await screen.findByText(next.displayName);
+  finish(kind === "roles" ? failure(401) : new Response(null, { status: 204 }));
+  await waitFor(() => expect(client.isMutating()).toBe(0));
+  expect(client.getQueryData(["session"])).toEqual(next);
+});
 
 it("reloads members after abandoning an uncertain save", async () => {
   const { request } = start(

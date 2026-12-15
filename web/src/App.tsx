@@ -150,11 +150,11 @@ function Workspace({ employee }: { employee: Employee }) {
   const office = offices.length === 1 ? offices[0] : offices.find(({ id }) => id === choice);
   const signOut = useMutation({
     gcTime: 0,
-    mutationFn: async () => {
-      const response = await logout({ "X-CSRF-Token": employee.csrfToken }, request);
+    mutationFn: async (owner: Employee) => {
+      const response = await logout({ "X-CSRF-Token": owner.csrfToken }, request);
       if (response.status !== 204 && response.status !== 401) throw new Error("Sign out failed");
     },
-    onSuccess: () => endSession(client, employee),
+    onSuccess: (_, owner) => endSession(client, owner),
   });
   return (
     <>
@@ -163,7 +163,11 @@ function Workspace({ employee }: { employee: Employee }) {
           <p className="eyebrow mb-2 wrap-anywhere">{employee.displayName}</p>
           <h1>My work</h1>
         </div>
-        <button onClick={() => signOut.mutate()} className="button" disabled={signOut.isPending}>
+        <button
+          onClick={() => signOut.mutate(employee)}
+          className="button"
+          disabled={signOut.isPending}
+        >
           {signOut.isPending ? "Signing out…" : "Sign out"}
         </button>
       </div>
@@ -244,7 +248,10 @@ export function App() {
         ) : session.data === "denied" ? (
           <Denied />
         ) : (
-          <Workspace key={session.data.userId} employee={session.data} />
+          <Workspace
+            key={session.data.userId + ":" + session.data.csrfToken}
+            employee={session.data}
+          />
         )}
       </main>
     </>

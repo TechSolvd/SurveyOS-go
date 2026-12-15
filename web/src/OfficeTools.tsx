@@ -40,6 +40,7 @@ function RoleEditor({
   const [draft, setDraft] = useState(member.roles);
   const [confirm, setConfirm] = useState(false);
   const client = useQueryClient();
+  const [checking, setChecking] = useState(false);
   const [pause, setPause] = useState(0);
   useEffect(() => {
     if (!pause) return;
@@ -49,7 +50,7 @@ function RoleEditor({
   const save = useMutation({
     gcTime: 0,
     retry: false,
-    mutationFn: async (key: string) => {
+    mutationFn: async ({ key, owner }: { key: string; owner: Employee }) => {
       const response = await changeRoles(
         office.id,
         member.staffId,
@@ -57,7 +58,7 @@ function RoleEditor({
         {
           "If-Match": `"${version}"`,
           "Idempotency-Key": key,
-          "X-CSRF-Token": employee.csrfToken,
+          "X-CSRF-Token": owner.csrfToken,
         },
         request,
       );
@@ -69,20 +70,20 @@ function RoleEditor({
       if (response.status === 408 || response.status >= 500) throw new Error("Unknown result");
       return response.status;
     },
-    onSuccess: async (status) => {
-      if (!isCurrent(client, employee)) return;
-      if (status === 401) endSession(client, employee);
+    onSuccess: async (status, { owner }) => {
+      if (!isCurrent(client, owner)) return;
+      if (status === 401) endSession(client, owner);
       if (status === 403 || status === 404) {
-        const queryKey = ["members", employee.userId, office.id];
+        const queryKey = ["members", owner.userId, office.id];
         await client.cancelQueries({ queryKey });
-        if (isCurrent(client, employee) && client.getQueryState(queryKey))
+        if (isCurrent(client, owner) && client.getQueryState(queryKey))
           client.setQueryData(queryKey, { status });
       }
       if (status === 200) {
         await client.invalidateQueries({ queryKey: ["session"] });
-        if (isCurrent(client, employee)) {
+        if (isCurrent(client, owner)) {
           close(true);
-          await client.invalidateQueries({ queryKey: ["members", employee.userId, office.id] });
+          await client.invalidateQueries({ queryKey: ["members", owner.userId, office.id] });
         }
       }
     },
@@ -106,12 +107,17 @@ function RoleEditor({
   async function cancelEdit() {
     // An uncertain write may already have committed. Keep its key and
     // draft until the server can confirm the current office membership.
-    if (save.isError && !(await review())) return;
+    if (save.isError) {
+      setChecking(true);
+      const latest = await review();
+      setChecking(false);
+      if (!latest) return;
+    }
     close(false);
   }
   function submit() {
     if (!draft.length && !confirm) setConfirm(true);
-    else save.mutate(crypto.randomUUID());
+    else save.mutate({ key: crypto.randomUUID(), owner: employee });
   }
   return (
     <div className="space-y-3">
@@ -162,7 +168,7 @@ function RoleEditor({
         {save.isError ? (
           <button
             className="button primary"
-            disabled={pause > 0}
+            disabled={checking || pause > 0}
             onClick={() => save.mutate(save.variables)}
           >
             Retry update
@@ -188,7 +194,11 @@ function RoleEditor({
             </button>
           )
         )}
-        <button className="button" disabled={save.isPending} onClick={() => void cancelEdit()}>
+        <button
+          className="button"
+          disabled={checking || save.isPending}
+          onClick={() => void cancelEdit()}
+        >
           Cancel
         </button>
       </div>
