@@ -7,8 +7,8 @@ run := compose + " run --rm --no-deps"
 export AGENTIC_STATE_ROOT := env("XDG_STATE_HOME", home_directory() / ".local/state") / "agentic-dev"
 export CODEX_ACCESS := "ro"
 export CODEX_BASELINE := AGENTIC_STATE_ROOT / `stat -c '%d-%i' .` / "baseline"
-shell_sources := ".githooks/* tests/*.sh tests/acceptance/*.sh"
-protected_mounts := "tests/acceptance tests/workflow.sh justfile .githooks .gitattributes .devcontainer .codex .claude .greptile mise.toml AGENTS.md CLAUDE.md .coderabbit.yaml docs/quality-gates.md docs/adr .github/workflows"
+shell_sources := "dev/*.sh .githooks/* tests/*.sh tests/acceptance/*.sh"
+protected_mounts := "dev tests/acceptance tests/workflow.sh justfile .githooks .gitattributes .devcontainer .codex .claude .greptile mise.toml AGENTS.md CLAUDE.md .coderabbit.yaml docs/quality-gates.md docs/adr .github/workflows"
 protected := protected_mounts + " .gitmodules ':(glob)**/.gitattributes' ':(glob)**/.greptile/**' ':(glob)**/CLAUDE*.md' ':(glob)**/.claude/**' ':(glob)**/.mcp.json'"
 auth_volumes := "agentic-codex agentic-claude agentic-coderabbit"
 export GIT_NO_REPLACE_OBJECTS := "1"
@@ -42,6 +42,7 @@ validate:
             all(.volumes[]; .type != "bind" or .read_only);
           all(.[]; .network_mode != "host" and all(.volumes[]?; (.source | endswith("/docker.sock") | not))) and
           (.development | logins == []) and
+          (.audit | readonly and logins == [] and (.volumes | length) == 1) and
           (.acceptance | readonly and .network_mode == "none" and (.volumes | length) == 1) and
           (.codex | logins == ["agentic-codex"] and
             (["/workspace", "/workspace/.git", "/workspace/.git/objects", "/workspace/docs", "/workspace/.github", "/workspace/tests"] as $task |
@@ -91,6 +92,7 @@ check-volumes provider="all":
 
 build: validate
     {{ compose }} build development
+    just -f dev/justfile pull-db
 
 dev:
     COMPOSE_PROJECT_NAME={{ project }} devcontainer up --workspace-folder .
@@ -102,7 +104,7 @@ stop:
     {{ compose }} down
 
 versions:
-    {{ run }} -T development bash -ec 'mise --version; just --version; uv --version; sfw --version; codex --version; claude --version; coderabbit --version'
+    {{ run }} -T development bash -ec 'mise --version; go version; node --version; npm --version; just --version; uv --version; sfw --version; codex --version; claude --version; coderabbit --version'
 
 login-codex: (check-volumes "codex")
     {{ run }} codex codex login --device-auth
@@ -280,11 +282,12 @@ greptile base="main": _clean-checkout
     @base="$(just _base "$1")" && greptile review --agent -b "$base"
 
 format:
-    {{ run }} -T development bash -ec 'just --unstable --fmt; shfmt -i 4 -ci -w {{ shell_sources }}'
+    {{ run }} -T development bash -ec 'just --unstable --fmt; just -f dev/justfile --unstable --fmt; shfmt -i 4 -ci -w {{ shell_sources }}'
 
 format-check:
     git diff --check "$(git hash-object -t tree /dev/null)"
     just --unstable --fmt --check
+    just -f dev/justfile --unstable --fmt --check
     shfmt -i 4 -ci -d {{ shell_sources }}
 
 lint:
@@ -299,12 +302,36 @@ lint:
 
 test: _ready
     {{ run }} -T acceptance bash tests/workflow.sh
+    {{ run }} -T acceptance mise exec -- bash dev/test-application.sh
 
 # Host entry points. Neither suite runs in the caller's shell.
 test-acceptance: _ready
     @ignored="$(git -c core.fsmonitor=false ls-files --others --ignored --exclude-standard -- ':(glob)tests/acceptance/*.sh')"; [[ -z "$ignored" ]] || { echo "Ignored acceptance scripts: $ignored"; exit 1; }
-    {{ run }} -T acceptance bash -ec 'test -f tests/acceptance/template.sh; for suite in tests/acceptance/*.sh; do bash "$suite"; done'
+    {{ run }} -T acceptance mise exec -- bash -ec 'test -f tests/acceptance/template.sh; for suite in tests/acceptance/*.sh; do bash "$suite"; done'
+
+# Run on a trusted host with a full checkout and an approved signer list.
+verify-signatures base:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    [[ "$1" =~ ^[0-9a-f]{40}$ || "$1" =~ ^[0-9a-f]{64}$ ]]
+    [[ "$(git rev-parse --is-shallow-repository)" == false ]]
+    [[ "$(git rev-parse --verify "$1^{commit}")" == "$1" ]]
+    git merge-base "$1" HEAD >/dev/null
+    commits="$(git rev-list "$1..HEAD")"
+    [[ -n "$commits" ]]
+    while read -r commit; do
+        git verify-commit "$commit"
+    done <<<"$commits"
+
+# Current vulnerability data requires network access outside acceptance.
+audit: _ready
+    {{ run }} -T audit bash dev/audit.sh
+
+test-integration: _ready
+    just -f dev/justfile test-integration
 
 verify: _ready
     {{ run }} -T acceptance just format-check lint
-    just test test-acceptance
+    {{ run }} -T acceptance mise exec -- bash dev/application.sh check
+    just test test-integration test-acceptance
+    {{ run }} -T acceptance mise exec -- bash dev/application.sh build

@@ -1,6 +1,6 @@
 # Employee delivery backlog
 
-All application items are planned. IDs identify dependencies, not sprint dates.
+E0 covers the CI foundation. Product items remain planned. IDs identify dependencies, not sprint dates.
 Use [decision IDs](decisions.md), [functional scenarios](functional.md) and
 [technical criteria](technical.md) as the trace from discovery to verification.
 Within each priority, take the earliest unblocked work. Every item inherits

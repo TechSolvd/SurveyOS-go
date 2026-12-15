@@ -23,6 +23,14 @@ each proposed commit on the trusted host as described in the
 [development guide](docs/development.md). If signing or verification is
 unavailable, leave work pending. Never bypass signing.
 
+## Continuous integration
+
+[Verify](.github/workflows/verify.yml) runs on pull requests and main.
+Run `just build`, `just versions`, `just verify` and `just audit` locally.
+Before publishing, fetch the base and check the full proposed range with
+`just verify-signatures "$(git rev-parse origin/main)"`. See the
+[CI guide](docs/development.md) for provisioning and application checks.
+
 ## AI-assisted development template
 
 Use one local checkout and one development image. Claude Code writes independent
@@ -110,7 +118,7 @@ just rabbit main
 `just accept` returns a nonzero status when the suite fails. Check the output
 to distinguish expected failures from authoring or infrastructure errors.
 Run `just verify`, `just test` and `just test-acceptance` on the host after
-`just init`. All delegate test execution to the offline, read-only acceptance service.
+`just init`. Tests use the offline, read-only acceptance service. The host runs PostgreSQL integration separately.
 Inside Codex, run project unit checks only. The host runs final verification
 after Codex exits. Start acceptance authoring, implementation and review with
 a clean checkout. Commit or stash all tracked edits, including unstaged changes.
@@ -245,8 +253,7 @@ inside ignored directories. Changes outside the mounted workspace are ephemeral.
    application Compose files and lockfiles. `just hooks` sets the repository's
    hooks path to `.githooks`. Reconcile any existing hook manager first.
 2. Pin application runtimes and package managers in `mise.toml`, for example
-   Go for a Go application. Run `just init` after changes. Only that file enters
-   the build context alongside the Dockerfile. Node supports the agent tools.
+   Go for a Go application. Run `just init` after changes. The image build also receives the Go and web dependency manifests and lockfiles.
    Python is optional. When needed use `uv python install <version>` and
    `mise sync python --uv`. Acquire dependencies through Socket Firewall
    where supported, for example `sfw npm ci` or `sfw uv sync --locked`.

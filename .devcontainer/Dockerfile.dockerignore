@@ -1,2 +1,6 @@
 **
 !mise.toml
+!go.mod
+!go.sum
+!web/package.json
+!web/package-lock.json

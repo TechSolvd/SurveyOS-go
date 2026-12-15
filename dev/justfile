@@ -10,20 +10,26 @@ export GOTOOLCHAIN := "local"
 default:
     @just -f justfile --list
 
-setup:
+setup: pull-db
     mise install {{ runtimes }}
+
+pull-db:
     {{ compose }} -p {{ project }} pull db
 
-check:
+check-db:
+    {{ compose }} -p {{ project }} config --format json | jq -e '.services.db | .network_mode == "none" and (.ports == null) and (.volumes == null) and (.tmpfs == ["/var/lib/postgresql"])'
+
+check: check-db runtime
+
+runtime:
     for runtime in {{ runtimes }}; do mise where "$runtime" >/dev/null; done
     just -f justfile --unstable --fmt --check
-    {{ compose }} -p {{ project }} config --format json | jq -e '.services.db | .network_mode == "none" and (.ports == null) and (.volumes == null) and (.tmpfs == ["/var/lib/postgresql"])'
     cd .. && {{ tools }} go env GOVERSION | grep -Fx "go$(awk '/^go / {print $2}' go.mod)"
     cd .. && GOPROXY=off {{ tools }} go mod tidy -diff
     bash test-runtime.sh
     cd ../web && node_version="$({{ tools }} node -p process.versions.node)" && npm_version="$({{ tools }} npm --version)" && jq -se --arg node "$node_version" --arg npm "$npm_version" -f ../dev/runtime.jq package.json
 
-db-up:
+db-up: check-db
     {{ compose }} -p {{ project }} up --pull never -d --wait db
 
 db-shell:
@@ -32,7 +38,7 @@ db-shell:
 db-down:
     {{ compose }} -p {{ project }} down
 
-test-integration:
+test-integration: check-db
     #!/usr/bin/env bash
     set -euo pipefail
     project="{{ project }}-test-$(cat /proc/sys/kernel/random/uuid)"
@@ -40,5 +46,5 @@ test-integration:
     {{ compose }} -p "$project" up --pull never -d --wait db
     {{ compose }} -p "$project" exec -T db psql -X -v ON_ERROR_STOP=1 -U postgres -d surveyos < smoke.sql
 
-verify: check test-integration
+verify: check
     cd .. && just verify

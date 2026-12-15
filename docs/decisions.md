@@ -2,7 +2,7 @@
 
 The assignment directs the stack, modular monolith, employee-first sequence,
 independent tests, review and security boundaries. [ADR 0001](adr/0001-local-development.md)
-records the accepted isolation model. All choices below are **proposed**.
+records the accepted isolation model. All choices except A6 remain **proposed**.
 The recommendations form a coherent candidate design. A legacy screen or
 an example in a test scenario does not constitute approval.
 
@@ -21,7 +21,7 @@ waiver is implied by this review.
 | A3 | [0004](proposals/0004-consistency.md). One transaction per command, version checks, 24-hour replay window, restricted audit | Confirm retry horizon and audit retention with records owner. Longer replay increases storage and cleanup obligations | Writes |
 | A4 | [0005](proposals/0005-documents.md). Private immutable objects and fail-closed scanning. Initial PDF, JPEG and PNG limit of 25 MiB per file | Confirm provider, scanner, type exceptions, retention, hold and destruction rules. Database storage changes recovery sizing | Files and proposal evidence |
 | A5 | [N07](technical.md) performance and recovery targets, encrypted backup and coordinated restore | Confirm expected scale, hosting and recovery owner. Tighter objectives change cost and architecture | Release readiness |
-| A6 | [Protected integration](development.md) of application checks into root Just, mise, image and CI with offline acceptance preserved and trusted host verification of every proposed commit signature | An isolated smoke command alone leaves mandatory checks unenforced | Application verification |
+| A6 | **Approved by the maintainer on 2026-12-15** for the full GitHub CI pipeline on PR #2. [Protected integration](development.md) of application checks into root Just, mise, image and CI with offline acceptance preserved and trusted host verification of every proposed commit signature | An isolated smoke command alone leaves mandatory checks unenforced | Application verification |
 | A7 | Start clean with synthetic fixtures only. No production import in this assignment | If historical continuity is required, separately approve mappings, reconciliation, retention, cutover and rollback. Exclude secrets, live access links and production files | Any import or cutover |
 
 ## Business policy

@@ -8,10 +8,40 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: verify-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
 jobs:
+  signatures:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      # Do not execute any code from the proposed branch in this job.
+      - name: Verify every proposed commit against the approved SSH key
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          SIGNING_KEY: ${{ vars.SURVEYOS_SSH_SIGNING_KEY }}
+        shell: bash
+        run: |
+          test -n "$SIGNING_KEY"
+          printf 'surveyos namespaces="git" %s\n' "$SIGNING_KEY" > "$RUNNER_TEMP/signers"
+          git merge-base "$BASE" HEAD >/dev/null
+          commits="$(git rev-list "$BASE..HEAD")"
+          test -n "$commits"
+          while read -r commit; do
+            git -c gpg.ssh.allowedSignersFile="$RUNNER_TEMP/signers" verify-commit "$commit"
+          done <<< "$commits"
+
   verify:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -19,6 +49,10 @@ jobs:
       - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4.0.0
         with:
           just-version: 1.59.0
-      - run: just build
+      - name: Provision pinned tools, dependencies and PostgreSQL
+        run: just build
       - run: just versions
-      - run: just verify
+      - name: Verify source, tests, PostgreSQL, acceptance and builds
+        run: just verify
+      - name: Check dependency advisories
+        run: just audit

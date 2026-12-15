@@ -8,17 +8,45 @@ dependencies. Run the [template host setup](../README.md#install) in a trusted
 standalone checkout. Review scripts before execution. Keep application services
 separate from provider volumes and agent containers.
 
-Run `just -f dev/justfile setup` once before verification and after pin changes.
-This provisions runtimes with mise and pulls the pinned database image.
-Checks require installed versions and database startup disables image pulls.
+## GitHub Actions and local CI
+
+[Verify](../.github/workflows/verify.yml) runs on pull requests and pushes
+to main. The verification job checks the proposed merge on pull requests.
+Run the same commands on a Linux host with Git, Docker Compose v2, jq and Just.
+
+```bash
+just build
+just versions
+just verify
+just audit
+```
+
+Build provisions the pinned tool image and PostgreSQL. Rebuild after tool
+or dependency changes. Socket Firewall mediates Go and npm downloads.
+The offline runner uses the image caches and a disposable source copy.
+It checks the manifests, module consistency, formatting and static analysis.
+Go packages activate generation, vet, race tests with coverage and build.
+Web files beyond the two manifests require npm scripts named `check`,
+`test` and `build`. Use `generate` for web code generation. Generated
+outputs must match the checkout, including added and removed files.
+The offline install disables lifecycle scripts. Review any dependency
+requiring a build step before introducing it.
+
+The runner exercises these gates with a small temporary Go and web project.
+This covers failure propagation and generated drift while product sources
+are absent. Host integration starts a separate disposable PostgreSQL instance.
+Independent acceptance runs offline before the final build. The separate
+networked audit service has a read-only checkout and no provider mounts.
+It runs govulncheck when Go packages exist and checks npm advisories at high
+severity and above. A failed advisory lookup fails the job. Neither job deploys.
+
 Check [stable Go downloads](https://go.dev/dl/) and
 [PostgreSQL maintenance releases](https://www.postgresql.org/support/versioning/)
 before updating pins. This baseline targets Go 1.27.5, Node 26.14.0, npm 11.21.3
 and PostgreSQL 19.0. Keep the manifest versions, recipes and lockfiles aligned.
-The root mise and Just files remain protected.
+The root mise and Just files and the dev directory are protected.
 
-From the repository root on a Linux host with Docker Engine, Compose, jq,
-mise and Just, use these commands.
+For narrower checks on a host with mise, run setup before the host runtime checks.
 
 | Command | Scope |
 | --- | --- |
@@ -28,7 +56,7 @@ mise and Just, use these commands.
 | `just -f dev/justfile db-shell` | Enter psql inside that container. Use synthetic data only |
 | `just -f dev/justfile db-down` | Stop that project. All database state is temporary |
 | `just -f dev/justfile test-integration` | Start a separate temporary project, check PostgreSQL version, database, socket-only setup, duplicate rejection and rollback, then tear down |
-| `just -f dev/justfile verify` | Run check and the database smoke test followed by the root template verification |
+| `just -f dev/justfile verify` | Run host checks followed by the complete root verification |
 
 The database has no published port, host mount or application connection.
 Use the shell only for disposable experiments. After an interrupted test,
@@ -45,29 +73,30 @@ and signer sockets outside agent environments. Leave changes pending for
 trusted host signing when no approved signer is available. Do not bypass hooks
 or signing. Before proposing work, verify every commit on a trusted host with
 the repository's approved signer trust configuration and the intended base.
-For a branch targeting an up-to-date local main, use this Bash check.
+Use a full clone. For a branch targeting main, run the following before pushing.
 
 ```bash
-(
-  set -euo pipefail
-  commits="$(git rev-list main..HEAD)"
-  test -n "$commits"
-  while IFS= read -r commit; do
-    git verify-commit "$commit"
-  done <<< "$commits"
-)
+git fetch origin main
+just verify-signatures "$(git rev-parse origin/main)"
 ```
+
+The PR signatures job checks every commit reachable from the PR head outside
+the base, excluding GitHub's synthetic merge. The repository variable
+`SURVEYOS_SSH_SIGNING_KEY` contains the approved public SSH key. Its value
+comes from the trusted host signer list. Keep it synchronized when rotating
+the signer. Never store private signing material in Actions. The host check
+remains mandatory because proposed workflows are themselves subject to review.
 
 Confirm each verified signer is authorized. Missing, invalid or untrusted
 signatures block delivery. Repeat against the final revision after changes.
 
-## Proposed application gates
+## Remaining application gates
 
-Before the first slice, approve the protected host and CI changes together.
+Add product-specific checks alongside each new component.
 Preserve [verification order and failure behavior](quality-gates.md), including
 the existing template checks. Acquire supported dependencies through Socket
 Firewall, for example `sfw go get` with reviewed module versions and
-`sfw npm ci` in web after lockfile creation. Stop on rejection. Pin generators,
+`sfw npm ci` in web. Stop on rejection. Pin generators,
 linters and browser binaries. Check in lockfiles, verify downloaded inputs
 and use local pinned executables in gates. Do not let a test acquire tools.
 

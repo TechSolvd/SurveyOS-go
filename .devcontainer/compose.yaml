@@ -53,6 +53,7 @@ services:
       - ../.greptile:/workspace/.greptile:ro
       - ../mise.toml:/workspace/mise.toml:ro
       - ../justfile:/workspace/justfile:ro
+      - ../dev:/workspace/dev:ro
       - ../AGENTS.md:/workspace/AGENTS.md:ro
       - ../CLAUDE.md:/workspace/CLAUDE.md:ro
       - ../.coderabbit.yaml:/workspace/.coderabbit.yaml:ro
@@ -62,6 +63,11 @@ services:
       - ../tests/acceptance:/workspace/tests/acceptance:ro
       - ../tests/workflow.sh:/workspace/tests/workflow.sh:ro
       - codex-state:/home/developer/.codex
+
+  audit:
+    <<: *agent
+    volumes:
+      - ..:/workspace:ro
 
   acceptance:
     network_mode: none
