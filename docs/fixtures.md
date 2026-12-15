@@ -33,16 +33,15 @@ outcome in North without seeing raw change facts or another office's events.
 
 Start from E1. In each office create a distinct active client named Fixture
 Company. Give each job the local client, boundary survey service, quote
-stage and a target date of 2026-01-22. Job numbers below are examples
-pending B1. Use distinct fictional site labels.
+stage and a target date of 2026-01-22. Use the company sequence in [ADR 0008](adr/0008-numbering.md). Use distinct fictional site labels.
 
 | Office | Job | Name | Site | Crew duty |
 | --- | --- | --- | --- | --- |
-| North | Q001 | Marker East | Test Site A | Ada |
-| North | Q002 | Marker West | Test Site B | Unassigned |
-| South | Q001 | Marker South | Test Site C | Ari |
+| North | P-260001 | Marker East | Test Site A | Ada |
+| North | 260002 | Marker West | Test Site B | Unassigned |
+| South | 260003 | Marker South | Test Site C | Ari |
 
-On North Q001 assign Ada three open tasks due at 09:59, 10:00 and 10:01
+On North P-260001 assign Ada three open tasks due at 09:59, 10:00 and 10:01
 on the frozen local date. Add a done task and a cancelled task due at 09:00.
 
 - F02.A–C, F05.B. Ada sees one job and three unfinished tasks, one overdue,
@@ -51,12 +50,12 @@ on the frozen local date. Add a done task and a cancelled task due at 09:00.
   in quote. Compare counts with the matching detail lists.
 - F02.B–C, F03.B, N02–N03. Searching Marker returns only permitted jobs.
   Ada's search for Marker South returns zero matches. Requests for North
-  Q002 and South Q001 by ID return 404 for Ada. Dee sees neither job.
+  260002 and South 260003 by ID return 404 for Ada. Dee sees neither job.
   Check that foreign site labels and IDs never appear in results or recents.
-- F01.C, N02. Have Ada open North Q001. Remove her employee grant, then
+- F01.C, N02. Have Ada open North P-260001. Remove her employee grant, then
   restore the grant and sign in again. Expect no jobs or recents until
-  reassignment. A fresh crew assignment restores only North Q001 access.
-- F02.B, N03. In a separate run add North Q003 through Q151, each named
+  reassignment. A fresh crew assignment restores only North P-260001 access.
+- F02.B, N03. In a separate run add North 260004 through 260152, each named
   Marker followed by its number, with distinct sites and no assignee.
   Cal's North office search for Marker returns 151 distinct jobs over
   seven default pages, six of 25 and one of 1. Repeat unchanged and compare

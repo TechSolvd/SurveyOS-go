@@ -1,6 +1,6 @@
 # Employee delivery backlog
 
-E0 landed in PR #2. E1 is in progress. IDs identify dependencies, not sprint dates.
+E0 landed in PR #2. E1 landed in PR #3. E2 covers the first project workspace. IDs identify dependencies, not sprint dates.
 Use [decision IDs](decisions.md), [functional scenarios](functional.md) and
 [technical criteria](technical.md) as the trace from discovery to verification.
 Within each priority, take the earliest unblocked work. Every item inherits
@@ -12,7 +12,7 @@ Use the [synthetic dashboard fixture](fixtures.md) to plan E1 and E2 coverage.
 | --- | --- | --- | --- |
 | P0 E0 | Integrate pinned tools and independent offline test workflow on host and CI | A6 | Trusted host verification of every proposed commit signature, clean install, generated drift and failing-check probes, PostgreSQL 19 isolation, both review paths |
 | P0 E1 | Employee access and dashboard shell | E0, A1, A2, A7 and A3 for writes | F01, N01–N04. Two offices, revoked session, denied direct access and genuine empty home |
-| P0 E2 | Client lookup, contacts, quote job, assignment and first dashboard list/detail | E1, B1, B3 | F03, F05 creation without initial proposal, tasks, F02 search, paging and access. Concurrent duplicate job rejected |
+| P0 E2 | Clients, contacts, proposal-origin and direct job creation, duties, tasks and dashboard | E1, B1, B3 | F03, F05 creation without initial proposal, tasks, F02 search, paging and access. Shared annual allocation, scoped recents and atomic assignment rollback |
 | P1 E3 | Lead follow-up queue and atomic conversion into the existing quote path | E2 | F04 plus dashboard reminders. Racing conversion produces one job |
 | P1 E4 | Private document ingestion, scanning, retrieval and version history | E2, A4 | F09, N05. Denied, quarantined, interrupted and corrupt paths exercised |
 | P1 E5 | Proposal revisions, evidence, external decisions and controlled work release | E2, E4, B2 | F06, F05 optional initial draft and stage changes. Concurrent decision and supersession produce one consistent result |
@@ -24,9 +24,21 @@ Use the [synthetic dashboard fixture](fixtures.md) to plan E1 and E2 coverage.
 | P2 E11 | Conditional issue triage and reviewed training material | E2, B7 | F12. Restricted reports, redaction and resolution history. Link readiness checks only when E10 ships |
 | P1 E12 | Employee release rehearsal | E3, E9, A5, A7, plus any selected E10–E11 | N01–N07, synthetic full journey, restore drill, migration rehearsal, independent reviews on final revision |
 
+### E2 delivery boundaries
+
+- Approved B1 and B3 apply. E2 creates work in quote with either a reserved
+  proposal number or a direct project number. Creation does not authorize
+  production. E3 reuses the allocator. E5 owns terms, revisions, evidence and
+  decision-driven conversion, subject to B2. E9 completes B3 across modules.
+- The company Admin dashboard must expose the numbering time zone, initially
+  America/New_York. This is a company policy, separate from office grants.
+- E2 covers coordinator directory management, employee eligibility, assignment
+  cleanup, task transitions, filtered dashboard paging, details and recents.
+  Verify F01.C on regrant and F02–F05 against the two-office fixtures.
+
 ### E1 delivery boundaries
 
-- A1, A2, A3 for E1 and A7 approved. E1 implements workforce sign-in,
+- A1, A2, A3 for Phase 1 and A7 approved. E1 implements workforce sign-in,
   server sessions, reviewed enrollment and disablement, office grants,
   restricted audit history and the empty dashboard. Synthetic tests cover
   F01.A–F access boundaries, N01–N04 and the E1 audit paths in N06.

@@ -1,7 +1,7 @@
 # Employee application technical specification
 
-A1, A2 and A3 govern E1. The [implemented API](../api/openapi.yaml) covers
-employee sessions, the empty dashboard, office roles and recent audit events.
+A1, A2 and A3 govern Phase 1. The [implemented API](../api/openapi.yaml) covers
+employee sessions, directory, projects, tasks, dashboard, office roles and audit events.
 The remaining [F01–F12](functional.md) operations are planned. Apply
 [approval dependencies](decisions.md) before implementation.
 
@@ -126,9 +126,40 @@ with a new key after a timeout. Test loading, empty, partial permissions, failur
 retry and stale data with keyboard-only navigation, visible focus, labeled
 controls, error summaries and status text independent of color at 360 and 1280 px.
 
+### E2 work API
+
+`GET /dashboard` accepts officeId, q, queue (mine or office), stage, duty,
+due (overdue, today or upcoming), hold (yes or no) and cursor. Use the same
+office for `GET /projects/{projectId}`, `GET /clients` (q, cursor) and
+`GET /workers`. Directory and worker lookup require coordinator access.
+The dashboard and directory return 25 rows per page. A detail read alone
+cannot change recents.
+
+`POST /offices/{officeId}/commands/{action}` uses JSON with input and,
+where applicable, parent id and childId. Require an exact Origin, session
+CSRF and a fresh random UUIDv4 Idempotency-Key. Quote the current parent
+version in If-Match except for root creation and project.view. Return the
+parent UUID and version. Root creation returns 201. Other commands return 200.
+
+| Action | Input fields |
+| --- | --- |
+| client.create, client.edit | kind (person or organization), name, billingAddress |
+| client.archive | Empty object |
+| contact.create, contact.edit | name, phone or email, optional primary |
+| contact.primary, contact.retire | Empty object |
+| project.create | clientId, name, service, siteAddress, explicit proposal boolean, optional county, targetDate, estimatedFieldMinutes, estimatedPoints, assignments |
+| project.assign | Complete assignments list of staffId and duty, including empty for removal |
+| task.create, task.edit | title, optional assigneeId and dueAt with offset |
+| task.status | status |
+| project.view | Empty object |
+
+An existing contact or task requires childId. Project numbers come from
+PostgreSQL under [ADR 0008](adr/0008-numbering.md). Every project child
+change checks the project version. Never infer authority from a displayed role.
+
 ## N04 · Consistency and retries
 
-[A3](adr/0004-consistency.md) is accepted for E1. Use a single transaction
+[A3](adr/0004-consistency.md) is accepted for all Phase 1 business commands. Use a single transaction
 for each business command, optimistic versions, appropriate database locks
 and restricted append-only audit. Retention policy is a rollout prerequisite.
 A lost role replacement response can be retried with the same request key
@@ -151,7 +182,7 @@ reauthorize first. For an identical committed request return the original outcom
 reference without repeating the effect or reapplying the stale precondition.
 Reject changed input with 409. Never cache private responses in receipts.
 Insert the receipt with the actual resource, version and status before commit.
-For E1 use a 24-hour replay window. Permanent uniqueness rules still apply after
+Use a 24-hour replay window. Permanent uniqueness rules still apply after
 expiry. After the window, reconcile uncertain outcomes before resubmitting.
 
 Lock shared rows in stable order by type and ID, then recheck version and

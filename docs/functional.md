@@ -8,7 +8,7 @@ test authoring after [approval](decisions.md). The cases describe expected
 results, not executed tests. Technical controls and failure responses apply
 to all cases as specified in [technical.md](technical.md).
 
-Use synthetic fixtures in two offices with coincident job numbers, staff
+Use synthetic fixtures in two offices with distinct company numbers, matching staff
 initials and client names. Grant each actor only the role under test. Repeat
 every write with a stale version, a foreign parent and an unauthorized actor.
 Expect no unauthorized disclosure, partial changes or duplicate business
@@ -110,7 +110,7 @@ and end-exclusive. Use exact USD cents pending currency approval.
 ## F05 · Projects, tasks and lifecycle
 
 - **A.** A coordinator may also open a quote project directly for a known
-  client. Require an office-unique job number, active client, job name, service
+  client. Require an automatically allocated company number, active client, job name, service
   and site. Capture county, target date and estimates when known. Concurrent
   creates must never alias the same number. Initial assignments must succeed
   or roll back with creation. Apply the same rule to an optional initial
@@ -147,9 +147,18 @@ and end-exclusive. Use exact USD cents pending currency approval.
   except restore. Restore retains terminal stage and all existing access
   restrictions. Historical reporting retains the underlying facts.
 
+- **F.** Follow the [B1 sequence](adr/0008-numbering.md) across both offices.
+  Create proposal work and direct projects against active clients. Reject
+  supplied identifiers. A proposal revision keeps its number. On acceptance
+  preserve both identifiers on the same UUID. A second conversion cannot
+  consume a number. Race a proposal and direct project, and verify no
+  collision. Roll back an invalid initial assignment with the whole job.
+  Verify midnight at the company time zone and non-reuse after cancellation.
+
 ## F06 · Proposal terms and outcomes
 
-- **A.** A coordinator prepares a numbered revision under a quote project.
+- **A.** A coordinator prepares a numbered revision under a proposal-origin quote.
+  Keep its original P- number across revisions and after conversion.
   Require recipient, scope, deliverables, timeline, fee, deposit and validity.
   Preserve assumptions and exclusions. Reject negative amounts, a deposit above
   the fee or excess precision. Record external issue as sent, freezing terms.

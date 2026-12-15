@@ -80,7 +80,7 @@ Use synthetic identities only under A7. Never import prior accounts or tokens.
   mandatory text, positive versions and revisions, finite dates, timestamps and
   numerics. Persist canonical uppercase, trimmed job and invoice numbers and
   office codes, with database checks. Never reuse a number after archival.
-  Generate with a sequence if automatic allocation is approved. Allow gaps.
+  Use the [company ledger](adr/0008-numbering.md) for jobs. Invoice rules are separate.
 - Use restrictive foreign keys. Keep historical identities. Retire records
   through audited commands. No cascading business deletes or implicit office
   moves. Limit application privileges to required operations. Separate schema
@@ -202,9 +202,20 @@ finish. Force audit insertion failure separately and verify zero partial writes.
   applying current project access again on every read. Return the ten most recent by
   descending view instant and project ID. Compare scoped detail and counts from one statement snapshot.
 
+### B1 · Company allocation and conversion
+
+Store one company time zone, annual counter rows and permanent numeric
+reservations. The numeric part is unique across both public formats. Lock
+the annual counter in the business transaction, reject collisions against
+both kinds, and create a project with its initial identifier history.
+Conversion only adds the unprefixed number for the same project. Its history
+preserves the P- identifier and anchors every revision. No archival operation
+removes a reservation. Runtime has no permission to change the company clock,
+rewrite historical identifiers or invoke the future acceptance primitive.
+
 ### F06 · Proposal revisions
 
-Keep recipient and terms as intentional snapshots. Identify an offer by job
+Keep recipient and terms as intentional snapshots. Identify an offer by its original proposal
 number and positive revision. Use one partial unique index on project ID for
 statuses draft, sent or accepted. Only draft and sent revisions are open.
 Under the project lock, recheck the current revision and status before
