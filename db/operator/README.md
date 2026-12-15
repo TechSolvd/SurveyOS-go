@@ -51,7 +51,7 @@ removes all grants and retains the original UUIDs and history. It clears
 recents and current duties across every office, releases unfinished tasks
 and records each affected project change. Supply EXECUTE on
 `revoke_work_access(uuid,uuid,uuid,uuid,boolean)` plus the corresponding work
-table privileges to the operator. The function runs as the caller. Terminate
+table privileges to the operator. Include INSERT on audit_events and SELECT (id) on audit_events for the returned event ID. The function runs as the caller. Terminate
 provider access separately. No reactivation or provider transfer is implied.
 
 Each successful operation records the staff UUID, resulting version, database

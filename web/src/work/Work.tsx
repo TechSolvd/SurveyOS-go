@@ -47,18 +47,22 @@ export function Work({
   employee,
   scope,
   denied,
+  pendingKeys,
 }: {
   office: Office;
   employee: Employee;
   scope: string;
   denied: ReactNode;
+  pendingKeys: Map<string, string>;
 }) {
   const [restricted, deny] = useState(false);
   const [project, open] = useState("");
   const [clients, setClients] = useState(false);
   if (restricted) return denied;
   return (
-    <Context.Provider value={{ employee, office, scope, deny: () => deny(true), open }}>
+    <Context.Provider
+      value={{ employee, office, scope, pendingKeys, deny: () => deny(true), open }}
+    >
       <div className="workspace">
         {!project && office.coordinator && (
           <nav aria-label="Workspace" className="line">
@@ -190,11 +194,12 @@ function Results({
     (target ?? list.current).focus();
     lastOpened.current = "";
   }, [data, lastOpened]);
-  if (notice || !data) return notice;
+  if (!data) return notice;
   const view = (id: string) => write.send("project.view", { id, input: {} });
   const filtered = Object.keys(filters).some((key) => key !== "queue");
   return (
     <>
+      {notice}
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {(
           [

@@ -1,6 +1,7 @@
 package work
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/TechSolvd/SurveyOS-go/internal/access"
@@ -47,6 +48,8 @@ func TestCommandValidation(t *testing.T) {
 	negative := int32(-1)
 	quote := Input{ClientID: uuid.NewString(), Name: "Survey", Service: "Boundary", SiteAddress: "Site", EstimatedPoints: &negative}
 	for _, c := range []Command{
+		workCommand(office, "client.create", Result{}, "", Input{Kind: "person", Name: strings.Repeat("X", 1025), BillingAddress: "Test"}),
+		workCommand(office, "task.create", p, "", Input{Title: "Study", AssigneeID: "invalid"}),
 		workCommand(office, "project.assign", p, "", Input{}),
 		workCommand(office, "project.assign", p, "", Input{Assignments: []Assignment{worker, worker}}),
 		workCommand(office, "project.assign", p, "", Input{Assignments: []Assignment{{StaffID: worker.StaffID, Duty: "owner"}}}),

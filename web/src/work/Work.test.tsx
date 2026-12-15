@@ -224,3 +224,26 @@ it("retains a client draft when a selection disappears", async () => {
   await screen.findByText(/record or selection is unavailable/i);
   expect(screen.getByDisplayValue("My draft")).toBeDefined();
 });
+
+it("reuses the same key after a lost response and a return to the directory", async () => {
+  const read = start(
+    coordinator,
+    home,
+    { rows: [record] },
+    failure(503),
+    home,
+    { rows: [record] },
+    failure(401),
+  );
+  await click(/^clients$/i);
+  await click(/^edit client$/i);
+  await click(/^save client$/i);
+  await screen.findByText(/Outcome unknown/);
+  await click(/^jobs$/i);
+  await screen.findByText("260001");
+  await click(/^clients$/i);
+  await click(/^edit client$/i);
+  await click(/^save client$/i);
+  await screen.findByText("Welcome back");
+  expect(read.mock.calls[6]).toEqual(read.mock.calls[3]);
+});

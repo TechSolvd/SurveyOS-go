@@ -143,13 +143,13 @@ parent UUID and version. Root creation returns 201. Other commands return 200.
 
 | Action | Input fields |
 | --- | --- |
-| client.create, client.edit | kind (person or organization), name, billingAddress |
+| client.create, client.edit | kind (person or organization), name (at most 1024 UTF-8 bytes), billingAddress |
 | client.archive | Empty object |
 | contact.create, contact.edit | name, phone or email, optional primary |
 | contact.primary, contact.retire | Empty object |
 | project.create | clientId, name, service, siteAddress, explicit proposal boolean, optional county, targetDate, estimatedFieldMinutes, estimatedPoints, assignments |
 | project.assign | Complete assignments list of staffId and duty, including empty for removal |
-| task.create, task.edit | title, optional assigneeId and dueAt with offset |
+| task.create, task.edit | title, optional assigneeId and dueAt with UTC offset up to ±14:00 and microsecond precision |
 | task.status | status |
 | project.view | Empty object |
 

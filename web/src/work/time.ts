@@ -9,9 +9,10 @@ export function localInput(instant: string, zone: string) {
 
 // Probe both sides of a possible offset change, then round-trip each
 // candidate. Zero matches indicates a skipped time, two indicate a fold.
-export function dueInstant(value: string, zone: string) {
+export function dueInstant(value: string, zone: string, original?: string) {
   if (!value) return undefined;
   const local = value.length === 16 ? value + ":00" : value;
+  if (original && localInput(original, zone) === local) return original;
   const naive = Date.parse(local + "Z");
   const matches = new Set<string>();
   for (const probe of [naive - 86400000, naive + 86400000]) {

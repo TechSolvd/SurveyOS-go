@@ -121,6 +121,9 @@ and end-exclusive. Use exact USD cents pending currency approval.
   the job. Preserve the actor and time of each transition.
 - **C.** Start tasks open, permit in_progress and then done, or cancellation
   before completion. A coordinator directs work through these stages.
+  Direct creation reserves a project number only. Until B2 specifies how
+  direct jobs are released, they remain in quote. The F06 acceptance path
+  applies to proposal-origin jobs. No transition is available in E2.
 
   | Current stage | Permitted next step |
   | --- | --- |

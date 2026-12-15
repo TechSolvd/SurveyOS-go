@@ -36,7 +36,7 @@ The browser can request only a fixed return to the home page.
 For a synthetic environment, apply all Goose migrations as the schema
 owner. Create a dedicated non-owner login without inherited roles or elevated
 attributes. Apply `psql -X -v runtime=surveyos_runtime -f db/runtime.sql` as
-owner, substituting the login name. Use the [operator guide](../db/operator/README.md)
+owner, substituting the login name. Reapply these grants after upgrading an E1 database to E2 before serving traffic. Use the [operator guide](../db/operator/README.md)
 for reviewed enrollment and revocation. Keep the operator separate.
 
 Build with `go build ./cmd/surveyos` and `npm --prefix web run build`.
@@ -176,3 +176,34 @@ Run Claude review and then CodeRabbit with available included reviews. Record
 review dispositions against the exact diff, rerun gates after remediation and
 obtain independent re-review. Commands above describe planned application
 coverage. A passing smoke test cannot satisfy those gates.
+
+## E2 verification notes
+
+- The employee handler supplies the work store to the generated API.
+  TestRuntimeWorkspace signs in through TLS using the test identity adapter
+  and exercises the same store with the restricted PostgreSQL login. The
+  runtime role needs the work grants even if its E1 login already exists.
+- A project may begin without a proposal. E2 has no production release
+  command for either numbering path. A3 applies to all Phase 1 commands.
+  B3 governs the later transitions and B2 is still needed for any direct
+  release exception. See [the E2 boundary](backlog.md#e2-delivery-boundaries).
+- For number allocation, the statement start instant determines the company
+  year. The reservation ledger covers both forms even after conversion.
+  Run the independent SQL and concurrent connections through
+  `just test-integration`. The stress cases exercise racing first inserts.
+  Ordering and uniqueness are enforced by the database under every schedule.
+- The command transaction locks the office and relevant staff before checking
+  the session and assignment eligibility. Duties are distinct by worker and
+  duty. A single employee can have multiple duties. Both task assignee IDs
+  and duty IDs are validated before SQL. Contact edits replace optional
+  values and clear omitted fields. See TestWorkCommands and
+  TestPostgresWorkRevocation for command and revocation coverage.
+- Command digests omit request correlation IDs and replay keys. The receipt
+  lookup uses the staff member, operation and replay key. After an uncertain
+  write, the browser retains the key for identical submissions across views
+  within the current login. Reloading the page ends this in-memory protection.
+  Reconcile an uncertain outcome before creating a new request after reload.
+  The server rechecks authority on every replay.
+- The committed web/package-lock.json pins @tanstack/react-form 1.33.6 and
+  @tanstack/react-table 9.3.1 alongside the manifest. Verification uses
+  npm ci from an empty directory and checks generated bindings for drift.

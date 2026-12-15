@@ -14,6 +14,7 @@ export type Workspace = {
   employee: Employee;
   office: Office;
   scope: string;
+  pendingKeys: Map<string, string>;
   deny: () => void;
   open: (id: string) => void;
 };
@@ -39,6 +40,7 @@ export function timestamp(date: string, office: Office) {
   });
 }
 
+class RefreshFailed extends Error {}
 class Unavailable extends Error {}
 
 type Reply<T> = { status: 200; data: T } | { status: Exclude<HTTPStatusCodes, 200>; data: unknown };
@@ -53,7 +55,11 @@ export function useRead<T>(
     queryKey: [...prefix(office), ...key],
     gcTime: 0,
     queryFn: async ({ signal }) => {
-      const reply = await fetcher({ ...request, signal });
+      const reply = await fetcher({ ...request, signal }).catch(() => {
+        throw new RefreshFailed();
+      });
+      if (reply.status >= 500 || reply.status === 429 || reply.status === 408)
+        throw new RefreshFailed();
       if (reply.status === 401) endSession(client, office.employee);
       if (reply.status === 403) office.deny();
       if (reply.status === 404) throw new Unavailable();
@@ -63,7 +69,7 @@ export function useRead<T>(
   });
   return {
     ...result,
-    data: result.isError ? undefined : result.data,
+    data: result.isError && !(result.error instanceof RefreshFailed) ? undefined : result.data,
     notice: result.isPending ? (
       <p role="status" className="message">
         Loading…
@@ -74,7 +80,11 @@ export function useRead<T>(
       </p>
     ) : result.isError ? (
       <div className="message" role="alert">
-        <h2>Unable to load your workspace</h2>
+        <h2>
+          {result.data && result.error instanceof RefreshFailed
+            ? "Refresh failed. Showing the last confirmed records."
+            : "Unable to load your workspace"}
+        </h2>
         <p>Check your connection and try again.</p>
         <button className="button" onClick={() => void result.refetch()}>
           Retry
@@ -89,6 +99,11 @@ export function useWrite(done: (result: WorkResult) => void) {
   const context = useOffice();
   const { employee, office } = context;
   const client = useQueryClient();
+  // Remember an uncertain request across editor and office navigation in
+  // this login only. A definitive response releases its exact payload.
+  function fingerprint({ action, body, version }: Omit<Submission, "key">) {
+    return JSON.stringify([office.id, action, body, version]);
+  }
   const [pause, setPause] = useState(0);
   useEffect(() => {
     if (!pause) return;
@@ -118,7 +133,10 @@ export function useWrite(done: (result: WorkResult) => void) {
       if (response.status >= 500 || response.status === 408) throw Error("Unknown result");
       return response;
     },
-    onSuccess: async (response, { action }) => {
+    onSuccess: async (response, submission) => {
+      const { action, key } = submission;
+      const id = fingerprint(submission);
+      if (context.pendingKeys.get(id) === key) context.pendingKeys.delete(id);
       if (!isCurrent(client, employee)) return;
       if (response.status === 401) endSession(client, employee);
       if (response.status === 403) context.deny();
@@ -172,7 +190,11 @@ export function useWrite(done: (result: WorkResult) => void) {
     feedback,
     conflict,
     send: (action: string, body: WorkCommand, version?: number) => {
-      if (!locked) issue({ action, body, version, key: crypto.randomUUID() });
+      if (locked) return;
+      const id = fingerprint({ action, body, version });
+      const key = context.pendingKeys.get(id) ?? crypto.randomUUID();
+      context.pendingKeys.set(id, key);
+      issue({ action, body, version, key });
     },
   };
 }

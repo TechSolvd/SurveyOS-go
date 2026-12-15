@@ -10,7 +10,7 @@ one counter from 0001 through 9999. Render the last two year digits followed
 by the four counter digits. A proposal starts with `P-`. A direct project has
 no prefix. Callers explicitly choose the kind and never choose the number.
 
-Use the database clock and one company IANA time zone, initially
+Use the database statement start time (before any lock wait) and one company IANA time zone, initially
 `America/New_York`. Office deadlines and browser clocks cannot change the
 numbering year. The future company Admin dashboard will expose this setting
 to authorized company administrators with version, audit and replay controls.

@@ -14,3 +14,8 @@ it("counts office midnights across short nights and clock changes", () => {
   expect(age("2026-03-08T05:00:00Z", "2026-03-09T04:00:00Z", zone)).toBe(1);
   expect(age("2026-11-01T04:00:00Z", "2026-11-02T04:30:00Z", zone)).toBe(0);
 });
+
+it("preserves an unchanged deadline through a repeated hour", () => {
+  const original = "2026-11-01T01:30:00.123456-04:00";
+  expect(dueInstant("2026-11-01T01:30", "America/New_York", original)).toBe(original);
+});

@@ -96,6 +96,7 @@ function Workspace({ employee }: { employee: Employee }) {
   const client = useQueryClient();
   // A re-authenticated employee gets a new workspace. Keep secrets out
   // of cache keys and never consume another session's cached responses.
+  const [pendingKeys] = useState(() => new Map<string, string>());
   const [scope] = useState(() => crypto.randomUUID());
   const [choice, choose] = useState("");
   const { offices } = employee;
@@ -155,6 +156,7 @@ function Workspace({ employee }: { employee: Employee }) {
         {office?.permissions.includes("dashboard.read") ? (
           <Work
             key={[office.id, office.employee, office.coordinator].join("/")}
+            pendingKeys={pendingKeys}
             denied={<Denied />}
             scope={scope}
             employee={employee}

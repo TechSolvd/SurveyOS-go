@@ -70,7 +70,7 @@ func validContact(in Input) bool {
 func validInput(action string, in Input) bool {
 	switch action {
 	case "client.create", "client.edit":
-		return (in.Kind == "person" || in.Kind == "organization") && nonBlank(in.Name) && nonBlank(in.BillingAddress)
+		return len(in.Name) <= 1024 && (in.Kind == "person" || in.Kind == "organization") && nonBlank(in.Name) && nonBlank(in.BillingAddress)
 	case "contact.create", "contact.edit":
 		return validContact(in)
 	case "project.create":

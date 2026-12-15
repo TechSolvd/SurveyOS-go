@@ -177,7 +177,7 @@ function TaskEditor({
       input={(data) => ({
         title: field(data, "title"),
         assigneeId: field(data, "assigneeId") || undefined,
-        dueAt: dueInstant(field(data, "dueAt"), zone),
+        dueAt: dueInstant(field(data, "dueAt"), zone, task?.dueAt),
       })}
     >
       <label className="field">
