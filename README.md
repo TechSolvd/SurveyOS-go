@@ -1,4 +1,29 @@
-# AI-assisted development template
+# SurveyOS-Go
+
+SurveyOS-Go is a planned land surveying operations platform. The first release
+focuses on employee work, from intake and project coordination through field
+time and billing. The repository contains discovery, proposed specifications
+and a development baseline. There is no runnable employee application yet.
+
+- Start with the [consolidated decision review](docs/decisions.md) and
+  [dependency-ordered backlog](docs/backlog.md).
+- Trace [legacy findings](docs/legacy.md) to [employee workflows](docs/functional.md)
+  and [technical acceptance criteria](docs/technical.md).
+- Review [architecture and module ownership](docs/architecture.md),
+  [database rules](docs/database.md) and [DBML](docs/surveyos.dbml).
+- Use [application development](docs/development.md) alongside the
+  [quality gates](docs/quality-gates.md) and
+  [accepted agent isolation model](docs/adr/0001-local-development.md).
+
+**SurveyOS-Go requires signed commits for all pull requests.** Configure a
+trusted host signer in addition to the template Git author and hooks. Keep
+signing credentials outside agent environments. Template recovery validates
+commit subjects but cannot guarantee signatures. Run `git verify-commit` for
+each proposed commit on the trusted host as described in the
+[development guide](docs/development.md). If signing or verification is
+unavailable, leave work pending. Never bypass signing.
+
+## AI-assisted development template
 
 Use one local checkout and one development image. Claude Code writes independent
 acceptance tests, Codex implements changes with native subagents, and Claude
