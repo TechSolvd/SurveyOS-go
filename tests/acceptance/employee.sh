@@ -198,5 +198,5 @@ func TestAllowsWithoutGrants(t *testing.T) {
 EOF
 
 cd "$work"
-export GOPROXY=off GOFLAGS= GOWORK=off
-exec go test -count=1 .
+export GOPROXY=off GOFLAGS="" GOWORK=off
+go test -count=1 .
