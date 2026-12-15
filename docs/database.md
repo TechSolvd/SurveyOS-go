@@ -5,8 +5,9 @@ nullability, candidate keys, lookup indexes and foreign keys. This companion
 specifies additional migration constraints and transactional rules. Neither
 file applies DDL. Review with the [workflow scenarios](functional.md),
 [legacy evidence](legacy.md) and [approval register](decisions.md).
-The [Goose migration](../db/migrations/00001_access.sql) implements the E1
-access tables and read views only. The remaining diagram describes planned
+The [access migration](../db/migrations/00001_access.sql) and
+[command migration](../db/migrations/00002_commands.sql) implement employee
+access, session state, receipts and audit history. The remaining diagram describes planned
 slices. F11 and F12 are conditional design sketches.
 
 ## E1 · Employee access in PostgreSQL
@@ -31,12 +32,25 @@ The [sqlc queries](../db/queries/access.sql) resolve exact bindings through
 recheck access, including the binding UUID, staff UUID and current staff
 version. Database statement time must fall before absolute expiry and less
 than 30 minutes after last use. Reject future last-use timestamps. The
-absolute lifetime cannot exceed eight hours. A session read never extends
-its life. Session creation, rotation, last-use updates, revocation and audited
-administrative writes depend on the [A3 decision](decisions.md).
+absolute lifetime cannot exceed eight hours. A validated request advances last use under a session row lock
+without extending absolute expiry. A change to roles revokes all sessions
+for that staff UUID and increments its version across offices.
 
-Grant the read-only runtime database role schema usage and SELECT on these
-two views only. Keep table ownership and migration privileges separate.
+[Runtime grants](../db/runtime.sql) separate migration and operator privileges
+from application writes. The runtime may append history and read only the
+five columns needed for office filtering and event summaries. A trigger also
+rejects updates, deletions and truncation. The API returns the latest 25
+events for an authorized office. Global sign-in evidence remains restricted.
+A separate bounded insert records failed requests after rollback. If storage
+is unavailable the process logs a correlation ID and the failure evidence
+may be incomplete. Alert on this condition.
+
+A grant receipt is unique by acting staff UUID, operation and random UUID.
+Hash the office, target, expected version and sorted role set. Serialize
+competing uses of a key before checking expiry. Reuse after 24 hours replaces
+only an expired receipt. Operators can clean up expired rows independently.
+Production retention rules must be settled before rollout.
+
 The [synthetic probes](../db/tests/access.sql) roll back all fixture data.
 Run them after a fresh migration and a down/up cycle in a disposable database.
 Use synthetic identities only under A7. Never import prior accounts or tokens.

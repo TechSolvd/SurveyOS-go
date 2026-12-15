@@ -26,13 +26,14 @@ Use the [synthetic dashboard fixture](fixtures.md) to plan E1 and E2 coverage.
 
 ### E1 delivery boundaries
 
-- A1, A2 and A7 approved. Implemented the Kinde adapter and deterministic tests,
-  exact identity bindings, local authorization, office picker, generated API
-  and empty dashboard on synthetic data. F01.D–E and N01–N03 have
-  synthetic coverage. Live tenant validation and durable sessions remain open.
-- A3 gates durable session and grant writes, revocation, administrator
-  safeguards, replay and audit transactions. Exercise F01.A–C and N04/N06
-  including concurrent removal of the final administrator before closing E1.
+- A1, A2, A3 for E1 and A7 approved. E1 implements workforce sign-in,
+  server sessions, reviewed enrollment and disablement, office grants,
+  restricted audit history and the empty dashboard. Synthetic tests cover
+  F01.A–F access boundaries, N01–N04 and the E1 audit paths in N06.
+  Repeat F01.B–C against assigned work, files and historical access when
+  those resources exist.
+- Determine production retention policies before rollout. The 24-hour
+  receipt window covers command replay only.
 - Before employee rollout verify the configured Kinde issuer, registered
   callback, signed MFA assurance and recovery ownership. Keep portal work
   and provider migration outside Phase 1.

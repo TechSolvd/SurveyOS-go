@@ -3,7 +3,7 @@
 ## Current baseline
 
 The employee workspace, HTTP handlers, Kinde adapter, PostgreSQL views
-and first Goose migration are available for synthetic testing. Run the
+and both Goose migrations are available for synthetic testing. Run the
 [template host setup](../README.md#install) in a trusted
 standalone checkout. Review scripts before execution. Keep application services
 separate from provider volumes and agent containers.
@@ -11,7 +11,7 @@ separate from provider volumes and agent containers.
 ## E1 integration
 
 `internal/employee.New` composes the built web distribution, generated Chi
-handlers, Kinde adapter and a PostgreSQL access reader. Pass a trusted HTTPS
+handlers, Kinde adapter and PostgreSQL session and command adapters. Pass a trusted HTTPS
 origin without a trailing slash, exact issuer, confidential client ID and
 secret from server configuration. The callback is the origin followed by
 `/auth/callback`. Never include credentials in source, logs or browser assets.
@@ -27,11 +27,27 @@ require per-client rate limiting and header limits at the trusted edge. The
 process-wide rate limits are shared backstops. Redact callback queries.
 The browser can request only a fixed return to the home page.
 
-A3 gates the production `httpapi.Sessions` implementation, including
-transactional rotation, activity tracking, revocation, audited provisioning
-and grant changes. There is no production executable or demo login. The
-handler requires a writer explicitly. Only tests supply one. Never use the
-test adapter, synthetic SQL or the database owner for a real session.
+For a synthetic environment, apply both Goose migrations as the schema
+owner. Create a dedicated non-owner login without inherited roles or elevated
+attributes. Apply `psql -X -v runtime=surveyos_runtime -f db/runtime.sql` as
+owner, substituting the login name. Use the [operator guide](../db/operator/README.md)
+for reviewed enrollment and revocation. Keep the operator separate.
+
+Build with `go build ./cmd/surveyos` and `npm --prefix web run build`.
+Launch `./surveyos` from the root with `web/dist` present. Supply
+`SURVEYOS_ORIGIN`, `KINDE_ISSUER`, `KINDE_CLIENT_ID`, `KINDE_CLIENT_SECRET`
+and a restricted `SURVEYOS_DATABASE_URL` through trusted configuration.
+Use verified TLS for remote PostgreSQL. `SURVEYOS_LISTEN` defaults to
+`127.0.0.1:8080`. Forward only that service through the HTTPS edge.
+Keep `127.0.0.1:8081/live` and `/ready` private. Expect 204 when healthy
+and 503 for unavailable storage or a failed readiness privilege check.
+Startup requires discovery, assets and a migrated database. No demo login
+is available. Local logout revokes the SurveyOS session only.
+
+Integration tests use separate disposable databases with a deterministic
+identity adapter. They exercise TLS, runtime permissions, competing changes,
+operator actions and transaction rollback. Confirm production retention,
+alerting on failed audit writes, tenant assurance and recovery before rollout.
 
 Use [the browser guide](../web/README.md) for local UI work. The generated
 Go and TypeScript bindings come from [OpenAPI](../api/openapi.yaml). Rebuild

@@ -19,7 +19,7 @@ and end-exclusive. Use exact USD cents pending currency approval.
 ## F01 · Staff access
 
 - **A.** A reviewed operator binds the workforce identity. An administrator
-  adds an office membership and grants an office role. After sign-in the
+  activates the provisioned office membership by granting an office role. After sign-in the
   employee sees only permitted actions. Removing the sole authorizing grant
   blocks the next affected read and write, including from an open tab.
   When a reviewed operator disables the identity, access ends in every office.

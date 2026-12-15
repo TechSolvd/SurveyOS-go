@@ -23,6 +23,12 @@ share initials. No staff member belongs to both offices.
   An authenticated attempt by Ada to change grants returns 403. Neither
   request changes any grant.
 
+In separate F01.F cases, add a North auditor and second administrator.
+Race removal of each administrator, then repeat a successful role replacement
+with reordered roles and the same key. Expect one success record per committed
+command and no duplicate version advance. An auditor may see action and
+outcome in North without seeing raw change facts or another office's events.
+
 ## E2 · Matching names and distinct work
 
 Start from E1. In each office create a distinct active client named Fixture

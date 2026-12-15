@@ -36,8 +36,12 @@ for each request. The empty dashboard has no project or client records.
 
 Use the deterministic adapter only in tests. [ADR 0003](adr/0003-identity.md)
 covers migration, MFA and later separation of client and employee access.
-[ADR 0007](adr/0007-synthetic-data.md) excludes production data. Transaction,
-receipt and audit persistence remain subject to A3.
+[ADR 0007](adr/0007-synthetic-data.md) excludes production data.
+[ADR 0004](adr/0004-consistency.md) governs E1 writes. The PostgreSQL
+adapter serializes grants by actor and key, locks the office and staff in
+stable order, rechecks authority and commits the version, session revocations,
+audit and receipt together. Provider requests run outside these locks.
+Only reviewed operators can bind or disable a workforce identity.
 
 ## Ownership
 
