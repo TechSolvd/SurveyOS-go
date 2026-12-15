@@ -91,6 +91,9 @@ All paths require an employee session. Auth initiation and callback are separate
 | --- | --- | --- |
 | GET /me | Session | 200 with local user UUID, display name, session CSRF token and office permissions |
 | POST /logout | Session, exact Origin and X-CSRF-Token | 204 and expired session cookie |
+| GET /members | Office UUID and grants.manage | 200 with provisioned staff, versions and current roles |
+| PUT /offices/{officeId}/members/{staffId}/roles | Complete role set, quoted If-Match version, random UUIDv4 Idempotency-Key, trusted Origin and X-CSRF-Token | 200 with committed version. Empty roles end membership |
+| GET /audit | Office UUID and audit.read | 200 with up to 25 recent event summaries |
 | GET /dashboard | Office, permitted filters, cursor, limit | 200 with as-of instant, scoped counts and work rows |
 | GET /projects/{id} | Project UUID | 200 with role-specific detail and strong ETag |
 | POST /leads/{id}/conversion | Client, site, service, job name and job number per allocation policy | 201 with project reference and Location |

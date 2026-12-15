@@ -28,6 +28,9 @@ func TestEmployeeRoutes(t *testing.T) {
 		if w.Code != c.code || w.Body.String() != c.body || !strings.Contains(w.Header().Get("Cache-Control"), c.cache) {
 			t.Errorf("%s: %d %q %v", c.path, w.Code, w.Body.String(), w.Header())
 		}
+		if c.path == "/" && w.Header().Get("Referrer-Policy") != "same-origin" {
+			t.Error("document policy must preserve Origin for same-origin writes")
+		}
 		if c.code == 200 && !strings.Contains(w.Header().Get("Content-Security-Policy"), "frame-ancestors 'none'") {
 			t.Error("missing CSP")
 		}

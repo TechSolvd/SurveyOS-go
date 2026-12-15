@@ -58,6 +58,8 @@ func routes(api http.Handler, dist fs.FS) (http.Handler, error) {
 		h.Set("Referrer-Policy", "no-referrer")
 		h.Set("Cache-Control", "no-cache")
 		if path == "/" {
+			// Preserve Origin on same-origin writes without sending referrers externally.
+			h.Set("Referrer-Policy", "same-origin")
 			h.Set("Content-Type", "text/html; charset=utf-8")
 			_, _ = w.Write(index)
 			return

@@ -88,7 +88,7 @@ function RoleEditor({
   }
   return (
     <div className="space-y-3">
-      <p>Current roles: {member.roles.map(label).join(", ") || "Membership ended"}</p>
+      <p>Current roles: {member.roles.map(label).join(", ") || "No active office roles"}</p>
       <fieldset disabled={locked || confirm}>
         <legend className="eyebrow">Proposed roles</legend>
         <div className="flex flex-wrap gap-x-5">
@@ -264,7 +264,7 @@ function Members({ office, employee }: Props) {
                       }}
                     />
                   ) : (
-                    <p>{member.roles.map(label).join(", ") || "Membership ended"}</p>
+                    <p>{member.roles.map(label).join(", ") || "No active office roles"}</p>
                   )}
                 </li>
               ))}

@@ -8,7 +8,7 @@ export default defineConfig({
     launchOptions: { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE },
   },
   webServer: {
-    command: "vp preview --host 127.0.0.1 --port 4173 --strictPort",
+    command: "go test -v -tags=browser -run ^TestBrowserServer$ ../internal/employee",
     url: baseURL,
   },
   projects: [360, 1280].map((width) => ({

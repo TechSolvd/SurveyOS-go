@@ -29,8 +29,10 @@ PLAYWRIGHT_CHROMIUM_EXECUTABLE=/usr/bin/chromium mise exec -- npm run test:brows
 ```
 
 Omit the variable if the matching Playwright Chromium build is already
-provisioned. The runner starts a local preview on port 4173. The tests
-intercept the API with synthetic office data at 360 and 1280 pixels and
+provisioned. Playwright starts a Go test server on loopback port 4173. It
+serves the built assets with the application headers and verifies Origin on
+logout and role replacement. The tests
+intercept reads with synthetic office data at 360 and 1280 pixels and
 exercise keyboard navigation, office permissions and sign-out. They do
 not contact Kinde or exercise the database.
 

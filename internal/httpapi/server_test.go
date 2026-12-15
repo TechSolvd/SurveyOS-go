@@ -140,6 +140,8 @@ func TestEmployeeLifecycle(t *testing.T) {
 	request(t, s, "/api/v1/logout", c, origin, "", 403)
 	request(t, s, "/api/v1/logout", c, origin, "bad", 403)
 	request(t, s, "/api/v1/logout", c, "", employee.CsrfToken, 403)
+	request(t, s, "/api/v1/logout", c, "null", employee.CsrfToken, 403)
+	request(t, s, "/api/v1/logout", c, "https://other.invalid", employee.CsrfToken, 403)
 	request(t, s, "/api/v1/logout", c, origin, employee.CsrfToken, 204)
 	request(t, s, "/api/v1/me", c, "", "", 401)
 }

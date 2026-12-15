@@ -43,7 +43,7 @@ test("keyboard office change clears the prior view and sign-out removes session 
   await page.route("**/api/v1/logout", (route) => {
     expect(route.request().method()).toBe("POST");
     expect(route.request().headers()["x-csrf-token"]).toBe("synthetic");
-    return route.fulfill({ status: 204 });
+    return route.continue();
   });
   await page.goto("/");
   const office = page.getByRole("combobox", { name: "Office" });
@@ -102,7 +102,7 @@ test("an administrator can explicitly end office membership without reading work
       expect(req.headers()["if-match"]).toBe('"2"');
       expect(req.headers()["x-csrf-token"]).toBe("synthetic");
       ended = true;
-      return route.fulfill({ json: { version: 3 } });
+      return route.continue();
     }
     return route.abort();
   });
@@ -114,7 +114,7 @@ test("an administrator can explicitly end office membership without reading work
   expect(ended).toBe(false);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.getByRole("button", { name: "Confirm end membership" }).click();
-  await expect(page.getByText("Membership ended")).toBeVisible();
+  await expect(page.getByText("No active office roles")).toBeVisible();
   expect(routes).not.toContain("/api/v1/dashboard");
   expect(routes).not.toContain("/api/v1/audit");
 });
