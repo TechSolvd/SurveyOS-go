@@ -2,13 +2,20 @@ set shell := ["bash", "-euo", "pipefail", "-c"]
 
 compose := "docker compose -f compose.yaml"
 project := "surveyos-" + replace_regex(sha256(justfile_directory()), "^(.{12}).*", "$1")
-tools := "mise exec go@1.27.5 node@26.14.0 --"
+runtimes := "go@1.27.5 node@26.14.0"
+tools := "mise exec " + runtimes + " --"
+export MISE_AUTO_INSTALL := "false"
 export GOTOOLCHAIN := "local"
 
 default:
     @just -f justfile --list
 
+setup:
+    mise install {{ runtimes }}
+    {{ compose }} -p {{ project }} pull db
+
 check:
+    for runtime in {{ runtimes }}; do mise where "$runtime" >/dev/null; done
     just -f justfile --unstable --fmt --check
     {{ compose }} -p {{ project }} config --format json | jq -e '.services.db | .network_mode == "none" and (.ports == null) and (.volumes == null) and (.tmpfs == ["/var/lib/postgresql"])'
     cd .. && {{ tools }} go env GOVERSION | grep -Fx "go$(awk '/^go / {print $2}' go.mod)"
@@ -17,7 +24,7 @@ check:
     cd ../web && node_version="$({{ tools }} node -p process.versions.node)" && npm_version="$({{ tools }} npm --version)" && jq -se --arg node "$node_version" --arg npm "$npm_version" -f ../dev/runtime.jq package.json
 
 db-up:
-    {{ compose }} -p {{ project }} up -d --wait db
+    {{ compose }} -p {{ project }} up --pull never -d --wait db
 
 db-shell:
     {{ compose }} -p {{ project }} exec db psql -X -U postgres -d surveyos
@@ -30,7 +37,7 @@ test-integration:
     set -euo pipefail
     project="{{ project }}-test-$(cat /proc/sys/kernel/random/uuid)"
     trap '{{ compose }} -p "$project" down || exit 1' EXIT
-    {{ compose }} -p "$project" up -d --wait db
+    {{ compose }} -p "$project" up --pull never -d --wait db
     {{ compose }} -p "$project" exec -T db psql -X -v ON_ERROR_STOP=1 -U postgres -d surveyos < smoke.sql
 
 verify: check test-integration

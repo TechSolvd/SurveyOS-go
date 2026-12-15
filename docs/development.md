@@ -8,7 +8,9 @@ dependencies. Run the [template host setup](../README.md#install) in a trusted
 standalone checkout. Review scripts before execution. Keep application services
 separate from provider volumes and agent containers.
 
-Use mise to provision the versions in [the application recipes](../dev/justfile).
+Run `just -f dev/justfile setup` once before verification and after pin changes.
+This provisions runtimes with mise and pulls the pinned database image.
+Checks require installed versions and database startup disables image pulls.
 Check [stable Go downloads](https://go.dev/dl/) and
 [PostgreSQL maintenance releases](https://www.postgresql.org/support/versioning/)
 before updating pins. This baseline targets Go 1.27.5, Node 26.14.0, npm 11.21.3
@@ -20,6 +22,7 @@ mise and Just, use these commands.
 
 | Command | Scope |
 | --- | --- |
+| `just -f dev/justfile setup` | Install pinned runtimes and pull PostgreSQL by digest |
 | `just -f dev/justfile check` | Check dev recipe formatting, resolved Compose isolation, runtime versions, manifest metadata, runtime manifest regression cases and Go tidy diff |
 | `just -f dev/justfile db-up` | Start a disposable, socket-only database using a checkout-specific project |
 | `just -f dev/justfile db-shell` | Enter psql inside that container. Use synthetic data only |
