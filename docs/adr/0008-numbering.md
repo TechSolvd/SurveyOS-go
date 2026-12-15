@@ -10,8 +10,11 @@ one counter from 0001 through 9999. Render the last two year digits followed
 by the four counter digits. A proposal starts with `P-`. A direct project has
 no prefix. Callers explicitly choose the kind and never choose the number.
 
-Use the database statement start time (before any lock wait) and one company IANA time zone, initially
-`America/New_York`. Office deadlines and browser clocks cannot change the
+Use the start time of the SQL statement that allocates the number and one
+company IANA time zone, initially `America/New_York`. For example, a request
+that waits on a client lock until January 1 before issuing the project INSERT
+uses the new year. An INSERT issued on December 31 that waits on the number
+counter until January 1 retains its December allocation year. Office deadlines and browser clocks cannot change the
 numbering year. The future company Admin dashboard will expose this setting
 to authorized company administrators with version, audit and replay controls.
 Existing identifiers never change when the setting changes.
