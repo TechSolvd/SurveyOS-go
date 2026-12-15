@@ -199,6 +199,8 @@ func TestPostgresRuntime(t *testing.T) {
 		t.Fatal("expected three office members")
 	}
 	const change = `{"roles":["billing"]}`
+	malformed := admin.replace(t, "not-a-uuid", uuid.NewString(), change, 400)
+	check(owner, `SELECT count(*)=1 FROM audit_events WHERE request_id=$1::text::uuid AND target_id IS NULL AND outcome='failed'`, malformed)
 	denied := employee.replace(t, target, uuid.NewString(), change, 403)
 	check(owner, `SELECT count(*)=1 FROM audit_events WHERE action='grants.replace' AND outcome='denied'
         AND request_id=$1::text::uuid AND actor_id=$2::text::uuid AND office_id=$3::text::uuid`, denied, target, office)

@@ -222,6 +222,14 @@ func TestPostgresAdmin(t *testing.T) {
 	if rows := events(); len(rows) != 25 || rows[0].Action != "event.26" || rows[24].Action != "event.2" {
 		t.Fatalf("audit ordering or limit: %+v", rows)
 	}
+	noChange, stillActive := seed(north, "Same roles", "employee")
+	exec("INSERT INTO role_grants VALUES ($1,$2,'billing')", north, noChange)
+	if v, err := store.ChangeRoles(ctx, manager, command(noChange, 1, "employee", "billing")); err != nil || v != 1 {
+		t.Fatalf("unchanged roles advanced version: %v %v", v, err)
+	}
+	if _, err := store.Current(ctx, stillActive); err != nil {
+		t.Fatal("unchanged roles revoked session", err)
+	}
 	alternate, altHash := seed(north, "Second admin", "administrator")
 	first, second = race([2][32]byte{manager, altHash}, [2]access.ChangeRoles{command(admin, 1), command(alternate, 1)}, 2)
 	if first == nil {

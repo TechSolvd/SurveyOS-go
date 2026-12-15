@@ -48,7 +48,7 @@ case " $* " in
         exit 0 ;;
     *" up --pull never -d --wait db "*) step=start ;;
     *" exec -T db psql "*) step=integration ;;
-    *" acceptance bash "*"/tmp/employee.test "*) exit 0 ;;
+    *" acceptance bash "*"/tmp/employee.test "*) if [[ ${fail_step:-} == archive ]]; then exit 42; fi; exit 0 ;;
     *" exec -T --user postgres db bash "*) step=migrations ;;
     *" down "*) step=cleanup ;;
     *" claude-test claude "*" --agent test-engineer "*) step=author ;;
@@ -482,3 +482,8 @@ check_steps suite test-acceptance
 check_steps 'author suite' accept fixture
 check_steps 'start integration migrations cleanup' test-integration
 check_steps 'checks application workflow probes start integration migrations cleanup suite build' verify
+# A failed archive producer must propagate through the pipe and clean up,
+# even when the simulated PostgreSQL receiver exits successfully.
+: >"$work/steps"
+fail_step=archive reject test-integration
+test "$(paste -sd ' ' "$work/steps")" = 'start integration migrations cleanup'

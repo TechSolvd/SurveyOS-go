@@ -514,6 +514,7 @@ func TestMembershipContractRequestValidation(t *testing.T) {
 	}
 	cases := []tc{
 		{"missing if-match", func(c *mcCall) { c.header.Del("If-Match") }, []int{428}},
+		{"present empty if-match header", func(c *mcCall) { c.header["If-Match"] = []string{""} }, []int{400}},
 		{"two if-match headers", func(c *mcCall) { c.header["If-Match"] = []string{`"3"`, `"3"`} }, []int{400}},
 		{"missing idempotency key", func(c *mcCall) { c.header.Del("Idempotency-Key") }, []int{400, 428}},
 		{"idempotency key not a uuid", func(c *mcCall) { c.header.Set("Idempotency-Key", "not-a-key") }, []int{400}},
@@ -545,7 +546,7 @@ func TestMembershipContractRequestValidation(t *testing.T) {
 		"wrong key case":          `{"Roles":["employee"]}`,
 		"duplicate key":           `{"roles":["employee"],"roles":["auditor"]}`,
 		"duplicate key same":      `{"roles":["employee"],"roles":["employee"]}`,
-		"duplicate escaped key":   `{"roles":["employee"],"roles":["auditor"]}`,
+		"duplicate escaped key":   "{\"\x5cu0072oles\":[\"employee\"],\"roles\":[\"auditor\"]}",
 		"trailing document":       `{"roles":["employee"]}{"roles":[]}`,
 		"trailing garbage":        `{"roles":["employee"]} x`,
 		"unterminated role array": `{"roles":["employee"}`,

@@ -274,3 +274,25 @@ func TestRequestDeadline(t *testing.T) {
 	})
 	request(t, h, "/api/v1/me", nil, "", "", 204)
 }
+
+func TestBrowserOrigin(t *testing.T) {
+	base, f := setup(t, true)
+	for _, tc := range []struct {
+		configured, sent string
+		status           int
+	}{
+		{origin + ":443", origin, 204},
+		{"https://OFFICE.example.invalid", origin, 204},
+		{origin + ":8443", origin, 403},
+		{origin + ":8443", origin + ":8443", 204},
+		{origin, origin + ":8443", 403},
+	} {
+		h, err := New(tc.configured, base.provider, f, f, f, f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		raw := randomToken()
+		f.sessions[sha256.Sum256([]byte(raw))] = true
+		request(t, h, "/api/v1/logout", &http.Cookie{Name: sessionCookie, Value: raw}, tc.sent, csrf(raw), tc.status)
+	}
+}
