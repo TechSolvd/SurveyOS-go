@@ -478,7 +478,7 @@ func wcInputSuite(t *testing.T, s wcSpec) {
 		own[f.key] = true
 	}
 	if s.action == "project.create" {
-		for _, k := range []string{"county", "estimatedPoints", "estimatedFieldMinutes", "targetDate"} {
+		for _, k := range []string{"assignments", "county", "estimatedPoints", "estimatedFieldMinutes", "targetDate"} {
 			own[k] = true
 		}
 	}
