@@ -1,6 +1,7 @@
 # Employee operations and acceptance scenarios
 
-**Proposed for review.** These scenarios reconcile [legacy evidence](legacy.md)
+A1 and A2 govern the employee access slice. Remaining business choices
+follow the decision register. These scenarios reconcile [legacy evidence](legacy.md)
 into one employee workflow. Each F number identifies a capability. Each letter
 identifies a separate observable acceptance case, suitable for independent
 test authoring after [approval](decisions.md). The cases describe expected

@@ -26,9 +26,10 @@ Use the [synthetic dashboard fixture](fixtures.md) to plan E1 and E2 coverage.
 
 ### E1 delivery boundaries
 
-- A1, A2 and A7 approved. Build the Kinde adapter and deterministic tests,
+- A1, A2 and A7 approved. Implemented the Kinde adapter and deterministic tests,
   exact identity bindings, local authorization, office picker, generated API
-  and genuine empty dashboard on synthetic data. Verify F01.D–E and N01–N03.
+  and empty dashboard on synthetic data. F01.D–E and N01–N03 have
+  synthetic coverage. Live tenant validation and durable sessions remain open.
 - A3 gates durable session and grant writes, revocation, administrator
   safeguards, replay and audit transactions. Exercise F01.A–C and N04/N06
   including concurrent removal of the final administrator before closing E1.

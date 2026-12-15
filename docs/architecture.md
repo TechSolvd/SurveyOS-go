@@ -22,7 +22,7 @@ and its SQL. Share only infrastructure such as connection management and request
 correlation. Modules expose Go functions with typed inputs and small consumer-owned
 interfaces at actual integration points. Keep deployment, failure recovery and
 tracing in one process. Use a single PostgreSQL database with one ordered
-Goose migration sequence. Validate migrations against [the proposed model](database.md).
+Goose migration sequence. Validate migrations against [the data model](database.md).
 
 ## Employee sign-in
 

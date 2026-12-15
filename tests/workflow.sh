@@ -48,7 +48,7 @@ case " $* " in
         exit 0 ;;
     *" up --pull never -d --wait db "*) step=start ;;
     *" exec -T db psql "*) step=integration ;;
-    *" acceptance tar -cf "*) exit 0 ;;
+    *" acceptance bash "*"/tmp/employee.test "*) exit 0 ;;
     *" exec -T --user postgres db bash "*) step=migrations ;;
     *" down "*) step=cleanup ;;
     *" claude-test claude "*" --agent test-engineer "*) step=author ;;

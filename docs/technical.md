@@ -1,6 +1,6 @@
 # Employee application technical specification
 
-Proposed criteria for [F01–F12](functional.md). No endpoint or service described
+A1 and A2 govern employee access and API boundaries for [F01–F12](functional.md). No endpoint or service described
 here is live. Apply [approval dependencies](decisions.md) before implementation.
 
 ## N01 · Authentication and session lifecycle
@@ -8,8 +8,8 @@ here is live. Apply [approval dependencies](decisions.md) before implementation.
 [ADR 0003](adr/0003-identity.md) approves Kinde as the initial production
 adapter. Configure mandatory MFA and reject a verified ID token unless its
 authentication context is `mfa` or `phr`. Reject unsigned or wrong-key tokens,
-absent or mismatched nonce and missing or mismatched authorized party for
-multiple audiences. Do not use provider permissions, email or organization
+absent or mismatched nonce, multiple audiences and a mismatched authorized
+party whenever present. Do not use provider permissions, email or organization
 membership for access. Test through synthetic OIDC responses and a deterministic
 adapter that cannot be enabled by a request or production configuration.
 

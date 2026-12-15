@@ -2,8 +2,10 @@
 
 SurveyOS-Go is a planned land surveying operations platform. The first release
 focuses on employee work, from intake and project coordination through field
-time and billing. The repository contains discovery, proposed specifications
-and a development baseline. There is no runnable employee application yet.
+time and billing. E1 includes a [browser workspace](web/README.md), a Kinde
+adapter, scoped PostgreSQL reads and HTTP handlers. The [E1 integration
+guide](docs/development.md) describes the test boundary. Production login
+requires the pending session and audit transaction work under A3.
 
 - Start with the [consolidated decision review](docs/decisions.md) and
   [dependency-ordered backlog](docs/backlog.md).

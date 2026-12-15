@@ -43,7 +43,12 @@ if [[ "$stage" == check ]]; then
     if [[ -n "$web_source" ]]; then npm --prefix web test; fi
 elif [[ "$stage" == build ]]; then
     if [[ -n "$packages" ]]; then go build ./...; else echo 'No Go packages to build yet'; fi
-    if [[ -n "$web_source" ]]; then npm --prefix web run build; else echo 'Only web manifests present'; fi
+    if [[ -n "$web_source" ]]; then
+        npm --prefix web run build
+        if [[ -d web/browser ]]; then npm --prefix web run test:browser; fi
+    else
+        echo 'Only web manifests present'
+    fi
 else
     exit 2
 fi

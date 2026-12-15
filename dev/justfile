@@ -51,6 +51,7 @@ test-integration: check-db
         export GOOSE_DRIVER=postgres GOOSE_DBSTRING="host=/var/run/postgresql user=postgres dbname=surveyos sslmode=disable"
         ./goose -dir migrations up
         psql -X -v ON_ERROR_STOP=1 -U postgres -d surveyos -f tests/access.sql
+        ./employee.test -test.run ^TestPostgresEmployee$ -test.v
         ./goose -dir migrations down
         ./goose -dir migrations up
         psql -X -v ON_ERROR_STOP=1 -U postgres -d surveyos -f tests/access.sql
