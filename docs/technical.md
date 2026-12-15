@@ -123,6 +123,15 @@ controls, error summaries and status text independent of color at 360 and 1280 p
 
 ## N04 · Consistency and retries
 
+[A3](adr/0004-consistency.md) is accepted for E1. Use a single transaction
+for each business command, optimistic versions, appropriate database locks
+and restricted append-only audit. Retention policy is a rollout prerequisite.
+A lost role replacement response can be retried with the same request key
+and precondition. Expect the original result version without a second write
+even after a later change. Deny replay once the caller loses access.
+Use a fresh read to get current membership. Login and logout follow the
+one-use session rules in ADR 0004.
+
 A decision updates the sent proposal revision. The server records the staff actor
 and uses the audit timestamp for entry time, distinct from the external decision
 time. A second decision cannot overwrite a terminal revision.
@@ -137,7 +146,7 @@ reauthorize first. For an identical committed request return the original outcom
 reference without repeating the effect or reapplying the stale precondition.
 Reject changed input with 409. Never cache private responses in receipts.
 Insert the receipt with the actual resource, version and status before commit.
-Propose a 24-hour replay window. Permanent uniqueness rules still apply after
+For E1 use a 24-hour replay window. Permanent uniqueness rules still apply after
 expiry. After the window, reconcile uncertain outcomes before resubmitting.
 
 Lock shared rows in stable order by type and ID, then recheck version and

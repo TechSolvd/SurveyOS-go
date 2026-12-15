@@ -49,6 +49,15 @@ and end-exclusive. Use exact USD cents pending currency approval.
   service, a forbidden operation and an expired session each look different.
   No portal route, shared test login or provider bearer token is available.
 
+- **F.** An administrator manages only staff provisioned for that office.
+  A role replacement requires the current version and a fresh operation key.
+  Repeating it with the same key and payload returns the original version.
+  A changed payload conflicts. A stale version on a new command fails.
+  Removal of the last administrator and self-elevation are forbidden. Race
+  concurrent removals and verify one eligible administrator remains.
+  The auditor sees only scoped event metadata. A failed audit insert rolls
+  back the business change, revocations and receipt.
+
 ## F02 · Employee home and job detail
 
 - **A.** Start with the person's assigned work, overdue and upcoming tasks,
