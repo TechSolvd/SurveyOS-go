@@ -2,7 +2,8 @@
 
 The assignment directs the stack, modular monolith, employee-first sequence,
 independent tests, review and security boundaries. [ADR 0001](adr/0001-local-development.md)
-records the accepted isolation model. All choices except A6 remain **proposed**.
+records the accepted isolation model. The maintainer approved A1, A2, A3 for E1, A6 and A7 on 2026-12-15.
+Other decisions remain proposed.
 The recommendations form a coherent candidate design. A legacy screen or
 an example in a test scenario does not constitute approval.
 
@@ -16,13 +17,13 @@ waiver is implied by this review.
 
 | ID | Recommended decision | Alternative and effect | Blocks |
 | --- | --- | --- | --- |
-| A1 | [0002](proposals/0002-modules.md) and [0006](proposals/0006-delivery.md). One release, scoped SQL read models, generated and committed API edges | Separate releases need compatibility windows and client support policy. Independent projections need freshness and replay guarantees | First API and UI slice |
-| A2 | [0003](proposals/0003-identity.md). One firm, office-owned clients and jobs, assignment restrictions, workforce OIDC with MFA, local revocation and [N01–N02 grants](technical.md) | Confirm provider, recovery operators and any shared-client or cross-office needs. Multi-firm isolation would change keys and every access path | Identity, schema and private data |
-| A3 | [0004](proposals/0004-consistency.md). One transaction per command, version checks, 24-hour replay window, restricted audit | Confirm retry horizon and audit retention with records owner. Longer replay increases storage and cleanup obligations | Writes |
+| A1 | **Approved.** [0002](adr/0002-modules.md) and [0006](adr/0006-delivery.md). One release, scoped SQL read models, generated and committed API edges | Separate releases need compatibility windows and client support policy. Independent projections need freshness and replay guarantees | First API and UI slice |
+| A2 | **Approved.** Kinde is the sole initial provider. [0003](adr/0003-identity.md). One firm, office-owned clients and jobs, assignment restrictions, workforce OIDC with MFA, local revocation and [N01–N02 grants](technical.md) | Verify tenant MFA and designate recovery operators before rollout. Multi-firm isolation would change keys and every access path | Identity, schema and private data |
+| A3 | **Approved for E1.** [0004](adr/0004-consistency.md). One transaction per business command, optimistic versions, locking, principal-scoped 24-hour receipts for applicable commands and restricted append-only audit | Determine production retention policies before rollout | Production rollout requires retention decisions |
 | A4 | [0005](proposals/0005-documents.md). Private immutable objects and fail-closed scanning. Initial PDF, JPEG and PNG limit of 25 MiB per file | Confirm provider, scanner, type exceptions, retention, hold and destruction rules. Database storage changes recovery sizing | Files and proposal evidence |
 | A5 | [N07](technical.md) performance and recovery targets, encrypted backup and coordinated restore | Confirm expected scale, hosting and recovery owner. Tighter objectives change cost and architecture | Release readiness |
 | A6 | **Approved by the maintainer on 2026-12-15** for the full GitHub CI pipeline on PR #2. [Protected integration](development.md) of application checks into root Just, mise, image and CI with offline acceptance preserved and trusted host verification of every proposed commit signature | An isolated smoke command alone leaves mandatory checks unenforced | Application verification |
-| A7 | Start clean with synthetic fixtures only. No production import in this assignment | If historical continuity is required, separately approve mappings, reconciliation, retention, cutover and rollback. Exclude secrets, live access links and production files | Any import or cutover |
+| A7 | **Approved.** [0007](adr/0007-synthetic-data.md). Start clean with synthetic fixtures only. No production import in this assignment | If historical continuity is required, separately approve mappings, reconciliation, retention, cutover and rollback. Exclude secrets, live access links and production files | Any import or cutover |
 
 ## Business policy
 

@@ -2,11 +2,65 @@
 
 ## Current baseline
 
-The Go module and private web manifest establish tool versions. The checkout
-does not yet contain an application, a migration or installed product
-dependencies. Run the [template host setup](../README.md#install) in a trusted
+The employee workspace, HTTP handlers, Kinde adapter, PostgreSQL views
+and both Goose migrations are available for synthetic testing. Run the
+[template host setup](../README.md#install) in a trusted
 standalone checkout. Review scripts before execution. Keep application services
 separate from provider volumes and agent containers.
+
+## E1 integration
+
+`internal/employee.New` composes the built web distribution, generated Chi
+handlers, Kinde adapter and PostgreSQL session and command adapters. Pass a trusted HTTPS
+origin with an ASCII hostname and no trailing slash, exact issuer, confidential client ID and
+secret from server configuration. The callback is the origin followed by
+`/auth/callback`. Never include credentials in source, logs or browser assets.
+The current adapter requires discovery and endpoints on the configured
+issuer host, RS256, a single employee client audience, S256 PKCE and signed
+MFA context. Validate these settings in an isolated Kinde tenant before
+rollout. See [ADR 0003](adr/0003-identity.md) for migration limits.
+
+The five-minute login challenge is held in one server process. Restarting it
+or routing the callback to a different replica requires restarting sign-in.
+Use a single process until shared challenge storage is reviewed. Before rollout,
+require per-client rate limiting and header limits at the trusted edge. The
+application limits each TCP peer before the process-wide backstop. It ignores
+forwarded address headers. Requests through a proxy share its allowance of 20
+requests per second with a burst of 40 and two login starts per second with a
+burst of eight. Confirm proxy capacity before rollout. Count throttled requests at the
+edge before they reach audit storage. Alert on growth from anonymous failures,
+lock contention, unavailable dependencies and missed failure audits. Use the
+request ID and server-defined failure class. Redact callback queries.
+The browser can request only a fixed return to the home page.
+
+For a synthetic environment, apply both Goose migrations as the schema
+owner. Create a dedicated non-owner login without inherited roles or elevated
+attributes. Apply `psql -X -v runtime=surveyos_runtime -f db/runtime.sql` as
+owner, substituting the login name. Use the [operator guide](../db/operator/README.md)
+for reviewed enrollment and revocation. Keep the operator separate.
+
+Build with `go build ./cmd/surveyos` and `npm --prefix web run build`.
+Launch `./surveyos` from the root with `web/dist` present. Supply
+`SURVEYOS_ORIGIN`, `KINDE_ISSUER`, `KINDE_CLIENT_ID`, `KINDE_CLIENT_SECRET`
+and a restricted `SURVEYOS_DATABASE_URL` through trusted configuration.
+Use verified TLS for remote PostgreSQL. `SURVEYOS_LISTEN` defaults to
+`127.0.0.1:8080`. Forward only that service through the HTTPS edge.
+Keep `127.0.0.1:8081/live` and `/ready` private. Expect 204 when healthy
+and 503 for unavailable storage or a failed readiness privilege check.
+Startup requires discovery, assets and a migrated database. No demo login
+is available. Local logout revokes the SurveyOS session only.
+
+Integration tests use separate disposable databases with a deterministic
+identity adapter. They exercise TLS, runtime permissions, competing changes,
+operator actions and transaction rollback. Confirm production retention,
+alerting on failed audit writes, tenant assurance and recovery before rollout.
+
+Use [the browser guide](../web/README.md) for local UI work. The generated
+Go and TypeScript bindings come from [OpenAPI](../api/openapi.yaml). Rebuild
+the image after dependency changes. The pinned sqlc and oapi-codegen commands
+run through `go generate ./...` and the web generator runs through
+`npm --prefix web run generate`. Run both in the provisioned development
+environment when updating contracts. Commit generated changes with the inputs.
 
 ## GitHub Actions and local CI
 
@@ -33,8 +87,7 @@ The offline install disables lifecycle scripts. Review any dependency
 requiring a build step before introducing it.
 
 The runner exercises these gates with a small temporary Go and web project.
-This covers failure propagation and generated drift while product sources
-are absent. Host integration starts a separate disposable PostgreSQL instance.
+This checks failure propagation and generated drift independently of E1. Host integration starts a separate disposable PostgreSQL instance.
 Independent acceptance runs offline before the final build. The separate
 networked audit service has a read-only checkout and no provider mounts.
 It runs govulncheck when Go packages exist and checks npm advisories at high
@@ -63,7 +116,12 @@ Use the shell only for disposable experiments. After an interrupted test,
 identify the matching test project with `docker compose ls -a` and stop only that
 project with `docker compose -f dev/compose.yaml -p PROJECT down` using its actual
 name. Do not attach agent or acceptance containers. The smoke test checks
-database fundamentals. Application integration and browser tests remain open.
+database fundamentals. The integration recipe streams the pinned Goose
+binary, migrations, tests and compiled pgx test to the disposable container.
+It exercises fresh installation, two-office access, HTTP reads and revocation,
+then rollback and reinstallation. The fixture writer runs in a transaction
+that is always rolled back. The browser tests use intercepted API responses
+in offline Chromium at 360 and 1280 pixels. No test contacts a live tenant.
 
 ## Commit signatures
 

@@ -45,7 +45,7 @@ RUN curl -fsSL https://mise.run -o /tmp/mise-install \
     && MISE_VERSION="${MISE_VERSION}" sh /tmp/mise-install \
     && rm /tmp/mise-install
 
-# Node runs the tooling only. Applications select their own runtimes.
+# The global Node runs agent tools. The project selects its application runtime.
 RUN mise use --global node@26.14 just@1.59.0 uv@0.13.15 npm:sfw@2.0.6 \
     && mise exec -- sfw npm install --global --prefix "$HOME/.local" \
         @openai/codex@0.177.4 @anthropic-ai/claude-code@2.1.346 \
@@ -64,9 +64,18 @@ COPY --chown=${USER_UID}:${USER_GID} mise.toml ./
 RUN mise install \
     && echo "export PATH=\"\$HOME/.local/share/mise/shims:\$PATH\"" >> "$HOME/.profile"
 ENV GOTOOLCHAIN=local
-RUN mise exec -- sfw go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
+RUN mise exec -- sfw go install golang.org/x/vuln/cmd/govulncheck@v1.11.0 \
+    && GOBIN="$HOME/.local/bin" mise exec -- sfw go install github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@v2.9.0 \
+    && CGO_ENABLED=0 GOBIN="$HOME/.local/bin" mise exec -- sfw go install \
+    -tags 'no_clickhouse no_libsql no_mssql no_mysql no_sqlite3 no_vertica no_ydb no_duckdb' \
+    github.com/pressly/goose/v3/cmd/goose@v3.30.2
 COPY --chown=${USER_UID}:${USER_GID} go.mod go.sum* ./
-RUN mise exec -- sfw go mod download
+RUN mise exec -- sfw go mod download all
 COPY --chown=${USER_UID}:${USER_GID} web/package*.json ./web/
 RUN mise exec -- sfw npm --prefix web ci --ignore-scripts --no-audit --no-fund
+# Playwright pins the matching Chromium revision in the web lockfile.
+USER root
+RUN web/node_modules/.bin/playwright install-deps chromium
+USER ${DEV_USER}
+RUN mise exec -- sfw web/node_modules/.bin/playwright install --only-shell chromium
 CMD ["sleep", "infinity"]

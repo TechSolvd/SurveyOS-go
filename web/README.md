@@ -1,0 +1,49 @@
+# Employee workspace
+
+Serve the contents of `web/dist` at the same origin as the API. The sign-in
+link opens the backend route `/auth/login`. The browser holds no provider
+credentials or provider tokens. Its only session material is the HttpOnly
+cookie managed by the server and the in-memory CSRF token from `/api/v1/me`.
+
+From this directory, use the repository's mise versions and the committed
+lockfile. Install the build tools and dependencies before going offline.
+
+```sh
+mise exec -- sfw npm ci --ignore-scripts --no-audit --no-fund
+mise exec -- npm run generate
+mise exec -- npm run check
+mise exec -- npm test
+mise exec -- npm run build
+```
+
+After changing [OpenAPI](../api/openapi.yaml), commit the regenerated
+`src/api.gen.ts` with the specification. The root verification checks drift.
+
+## Browser checks
+
+Build first. With Chromium installed, run the pinned Playwright runner
+against the production bundle. The following command uses system Chromium.
+
+```sh
+PLAYWRIGHT_CHROMIUM_EXECUTABLE=/usr/bin/chromium mise exec -- npm run test:browser
+```
+
+Omit the variable if the matching Playwright Chromium build is already
+provisioned. Playwright starts a Go test server on loopback port 4173. It
+serves the built assets with the application headers and verifies Origin on
+logout and role replacement. The tests
+intercept reads with synthetic office data at 360 and 1280 pixels and
+exercise keyboard navigation, office permissions and sign-out. They do
+not contact Kinde or exercise the database.
+
+## Office tools
+
+Each office exposes only its granted tools. Administrators can edit an
+existing membership, including an ended one. A provisioned member without
+roles can be granted access or have the membership ended. Removing every role requires
+explicit confirmation. A conflict keeps the draft and prompts the operator
+to review current roles before resubmitting. After a timeout, use **Retry
+update** in the same editor to resend the original command and key. A throttled
+request keeps that key and waits for the server retry interval.
+Auditors see the most recent 25 events in the selected office. The API
+checks authorization for every read and write.

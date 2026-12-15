@@ -1,0 +1,293 @@
+openapi: 3.0.3
+info:
+  title: SurveyOS employee API
+  version: 1.0.0
+security:
+  - session: []
+paths:
+  /api/v1/me:
+    get:
+      operationId: getMe
+      summary: Read the current employee and active office choices
+      responses:
+        '200':
+          description: Current session, including a CSRF token for same-origin writes
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Employee'
+        default:
+          $ref: '#/components/responses/Failure'
+  /api/v1/dashboard:
+    get:
+      operationId: getDashboard
+      summary: Read work in a permitted office
+      parameters:
+        - name: officeId
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Work visible to the current employee
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Dashboard'
+        default:
+          $ref: '#/components/responses/Failure'
+  /api/v1/logout:
+    post:
+      operationId: logout
+      summary: Revoke the current session
+      parameters:
+        - name: X-CSRF-Token
+          in: header
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        '204':
+          description: Session revoked
+        default:
+          $ref: '#/components/responses/Failure'
+  /api/v1/members:
+    get:
+      operationId: listMembers
+      summary: List current and ended memberships in an office with grants.manage
+      parameters:
+        - $ref: '#/components/parameters/OfficeFilter'
+      responses:
+        '200':
+          description: Operator-provisioned staff in this office only
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Member'
+        default:
+          $ref: '#/components/responses/Failure'
+  /api/v1/offices/{officeId}/members/{staffId}/roles:
+    put:
+      operationId: changeRoles
+      summary: Replace the roles of an existing member in this office
+      parameters:
+        - name: officeId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: staffId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: If-Match
+          in: header
+          required: true
+          schema:
+            type: string
+            pattern: '^"[1-9][0-9]*"$'
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: Random lowercase UUIDv4. Reuse only for retries of this command.
+          schema:
+            type: string
+            format: uuid
+            pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+        - name: X-CSRF-Token
+          in: header
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RoleChange'
+      responses:
+        '200':
+          description: Committed staff version, including on replay
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoleResult'
+        '403':
+          $ref: '#/components/responses/Failure'
+        '404':
+          $ref: '#/components/responses/Failure'
+        '409':
+          $ref: '#/components/responses/Failure'
+        '412':
+          $ref: '#/components/responses/Failure'
+        default:
+          $ref: '#/components/responses/Failure'
+  /api/v1/audit:
+    get:
+      operationId: listEvents
+      summary: Read the most recent events in an office with audit.read
+      parameters:
+        - $ref: '#/components/parameters/OfficeFilter'
+      responses:
+        '200':
+          description: Newest events first
+          content:
+            application/json:
+              schema:
+                type: array
+                maxItems: 25
+                items:
+                  $ref: '#/components/schemas/AuditEvent'
+        default:
+          $ref: '#/components/responses/Failure'
+components:
+  parameters:
+    OfficeFilter:
+      name: officeId
+      in: query
+      required: true
+      schema:
+        type: string
+        format: uuid
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: __Host-session
+  responses:
+    Failure:
+      description: Request failed. Use the request ID when reporting a problem.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Failure'
+  schemas:
+    Employee:
+      type: object
+      additionalProperties: false
+      required: [userId, displayName, csrfToken, offices]
+      properties:
+        userId:
+          type: string
+          format: uuid
+        displayName:
+          type: string
+        csrfToken:
+          type: string
+          minLength: 1
+        offices:
+          type: array
+          items:
+            $ref: '#/components/schemas/Office'
+    Office:
+      type: object
+      additionalProperties: false
+      required: [id, name, permissions]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        permissions:
+          type: array
+          uniqueItems: true
+          items:
+            type: string
+    Dashboard:
+      type: object
+      additionalProperties: false
+      required: [asOf, officeId, rows, total]
+      properties:
+        asOf:
+          type: string
+          format: date-time
+        officeId:
+          type: string
+          format: uuid
+        rows:
+          type: array
+          description: Empty until work records are introduced.
+          maxItems: 0
+          items:
+            type: object
+            additionalProperties: false
+        total:
+          type: integer
+          minimum: 0
+          maximum: 0
+    Failure:
+      type: object
+      additionalProperties: false
+      required: [code, requestId]
+      properties:
+        code:
+          type: string
+        requestId:
+          type: string
+    Member:
+      type: object
+      additionalProperties: false
+      required: [staffId, displayName, version, roles, ended]
+      properties:
+        ended:
+          type: boolean
+        staffId:
+          type: string
+          format: uuid
+        displayName:
+          type: string
+        version:
+          type: integer
+          format: int64
+          minimum: 1
+        roles:
+          description: Empty before activation or after membership ends
+          type: array
+          uniqueItems: true
+          items:
+            type: string
+    RoleChange:
+      type: object
+      additionalProperties: false
+      required: [roles]
+      properties:
+        roles:
+          description: An empty list ends membership. A nonempty list sets all office roles.
+          type: array
+          uniqueItems: true
+          items:
+            type: string
+    RoleResult:
+      type: object
+      additionalProperties: false
+      required: [version]
+      properties:
+        version:
+          type: integer
+          format: int64
+          minimum: 1
+    AuditEvent:
+      type: object
+      additionalProperties: false
+      required: [id, action, outcome, occurredAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        action:
+          type: string
+        outcome:
+          type: string
+        occurredAt:
+          type: string
+          format: date-time

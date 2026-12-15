@@ -14,8 +14,9 @@ integration, offline acceptance and application builds in order. The database
 runs in a separate disposable Compose project. Acceptance has a read-only
 checkout, no provider volumes and no network. The separate audit step uses
 current advisory data. Pull requests also require full-range signature checks.
-The application has no endpoints, migrations or browser features yet. Add
-their integration and browser tests when those components land.
+E1 checks the generated API and SQL, runs migration and HTTP probes with
+synthetic employees and runs Playwright on the production web build using
+mock responses. See [test boundaries](development.md#e1-integration).
 
 ## Required Recipes
 

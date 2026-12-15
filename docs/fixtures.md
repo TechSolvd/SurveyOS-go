@@ -1,6 +1,6 @@
 # Synthetic employee dashboard fixture
 
-Proposed inputs for [E1 and E2](backlog.md). After approval, Claude can use
+Use synthetic inputs only under A7 for [E1 and E2](backlog.md). Claude can use
 these inputs to derive independent tests from the [functional cases](functional.md)
 and [technical criteria](technical.md). No seed data or tests run from this file.
 
@@ -22,6 +22,12 @@ share initials. No staff member belongs to both offices.
 - N01, N03. After logout, a request using the former session returns 401.
   An authenticated attempt by Ada to change grants returns 403. Neither
   request changes any grant.
+
+In separate F01.F cases, add a North auditor and second administrator.
+Race removal of each administrator, then repeat a successful role replacement
+with reordered roles and the same key. Expect one success record per committed
+command and no duplicate version advance. An auditor may see action and
+outcome in North without seeing raw change facts or another office's events.
 
 ## E2 · Matching names and distinct work
 

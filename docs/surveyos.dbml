@@ -1,6 +1,6 @@
 Project SurveyOS {
   database_type: 'PostgreSQL'
-  Note: 'Proposed employee schema. See database.md for PostgreSQL constraints and transaction rules beyond this diagram.'
+  Note: 'Access schema and proposed business tables. See database.md for PostgreSQL constraints and transaction rules beyond this diagram.'
 }
 
 // F01. A retained membership anchors assignments even after revocation.
@@ -12,16 +12,29 @@ Table offices {
   version bigint [not null, default: 1]
 }
 
-Table staff {
+Table users {
+  id uuid [pk]
+  disabled_at timestamptz
+}
+
+Table external_identities {
   id uuid [pk]
   issuer text [not null]
   subject text [not null]
+  user_id uuid [not null, ref: > users.id]
+  revoked_at timestamptz
+  indexes {
+    (issuer, subject) [unique]
+    user_id
+  }
+}
+
+Table staff {
+  id uuid [pk]
+  user_id uuid [unique, not null, ref: > users.id]
   display_name text [not null]
   disabled_at timestamptz
   version bigint [not null, default: 1]
-  indexes {
-    (issuer, subject) [unique]
-  }
 }
 
 Table memberships {
@@ -34,10 +47,26 @@ Table memberships {
   }
 }
 
+Table roles {
+  code text [pk]
+}
+
+Table permissions {
+  code text [pk]
+}
+
+Table role_permissions {
+  role_code text [not null, ref: > roles.code]
+  permission_code text [not null, ref: > permissions.code]
+  indexes {
+    (role_code, permission_code) [pk]
+  }
+}
+
 Table role_grants {
   office_id uuid [not null]
   staff_id uuid [not null]
-  role_code text [not null]
+  role_code text [not null, ref: > roles.code]
   indexes {
     (office_id, staff_id, role_code) [pk]
   }
@@ -46,7 +75,9 @@ Ref: role_grants.(office_id, staff_id) > memberships.(office_id, staff_id)
 
 Table sessions {
   token_hash bytea [pk]
+  identity_id uuid [not null, ref: > external_identities.id]
   staff_id uuid [not null, ref: > staff.id]
+  staff_version bigint [not null]
   created_at timestamptz [not null]
   last_used_at timestamptz [not null]
   expires_at timestamptz [not null]
@@ -71,6 +102,7 @@ Table audit_events {
   reason_code text
   change_facts jsonb
   indexes {
+    (office_id, occurred_at, id)
     (office_id, target_kind, target_id, occurred_at)
     (actor_id, occurred_at)
     request_id

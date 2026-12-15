@@ -2,8 +2,36 @@
   "name": "surveyos-web",
   "private": true,
   "type": "module",
-  "packageManager": "npm@11.21.3",
+  "scripts": {
+    "generate": "orval && vp fmt src/api.gen.ts",
+    "test": "vp test run",
+    "check": "vp check --deny-warnings",
+    "build": "vp build",
+    "dev": "vp dev",
+    "test:browser": "playwright test"
+  },
+  "dependencies": {
+    "@tanstack/react-query": "5.108.7",
+    "@tanstack/react-router": "1.171.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.0",
+    "@tailwindcss/vite": "4.3.5",
+    "@testing-library/react": "16.3.3",
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "jsdom": "31.3.0",
+    "orval": "8.53.0",
+    "tailwindcss": "4.3.5",
+    "typescript": "7.0.2",
+    "vite-plus": "1.10.0"
+  },
   "engines": {
     "node": "26.14.0"
-  }
+  },
+  "packageManager": "npm@11.21.3"
 }

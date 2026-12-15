@@ -1,0 +1,41 @@
+@import "tailwindcss";
+
+@layer base {
+  body {
+    @apply min-h-screen bg-slate-50 text-slate-950 antialiased;
+  }
+  h1 {
+    @apply text-3xl font-semibold tracking-tight md:text-4xl;
+  }
+  h2 {
+    @apply text-xl font-semibold tracking-tight;
+  }
+  p {
+    @apply leading-relaxed text-slate-600;
+  }
+  :focus-visible {
+    @apply outline-3 outline-offset-4 outline-teal-700;
+  }
+}
+
+@layer components {
+  .terrain {
+    background-color: #0d3d3b;
+    color: #428178;
+  }
+  .panel {
+    @apply overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm;
+  }
+  .eyebrow {
+    @apply text-xs font-semibold uppercase tracking-widest text-teal-800;
+  }
+  .message {
+    @apply flex flex-col items-center gap-3 px-5 py-16 text-center;
+  }
+  .button {
+    @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-4 rounded-lg border border-slate-300 bg-white px-5 font-semibold hover:bg-slate-100 disabled:cursor-wait;
+  }
+  .primary {
+    @apply border-teal-900 bg-teal-900 text-white hover:bg-teal-800;
+  }
+}

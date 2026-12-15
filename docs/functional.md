@@ -1,6 +1,7 @@
 # Employee operations and acceptance scenarios
 
-**Proposed for review.** These scenarios reconcile [legacy evidence](legacy.md)
+A1 and A2 govern the employee access slice. Remaining business choices
+follow the decision register. These scenarios reconcile [legacy evidence](legacy.md)
 into one employee workflow. Each F number identifies a capability. Each letter
 identifies a separate observable acceptance case, suitable for independent
 test authoring after [approval](decisions.md). The cases describe expected
@@ -18,7 +19,7 @@ and end-exclusive. Use exact USD cents pending currency approval.
 ## F01 · Staff access
 
 - **A.** A reviewed operator binds the workforce identity. An administrator
-  adds an office membership and grants an office role. After sign-in the
+  activates the provisioned office membership by granting an office role. After sign-in the
   employee sees only permitted actions. Removing the sole authorizing grant
   blocks the next affected read and write, including from an open tab.
   When a reviewed operator disables the identity, access ends in every office.
@@ -34,6 +35,28 @@ and end-exclusive. Use exact USD cents pending currency approval.
   must not restore access to former jobs, recents, visits, files or replay
   results. Require explicit new project assignment. A local administrator
   cannot disable a firm identity or change another office's membership.
+
+- **D.** Resolve a synthetic verified Kinde sign-in by exact issuer and
+  subject to an existing local user with an active employee relationship.
+  Reject an unknown, disabled, retired or ambiguous binding, a matching email
+  alone, missing MFA and a client-only identity. A provider role or organization
+  cannot grant any office access. Rebinding under reviewed migration retains
+  the local UUID and access history. A retired binding stops working.
+- **E.** In a separate fixture grant Ada access to both offices with distinct
+  permissions. Switch offices, clear old results and verify the new scope.
+  Deny the same action in a different office without the local permission.
+  A permitted office with no work shows a genuine empty state. An unavailable
+  service, a forbidden operation and an expired session each look different.
+  No portal route, shared test login or provider bearer token is available.
+
+- **F.** An administrator manages only staff provisioned for that office.
+  A role replacement requires the current version and a fresh operation key.
+  Repeating it with the same key and payload returns the original version.
+  A changed payload conflicts. A stale version on a new command fails.
+  Removal of the last administrator and self-elevation are forbidden. Race
+  concurrent removals and verify one eligible administrator remains.
+  The auditor sees only scoped event metadata. A failed audit insert rolls
+  back the business change, revocations and receipt.
 
 ## F02 · Employee home and job detail
 

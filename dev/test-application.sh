@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# Exercise the application gates while the real repository has only manifests.
+# Exercise the application gates with an independent miniature application.
 set -euo pipefail
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 mkdir "$work/web"
 cp -R dev "$work/"
-cp web/package{,-lock}.json "$work/web/"
+jq '{name,private,type,packageManager,engines}' web/package.json >"$work/web/package.json"
+npm --prefix "$work/web" install --offline --package-lock-only --ignore-scripts --no-audit --no-fund
 awk '/^module |^go / {print $0 "\n"}' go.mod >"$work/go.mod"
 (cd "$work" && go mod edit -fmt)
 cd "$work"

@@ -1,9 +1,19 @@
 # Employee application technical specification
 
-Proposed criteria for [F01–F12](functional.md). No endpoint or service described
-here is live. Apply [approval dependencies](decisions.md) before implementation.
+A1, A2 and A3 govern E1. The [implemented API](../api/openapi.yaml) covers
+employee sessions, the empty dashboard, office roles and recent audit events.
+The remaining [F01–F12](functional.md) operations are planned. Apply
+[approval dependencies](decisions.md) before implementation.
 
 ## N01 · Authentication and session lifecycle
+
+[ADR 0003](adr/0003-identity.md) approves Kinde as the initial production
+adapter. Configure mandatory MFA and reject a verified ID token unless its
+authentication context is `mfa` or `phr`. Reject unsigned or wrong-key tokens,
+absent or mismatched nonce, multiple audiences and a mismatched authorized
+party whenever present. Do not use provider permissions, email or organization
+membership for access. Test through synthetic OIDC responses and a deterministic
+adapter that cannot be enabled by a request or production configuration.
 
 Use the [OpenID Connect code flow](https://openid.net/specs/openid-connect-core-1_0.html)
 with [PKCE S256](https://www.rfc-editor.org/rfc/rfc9700.html), an exact registered
@@ -16,7 +26,7 @@ action with audit evidence. Block removal of the last active administrator.
 
 Issue a random 32-byte opaque session identifier in a Secure, HttpOnly,
 SameSite=Lax `__Host-` cookie at path / with no Domain. Store only the digest
-of the identifier. Rotate on sign-in or privilege changes. Propose 30 minutes
+of the identifier. Rotate on sign-in or privilege changes. Use 30 minutes
 idle and 8 hours absolute. Logout invalidates the session server-side. Require
 the exact trusted Origin and a session-bound CSRF token on unsafe operations,
 including uploads and logout. Reject cross-origin API access. Keep the login
@@ -32,6 +42,10 @@ persist private API results or tokens to browser storage. See OWASP guidance on
 and [CSRF](https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html).
 
 ## N02 · Authorization matrix
+
+A2 requires PostgreSQL to store application UUIDs, exact external bindings,
+staff relationships, roles, permissions and their office assignments. Future
+client access also belongs in PostgreSQL. No client login exists in Phase 1.
 
 Check current active staff, office grant, action, parent association and record
 state at the server. Scope each role separately before combining permissions.
@@ -77,7 +91,11 @@ All paths require an employee session. Auth initiation and callback are separate
 
 | Method and path | Input | Success |
 | --- | --- | --- |
-| GET /me | Session | 200 with employee display identity and effective office choices |
+| GET /me | Session | 200 with local user UUID, display name, session CSRF token and office permissions |
+| POST /logout | Session, exact Origin and X-CSRF-Token | 204 and expired session cookie |
+| GET /members | Office UUID and grants.manage | 200 with provisioned staff, versions and current roles |
+| PUT /offices/{officeId}/members/{staffId}/roles | Complete role set, quoted If-Match version, random UUIDv4 Idempotency-Key, trusted Origin and X-CSRF-Token | 200 with committed version. Empty roles end membership |
+| GET /audit | Office UUID and audit.read | 200 with up to 25 recent event summaries |
 | GET /dashboard | Office, permitted filters, cursor, limit | 200 with as-of instant, scoped counts and work rows |
 | GET /projects/{id} | Project UUID | 200 with role-specific detail and strong ETag |
 | POST /leads/{id}/conversion | Client, site, service, job name and job number per allocation policy | 201 with project reference and Location |
@@ -110,6 +128,15 @@ controls, error summaries and status text independent of color at 360 and 1280 p
 
 ## N04 · Consistency and retries
 
+[A3](adr/0004-consistency.md) is accepted for E1. Use a single transaction
+for each business command, optimistic versions, appropriate database locks
+and restricted append-only audit. Retention policy is a rollout prerequisite.
+A lost role replacement response can be retried with the same request key
+and precondition. Expect the original result version without a second write
+even after a later change. Deny replay once the caller loses access.
+Use a fresh read to get current membership. Login and logout follow the
+one-use session rules in ADR 0004.
+
 A decision updates the sent proposal revision. The server records the staff actor
 and uses the audit timestamp for entry time, distinct from the external decision
 time. A second decision cannot overwrite a terminal revision.
@@ -124,7 +151,7 @@ reauthorize first. For an identical committed request return the original outcom
 reference without repeating the effect or reapplying the stale precondition.
 Reject changed input with 409. Never cache private responses in receipts.
 Insert the receipt with the actual resource, version and status before commit.
-Propose a 24-hour replay window. Permanent uniqueness rules still apply after
+For E1 use a 24-hour replay window. Permanent uniqueness rules still apply after
 expiry. After the window, reconcile uncertain outcomes before resubmitting.
 
 Lock shared rows in stable order by type and ID, then recheck version and

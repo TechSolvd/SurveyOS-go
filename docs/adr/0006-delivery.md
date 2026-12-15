@@ -1,7 +1,8 @@
 # ADR 0006 · Browser and HTTP contract
 
-**Proposed.** OpenAPI, Chi, oapi-codegen, Orval and the chosen browser stack
-are maintainer directions. Agree on compatibility and release boundaries.
+Accepted by the maintainer on 2026-12-15 under A1. Deploy API support
+before clients send a new optional request field. During rollback, disable
+new client behavior before withdrawing API support.
 
 Ship the employee SPA and API under one origin and one release identifier.
 Describe the JSON API in versioned OpenAPI with stable operation IDs and
