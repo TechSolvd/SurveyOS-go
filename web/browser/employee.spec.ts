@@ -92,6 +92,7 @@ test("an administrator can explicitly end office membership without reading work
             staffId,
             displayName: "Cal Test",
             version: ended ? 3 : 2,
+            ended,
             roles: ended ? [] : ["employee"],
           },
         ],
@@ -114,7 +115,7 @@ test("an administrator can explicitly end office membership without reading work
   expect(ended).toBe(false);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.getByRole("button", { name: "Confirm end membership" }).click();
-  await expect(page.getByText("No active office roles")).toBeVisible();
+  await expect(page.getByText("Membership ended")).toBeVisible();
   expect(routes).not.toContain("/api/v1/dashboard");
   expect(routes).not.toContain("/api/v1/audit");
 });

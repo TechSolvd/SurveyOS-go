@@ -235,8 +235,10 @@ components:
     Member:
       type: object
       additionalProperties: false
-      required: [staffId, displayName, version, roles]
+      required: [staffId, displayName, version, roles, ended]
       properties:
+        ended:
+          type: boolean
         staffId:
           type: string
           format: uuid
@@ -247,7 +249,7 @@ components:
           format: int64
           minimum: 1
         roles:
-          description: Empty for an ended membership
+          description: Empty before activation or after membership ends
           type: array
           uniqueItems: true
           items:

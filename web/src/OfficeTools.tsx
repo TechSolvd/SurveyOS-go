@@ -19,6 +19,11 @@ function label(role: string) {
   return role.charAt(0).toUpperCase() + role.slice(1);
 }
 
+function roleSummary(member: Member) {
+  if (member.ended) return "Membership ended";
+  return member.roles.map(label).join(", ") || "No active office roles";
+}
+
 function RoleEditor({
   office,
   employee,
@@ -35,6 +40,12 @@ function RoleEditor({
   const [draft, setDraft] = useState(member.roles);
   const [confirm, setConfirm] = useState(false);
   const client = useQueryClient();
+  const [pause, setPause] = useState(0);
+  useEffect(() => {
+    if (!pause) return;
+    const timer = setTimeout(() => setPause(0), pause);
+    return () => clearTimeout(timer);
+  }, [pause]);
   const save = useMutation({
     gcTime: 0,
     retry: false,
@@ -50,6 +61,11 @@ function RoleEditor({
         },
         request,
       );
+      if (response.status === 429) {
+        const seconds = Number(response.headers.get("Retry-After"));
+        setPause(Number.isInteger(seconds) && seconds > 0 ? seconds * 1000 : 1000);
+        throw new Error("Throttled");
+      }
       if (response.status === 408 || response.status >= 500) throw new Error("Unknown result");
       return response.status;
     },
@@ -73,7 +89,10 @@ function RoleEditor({
   const rejected = save.data !== undefined && save.data !== 200 && !conflict;
   const locked = save.isPending || save.isError || conflict || rejected;
   const unchanged =
-    draft.length === member.roles.length && member.roles.every((role) => draft.includes(role));
+    (draft.length === 0 && member.ended) ||
+    (draft.length > 0 &&
+      draft.length === member.roles.length &&
+      member.roles.every((role) => draft.includes(role)));
   async function reviewLatest() {
     const latest = await review();
     if (latest) {
@@ -88,7 +107,7 @@ function RoleEditor({
   }
   return (
     <div className="space-y-3">
-      <p>Current roles: {member.roles.map(label).join(", ") || "No active office roles"}</p>
+      <p>Current roles: {roleSummary(member)}</p>
       <fieldset disabled={locked || confirm}>
         <legend className="eyebrow">Proposed roles</legend>
         <div className="flex flex-wrap gap-x-5">
@@ -126,12 +145,18 @@ function RoleEditor({
       )}
       {save.isError && (
         <p role="alert">
-          The update could not be confirmed. Retry the same request to check the result.
+          {pause
+            ? "Please wait before retrying this update."
+            : "The update could not be confirmed. Retry the same request to check the result."}
         </p>
       )}
       <div className="flex flex-wrap gap-3">
         {save.isError ? (
-          <button className="button primary" onClick={() => save.mutate(save.variables)}>
+          <button
+            className="button primary"
+            disabled={pause > 0}
+            onClick={() => save.mutate(save.variables)}
+          >
             Retry update
           </button>
         ) : conflict ? (
@@ -271,7 +296,7 @@ function Members({ office, employee }: Props) {
                       }}
                     />
                   ) : (
-                    <p>{member.roles.map(label).join(", ") || "No active office roles"}</p>
+                    <p>{roleSummary(member)}</p>
                   )}
                 </li>
               ))}

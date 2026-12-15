@@ -39,9 +39,11 @@ not contact Kinde or exercise the database.
 ## Office tools
 
 Each office exposes only its granted tools. Administrators can edit an
-existing membership, including an ended one. Removing every role requires
+existing membership, including an ended one. A provisioned member without
+roles can be granted access or have the membership ended. Removing every role requires
 explicit confirmation. A conflict keeps the draft and prompts the operator
 to review current roles before resubmitting. After a timeout, use **Retry
-update** in the same editor to resend the original command and key.
+update** in the same editor to resend the original command and key. A throttled
+request keeps that key and waits for the server retry interval.
 Auditors see the most recent 25 events in the selected office. The API
 checks authorization for every read and write.

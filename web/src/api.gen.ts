@@ -41,11 +41,12 @@ export interface Failure {
 }
 
 export interface Member {
+  ended: boolean;
   staffId: string;
   displayName: string;
   /** @minimum 1 */
   version: number;
-  /** Empty for an ended membership */
+  /** Empty before activation or after membership ends */
   roles: string[];
 }
 

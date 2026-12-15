@@ -76,7 +76,7 @@ func (s *server) ListMembers(w http.ResponseWriter, r *http.Request, params List
 			fail(w, 503)
 			return
 		}
-		members[i] = Member{StaffId: id, Version: row.Version, DisplayName: row.DisplayName, Roles: append([]string{}, row.Roles...)}
+		members[i] = Member{StaffId: id, Ended: row.Ended, Version: row.Version, DisplayName: row.DisplayName, Roles: append([]string{}, row.Roles...)}
 	}
 	respond(w, 200, members)
 }

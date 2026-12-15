@@ -49,8 +49,9 @@ type Failure struct {
 // Member defines model for Member.
 type Member struct {
 	DisplayName string `json:"displayName"`
+	Ended       bool   `json:"ended"`
 
-	// Roles Empty for an ended membership
+	// Roles Empty before activation or after membership ends
 	Roles   []string           `json:"roles"`
 	StaffId openapi_types.UUID `json:"staffId"`
 	Version int64              `json:"version"`

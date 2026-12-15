@@ -18,6 +18,7 @@ type Member struct {
 	StaffID, DisplayName string
 	Version              int64
 	Roles                []string
+	Ended                bool
 }
 
 // ChangeRoles replaces one office's grants. An empty set ends membership.

@@ -151,6 +151,7 @@ const member = {
   staffId: "00000000-0000-4000-8000-000000000007",
   displayName: "Cal Test",
   version: 7,
+  ended: false,
   roles: ["employee"],
 };
 const members = () => Response.json([member]);
@@ -296,6 +297,47 @@ it.each(["members", "session"])("keeps the retry key across a failed %s refresh"
   await client.refetchQueries({ queryKey: [key] });
   await screen.findByText(/Refresh failed/);
   await click("Retry update");
+  await screen.findByText("Roles updated");
+  expect(request.mock.calls[4]).toEqual(request.mock.calls[2]);
+});
+
+it("can end a provisioned membership before its first grant", async () => {
+  const { request } = start(
+    Response.json(admin),
+    Response.json([{ ...member, ended: false, roles: [] }]),
+    Response.json({ version: 8 }),
+    Response.json(admin),
+    Response.json([{ ...member, ended: true, version: 8, roles: [] }]),
+  );
+  await editRoles();
+  await click("End membership");
+  await click("Confirm end membership");
+  await screen.findByText("Membership ended");
+  expect(request.mock.calls[2]?.[1]?.body).toBe('{"roles":[]}');
+  await click("Edit Cal Test");
+  const end = await screen.findByRole("button", { name: "End membership" });
+  expect((end as HTMLButtonElement).disabled).toBe(true);
+});
+
+it("keeps the original key when a retry is throttled", async () => {
+  const { request } = start(
+    Response.json(admin),
+    members(),
+    failure(503),
+    Response.json({}, { status: 429, headers: { "Retry-After": "1" } }),
+    Response.json({ version: 8 }),
+    Response.json(admin),
+    members(),
+  );
+  await editRoles();
+  fireEvent.click(screen.getByLabelText("Billing"));
+  await click("Save roles");
+  await click("Retry update");
+  await screen.findByText(/Please wait/);
+  const retry = await screen.findByRole("button", { name: "Retry update" });
+  expect((retry as HTMLButtonElement).disabled).toBe(true);
+  await waitFor(() => expect((retry as HTMLButtonElement).disabled).toBe(false), { timeout: 2500 });
+  fireEvent.click(retry);
   await screen.findByText("Roles updated");
   expect(request.mock.calls[4]).toEqual(request.mock.calls[2]);
 });

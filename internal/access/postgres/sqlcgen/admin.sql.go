@@ -224,7 +224,8 @@ const members = `-- name: Members :many
 SELECT s.id::text AS staff_id, s.display_name, s.version,
        ARRAY(SELECT g.role_code FROM role_grants g
              WHERE g.office_id = m.office_id AND g.staff_id = m.staff_id
-               AND m.ended_at IS NULL ORDER BY g.role_code)::text[] AS roles
+               AND m.ended_at IS NULL ORDER BY g.role_code)::text[] AS roles,
+       (m.ended_at IS NOT NULL)::boolean AS ended
 FROM memberships m
 JOIN staff s ON s.id = m.staff_id
 JOIN users u ON u.id = s.user_id
@@ -246,6 +247,7 @@ type MembersRow struct {
 	DisplayName string
 	Version     int64
 	Roles       []string
+	Ended       bool
 }
 
 func (q *Queries) Members(ctx context.Context, arg MembersParams) ([]MembersRow, error) {
@@ -262,6 +264,7 @@ func (q *Queries) Members(ctx context.Context, arg MembersParams) ([]MembersRow,
 			&i.DisplayName,
 			&i.Version,
 			&i.Roles,
+			&i.Ended,
 		); err != nil {
 			return nil, err
 		}

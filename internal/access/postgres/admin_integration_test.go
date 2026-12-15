@@ -190,16 +190,25 @@ func TestPostgresAdmin(t *testing.T) {
 		t.Fatalf("end membership: %d %v", v, err)
 	}
 	check(3)
+	if !members()[0].Ended {
+		t.Fatal("ended membership indistinguishable from ungranted")
+	}
 	replace.RequestID = uuid.NewString()
 	replace.Roles = []string{"billing", "employee"}
 	if v, err := store.ChangeRoles(ctx, manager, replace); err != nil || v != 2 {
 		t.Fatalf("late replay: %d %v", v, err)
 	}
 	check(3)
+	if !members()[0].Ended {
+		t.Fatal("ended membership indistinguishable from ungranted")
+	}
 	if v, err := store.ChangeRoles(ctx, manager, command(employee, 3, "employee")); err != nil || v != 4 {
 		t.Fatalf("reinstate: %d %v", v, err)
 	}
 	check(4, "employee")
+	if members()[0].Ended {
+		t.Fatal("reinstated membership still ended")
+	}
 	if len(events()) != 3 {
 		t.Fatal("duplicate or missing audit")
 	}
