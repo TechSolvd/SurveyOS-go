@@ -1,0 +1,539 @@
+Project SurveyOS {
+  database_type: 'PostgreSQL'
+  Note: 'Proposed employee schema. See database.md for PostgreSQL constraints and transaction rules beyond this diagram.'
+}
+
+// F01. A retained membership anchors assignments even after revocation.
+Table offices {
+  id uuid [pk]
+  code text [unique, not null]
+  name text [not null]
+  time_zone text [not null]
+  version bigint [not null, default: 1]
+}
+
+Table staff {
+  id uuid [pk]
+  issuer text [not null]
+  subject text [not null]
+  display_name text [not null]
+  disabled_at timestamptz
+  version bigint [not null, default: 1]
+  indexes {
+    (issuer, subject) [unique]
+  }
+}
+
+Table memberships {
+  office_id uuid [not null, ref: > offices.id]
+  staff_id uuid [not null, ref: > staff.id]
+  ended_at timestamptz
+  indexes {
+    (office_id, staff_id) [pk]
+    (staff_id, office_id)
+  }
+}
+
+Table role_grants {
+  office_id uuid [not null]
+  staff_id uuid [not null]
+  role_code text [not null]
+  indexes {
+    (office_id, staff_id, role_code) [pk]
+  }
+}
+Ref: role_grants.(office_id, staff_id) > memberships.(office_id, staff_id)
+
+Table sessions {
+  token_hash bytea [pk]
+  staff_id uuid [not null, ref: > staff.id]
+  created_at timestamptz [not null]
+  last_used_at timestamptz [not null]
+  expires_at timestamptz [not null]
+  revoked_at timestamptz
+  indexes {
+    staff_id
+    expires_at
+  }
+}
+
+Table audit_events {
+  id uuid [pk]
+  occurred_at timestamptz [not null]
+  request_id uuid [not null]
+  actor_id uuid [ref: > staff.id]
+  office_id uuid [ref: > offices.id]
+  action text [not null]
+  target_kind text [not null]
+  target_id uuid
+  target_version bigint
+  outcome text [not null]
+  reason_code text
+  change_facts jsonb
+  indexes {
+    (office_id, target_kind, target_id, occurred_at)
+    (actor_id, occurred_at)
+    request_id
+  }
+}
+
+Table command_receipts {
+  staff_id uuid [not null, ref: > staff.id]
+  operation text [not null]
+  request_key text [not null]
+  request_hash bytea [not null]
+  resource_id uuid [not null]
+  result_version bigint [not null]
+  status_code smallint [not null]
+  expires_at timestamptz [not null]
+  indexes {
+    (staff_id, operation, request_key) [pk]
+    expires_at
+  }
+}
+
+// F03. Display names and contact channels may repeat.
+Table clients {
+  id uuid [pk]
+  office_id uuid [not null, ref: > offices.id]
+  kind text [not null]
+  name text [not null]
+  billing_address text
+  archived_at timestamptz
+  version bigint [not null, default: 1]
+  indexes {
+    (office_id, id) [unique]
+    (office_id, name, id)
+  }
+}
+
+Table contacts {
+  id uuid [pk]
+  client_id uuid [not null, ref: > clients.id]
+  name text [not null]
+  email text
+  phone text
+  is_primary boolean [not null, default: false]
+  retired_at timestamptz
+  indexes {
+    client_id
+  }
+}
+
+// F04. Preserve the original inquiry separately from the selected client.
+Table leads {
+  created_at timestamptz [not null]
+  id uuid [pk]
+  office_id uuid [not null, ref: > offices.id]
+  owner_id uuid
+  prospect_name text [not null]
+  company text
+  email text
+  phone text
+  service text [not null]
+  site_address text
+  county text
+  source text
+  priority text [not null]
+  status text [not null]
+  estimated_fee numeric(14,2)
+  next_followup_at timestamptz
+  notes text
+  archived_at timestamptz
+  version bigint [not null, default: 1]
+  indexes {
+    (office_id, id) [unique]
+    (office_id, status, next_followup_at, id)
+  }
+}
+Ref: leads.(office_id, owner_id) > memberships.(office_id, staff_id)
+
+Table followups {
+  id uuid [pk]
+  lead_id uuid [not null, ref: > leads.id]
+  staff_id uuid [not null, ref: > staff.id]
+  happened_at timestamptz [not null]
+  channel text [not null]
+  outcome text [not null]
+  note text
+  indexes {
+    (lead_id, happened_at, id)
+  }
+}
+
+// F02, F05. A project is the job, including its quote stage.
+Table projects {
+  id uuid [pk]
+  office_id uuid [not null, ref: > offices.id]
+  client_id uuid [not null]
+  lead_id uuid [unique]
+  job_number text [not null]
+  name text [not null]
+  service text [not null]
+  site_address text [not null]
+  county text
+  stage text [not null]
+  created_at timestamptz [not null]
+  stage_entered_at timestamptz [not null]
+  target_date date
+  estimated_field_minutes integer
+  estimated_points integer
+  collected_points integer
+  held_at timestamptz
+  hold_reason text
+  archived_at timestamptz
+  version bigint [not null, default: 1]
+  indexes {
+    (office_id, id) [unique]
+    (office_id, job_number) [unique]
+    (office_id, client_id, id)
+    (office_id, stage, target_date, id)
+  }
+}
+Ref: projects.(office_id, client_id) > clients.(office_id, id)
+Ref: projects.(office_id, lead_id) > leads.(office_id, id)
+
+Table project_assignments {
+  office_id uuid [not null]
+  project_id uuid [not null]
+  staff_id uuid [not null]
+  duty text [not null]
+  indexes {
+    (project_id, staff_id, duty) [pk]
+    (office_id, staff_id, project_id)
+  }
+}
+Ref: project_assignments.(office_id, project_id) > projects.(office_id, id)
+Ref: project_assignments.(office_id, staff_id) > memberships.(office_id, staff_id)
+
+Table project_history {
+  project_id uuid [not null, ref: > projects.id]
+  version bigint [not null]
+  event_id uuid [unique, not null, ref: - audit_events.id]
+  stage text [not null]
+  held boolean [not null]
+  archived boolean [not null]
+  reason text
+  indexes {
+    (project_id, version) [pk]
+  }
+}
+
+Table tasks {
+  id uuid [pk]
+  office_id uuid [not null]
+  project_id uuid [not null]
+  title text [not null]
+  assignee_id uuid
+  due_at timestamptz
+  status text [not null]
+  version bigint [not null, default: 1]
+  indexes {
+    (office_id, assignee_id, status, due_at, id)
+    project_id
+  }
+}
+Ref: tasks.(office_id, project_id) > projects.(office_id, id)
+Ref: tasks.(office_id, assignee_id) > memberships.(office_id, staff_id)
+
+// F06. Each row identifies one revision of the project's offer.
+Table proposals {
+  id uuid [pk]
+  project_id uuid [not null, ref: > projects.id]
+  revision integer [not null]
+  recipient text [not null]
+  scope text [not null]
+  deliverables text [not null]
+  assumptions text
+  exclusions text
+  timeline text [not null]
+  fee numeric(14,2) [not null]
+  deposit numeric(14,2) [not null]
+  valid_until date [not null]
+  status text [not null]
+  sent_at timestamptz
+  decided_at timestamptz
+  decision_id uuid [unique]
+  recorded_by uuid [ref: > staff.id]
+  decision_by text
+  evidence_version_id uuid [ref: > document_versions.id]
+  version bigint [not null, default: 1]
+  indexes {
+    (project_id, revision) [unique]
+  }
+}
+
+// F07
+Table schedule_events {
+  id uuid [pk]
+  project_id uuid [not null, ref: > projects.id]
+  title text [not null]
+  kind text [not null]
+  status text [not null]
+  starts_at timestamptz [not null]
+  ends_at timestamptz [not null]
+  all_day boolean [not null]
+  location text
+  notes text
+  version bigint [not null, default: 1]
+  indexes {
+    (project_id, starts_at, id)
+    (starts_at, id)
+  }
+}
+
+Table event_assignments {
+  event_id uuid [not null, ref: > schedule_events.id]
+  staff_id uuid [not null, ref: > staff.id]
+  indexes {
+    (event_id, staff_id) [pk]
+    (staff_id, event_id)
+  }
+}
+
+// F08
+Table time_entries {
+  id uuid [pk]
+  project_id uuid [not null, ref: > projects.id]
+  staff_id uuid [not null, ref: > staff.id]
+  kind text [not null]
+  started_at timestamptz [not null]
+  ended_at timestamptz [not null]
+  billable boolean [not null]
+  notes text
+  voided_at timestamptz
+  voided_by uuid [ref: > staff.id]
+  void_reason text
+  replaces_id uuid [unique, ref: > time_entries.id]
+  version bigint [not null, default: 1]
+  indexes {
+    (project_id, started_at, id)
+    (staff_id, started_at, id)
+  }
+}
+
+// F09
+Table documents {
+  id uuid [pk]
+  project_id uuid [not null, ref: > projects.id]
+  category text [not null]
+  title text [not null]
+  retired_at timestamptz
+  version bigint [not null, default: 1]
+  indexes {
+    (project_id, category, id)
+  }
+}
+
+Table document_versions {
+  id uuid [pk]
+  document_id uuid [not null, ref: > documents.id]
+  revision integer [not null]
+  uploaded_by uuid [not null, ref: > staff.id]
+  uploaded_at timestamptz [not null]
+  object_key text [not null, unique]
+  original_name text [not null]
+  size_bytes bigint [not null]
+  sha256 bytea [not null]
+  media_type text [not null]
+  status text [not null]
+  scanned_at timestamptz
+  indexes {
+    (document_id, revision) [unique]
+    (status, uploaded_at)
+  }
+}
+
+// F10
+Table invoices {
+  id uuid [pk]
+  office_id uuid [not null]
+  project_id uuid [not null]
+  invoice_number text [not null]
+  status text [not null]
+  amount numeric(14,2) [not null]
+  issued_on date
+  due_on date
+  billing_recipient text [not null]
+  notes text
+  void_reason text
+  version bigint [not null, default: 1]
+  indexes {
+    (office_id, invoice_number) [unique]
+    (office_id, status, due_on, id)
+    project_id
+  }
+}
+Ref: invoices.(office_id, project_id) > projects.(office_id, id)
+
+Table payments {
+  id uuid [pk]
+  invoice_id uuid [not null, ref: > invoices.id]
+  amount numeric(14,2) [not null]
+  paid_on date [not null]
+  reference text [not null]
+  recorded_by uuid [not null, ref: > staff.id]
+  reversed_at timestamptz
+  reversed_by uuid [ref: > staff.id]
+  reversal_reason text
+  indexes {
+    (invoice_id, reference) [unique]
+  }
+}
+
+// F11 and F12 are conditional late employee scope. See database.md.
+// All production records are edited under the project version.
+Table research_items {
+  id uuid [pk]
+  project_id uuid [not null, ref: > projects.id]
+  topic text [not null]
+  status text [not null]
+  finding text
+  source text
+  checked_by uuid [ref: > staff.id]
+  indexes {
+    project_id
+  }
+}
+
+Table recording_references {
+  id uuid [pk]
+  project_id uuid [not null, ref: > projects.id]
+  kind text [not null]
+  jurisdiction text [not null]
+  book text
+  page text
+  instrument text
+  recorded_on date
+  source text [not null]
+  document_version_id uuid [ref: > document_versions.id]
+  indexes {
+    project_id
+  }
+}
+
+Table adjoiners {
+  id uuid [pk]
+  project_id uuid [not null, ref: > projects.id]
+  owner_name text [not null]
+  parcel_reference text
+  address text
+  zoning text
+  lot text
+  subdivision text
+  source text [not null]
+  indexes {
+    project_id
+  }
+}
+
+Table adjoiner_references {
+  adjoiner_id uuid [not null, ref: > adjoiners.id]
+  recording_id uuid [not null, ref: > recording_references.id]
+  indexes {
+    (adjoiner_id, recording_id) [pk]
+    recording_id
+  }
+}
+
+Table control_points {
+  id uuid [pk]
+  project_id uuid [not null, ref: > projects.id]
+  point_number text [not null]
+  marker text
+  northing numeric [not null]
+  easting numeric [not null]
+  elevation numeric
+  system_name text [not null]
+  horizontal_datum text [not null]
+  vertical_datum text
+  geoid_model text
+  scale_factor numeric
+  units text [not null]
+  observed_on date
+  source text [not null]
+  is_primary boolean [not null, default: false]
+  indexes {
+    (project_id, point_number) [unique]
+  }
+}
+
+Table project_notes {
+  id uuid [pk]
+  project_id uuid [not null, ref: > projects.id]
+  kind text [not null]
+  position integer [not null]
+  body text [not null]
+  indexes {
+    (project_id, position) [unique]
+  }
+}
+
+Table legend_entries {
+  id uuid [pk]
+  project_id uuid [not null, ref: > projects.id]
+  code text [not null]
+  symbol text
+  label text [not null]
+  indexes {
+    (project_id, code) [unique]
+  }
+}
+
+Table area_limits {
+  project_id uuid [pk, ref: - projects.id]
+  watershed text
+  lot_sqft numeric [not null]
+  allowed_sqft numeric
+  allowed_percent numeric
+  source text [not null]
+}
+
+Table area_items {
+  id uuid [pk]
+  project_id uuid [not null, ref: > area_limits.project_id]
+  category text [not null]
+  description text [not null]
+  area_sqft numeric [not null]
+  included boolean [not null]
+  indexes {
+    project_id
+  }
+}
+
+Table issues {
+  assignee_id uuid
+  id uuid [pk]
+  office_id uuid [not null, ref: > offices.id]
+  project_id uuid
+  reported_by uuid [not null, ref: > staff.id]
+  reported_at timestamptz [not null]
+  module text [not null]
+  kind text [not null]
+  priority text [not null]
+  status text [not null]
+  title text [not null]
+  description text [not null]
+  reproduction text
+  expected text
+  actual text
+  resolution text
+  version bigint [not null, default: 1]
+  indexes {
+    (office_id, status, priority, id)
+    project_id
+  }
+}
+Ref: issues.(office_id, project_id) > projects.(office_id, id)
+Ref: issues.(office_id, assignee_id) > memberships.(office_id, staff_id)
+
+// F02. This preference belongs to the viewer.
+Table project_recents {
+  staff_id uuid [not null, ref: > staff.id]
+  project_id uuid [not null, ref: > projects.id]
+  last_viewed_at timestamptz [not null]
+  indexes {
+    (staff_id, project_id) [pk]
+    (staff_id, last_viewed_at)
+  }
+}
