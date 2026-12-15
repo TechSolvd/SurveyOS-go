@@ -1,6 +1,6 @@
 # Employee delivery backlog
 
-E0 covers the CI foundation. Product items remain planned. IDs identify dependencies, not sprint dates.
+E0 landed in PR #2. E1 is in progress. IDs identify dependencies, not sprint dates.
 Use [decision IDs](decisions.md), [functional scenarios](functional.md) and
 [technical criteria](technical.md) as the trace from discovery to verification.
 Within each priority, take the earliest unblocked work. Every item inherits
@@ -11,7 +11,7 @@ Use the [synthetic dashboard fixture](fixtures.md) to plan E1 and E2 coverage.
 | Priority / ID | Deliverable | Depends on | Exit evidence beyond the common gates |
 | --- | --- | --- | --- |
 | P0 E0 | Integrate pinned tools and independent offline test workflow on host and CI | A6 | Trusted host verification of every proposed commit signature, clean install, generated drift and failing-check probes, PostgreSQL 19 isolation, both review paths |
-| P0 E1 | Employee session, office selection, grants, audit and dashboard shell | E0, A1–A3 | F01, N01–N04. Two offices, revoked session, denied direct access and genuine empty home |
+| P0 E1 | Employee access and dashboard shell | E0, A1, A2, A7 and A3 for writes | F01, N01–N04. Two offices, revoked session, denied direct access and genuine empty home |
 | P0 E2 | Client lookup, contacts, quote job, assignment and first dashboard list/detail | E1, B1, B3 | F03, F05 creation without initial proposal, tasks, F02 search, paging and access. Concurrent duplicate job rejected |
 | P1 E3 | Lead follow-up queue and atomic conversion into the existing quote path | E2 | F04 plus dashboard reminders. Racing conversion produces one job |
 | P1 E4 | Private document ingestion, scanning, retrieval and version history | E2, A4 | F09, N05. Denied, quarantined, interrupted and corrupt paths exercised |
@@ -23,6 +23,18 @@ Use the [synthetic dashboard fixture](fixtures.md) to plan E1 and E2 coverage.
 | P2 E10 | Conditional manual production QA | E4, E5, B7 | F11. Validate source links, control units, review and area calculations without integrations |
 | P2 E11 | Conditional issue triage and reviewed training material | E2, B7 | F12. Restricted reports, redaction and resolution history. Link readiness checks only when E10 ships |
 | P1 E12 | Employee release rehearsal | E3, E9, A5, A7, plus any selected E10–E11 | N01–N07, synthetic full journey, restore drill, migration rehearsal, independent reviews on final revision |
+
+### E1 delivery boundaries
+
+- A1, A2 and A7 approved. Build the Kinde adapter and deterministic tests,
+  exact identity bindings, local authorization, office picker, generated API
+  and genuine empty dashboard on synthetic data. Verify F01.D–E and N01–N03.
+- A3 gates durable session and grant writes, revocation, administrator
+  safeguards, replay and audit transactions. Exercise F01.A–C and N04/N06
+  including concurrent removal of the final administrator before closing E1.
+- Before employee rollout verify the configured Kinde issuer, registered
+  callback, signed MFA assurance and recovery ownership. Keep portal work
+  and provider migration outside Phase 1.
 
 Start with the dashboard shell and add cards with each owner. Until E9,
 keep unsafe cross-module transitions unavailable. A selected conditional item

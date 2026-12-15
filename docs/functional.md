@@ -35,6 +35,19 @@ and end-exclusive. Use exact USD cents pending currency approval.
   results. Require explicit new project assignment. A local administrator
   cannot disable a firm identity or change another office's membership.
 
+- **D.** Resolve a synthetic verified Kinde sign-in by exact issuer and
+  subject to an existing local user with an active employee relationship.
+  Reject an unknown, disabled, retired or ambiguous binding, a matching email
+  alone, missing MFA and a client-only identity. A provider role or organization
+  cannot grant any office access. Rebinding under reviewed migration retains
+  the local UUID and access history. A retired binding stops working.
+- **E.** In a separate fixture grant Ada access to both offices with distinct
+  permissions. Switch offices, clear old results and verify the new scope.
+  Deny the same action in a different office without the local permission.
+  A permitted office with no work shows a genuine empty state. An unavailable
+  service, a forbidden operation and an expired session each look different.
+  No portal route, shared test login or provider bearer token is available.
+
 ## F02 · Employee home and job detail
 
 - **A.** Start with the person's assigned work, overdue and upcoming tasks,

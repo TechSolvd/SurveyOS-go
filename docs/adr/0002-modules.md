@@ -1,7 +1,7 @@
 # ADR 0002 · Module ownership and read models
 
-**Proposed.** The modular monolith is a maintainer requirement. Package and
-read boundaries remain open.
+Accepted by the maintainer on 2026-12-15 under A1. Transaction and retry
+policy is tracked separately under A3.
 
 A project appears in the dashboard, schedule, billing and document workflows.
 Parallel editors and write-through summaries could diverge. Give each business

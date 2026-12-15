@@ -1,8 +1,7 @@
 # SurveyOS-Go architecture
 
-The maintainer specified a modular monolith and the stack below. The repository
-starts from the agentic development template. The following component design is
-proposed. See [decisions](decisions.md) for approval dependencies.
+The maintainer specified a modular monolith and the stack below. A1 approves the module and API boundaries. A2 approves employee identity
+and office scope. A7 restricts data to synthetic examples. See [decisions](decisions.md) for approval dependencies.
 
 ## Employee application
 
@@ -25,11 +24,26 @@ interfaces at actual integration points. Keep deployment, failure recovery and
 tracing in one process. Use a single PostgreSQL database with one ordered
 Goose migration sequence. Validate migrations against [the proposed model](database.md).
 
+## Employee sign-in
+
+The backend starts an OIDC code flow through the Access-owned Provider
+interface. The Kinde adapter alone handles discovery, keys and assurance
+claims. Access accepts a verified issuer/subject pair with MFA and resolves
+the local user and employee in PostgreSQL. The browser only receives an
+opaque session cookie and a session-bound CSRF value. The API projects
+current office permissions for navigation and checks them independently
+for each request. The empty dashboard has no project or client records.
+
+Use the deterministic adapter only in tests. [ADR 0003](adr/0003-identity.md)
+covers migration, MFA and later separation of client and employee access.
+[ADR 0007](adr/0007-synthetic-data.md) excludes production data. Transaction,
+receipt and audit persistence remain subject to A3.
+
 ## Ownership
 
 | Module | Owns and can change | Reads or invokes |
 | --- | --- | --- |
-| Access | Staff identity, offices, grants, session lifecycle | Audit |
+| Access | Local users, external identities, staff relationships, offices, permissions, grants and sessions | Audit |
 | Directory | Clients and contacts | Access |
 | Work | Leads, conversion, projects, duties, lifecycle, tasks and per-viewer recents | Directory, Access |
 | Proposals | Revisions, terms and recorded decisions | Work, Documents |

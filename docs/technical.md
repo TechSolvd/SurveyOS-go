@@ -5,6 +5,14 @@ here is live. Apply [approval dependencies](decisions.md) before implementation.
 
 ## N01 · Authentication and session lifecycle
 
+[ADR 0003](adr/0003-identity.md) approves Kinde as the initial production
+adapter. Configure mandatory MFA and reject a verified ID token unless its
+authentication context is `mfa` or `phr`. Reject unsigned or wrong-key tokens,
+absent or mismatched nonce and missing or mismatched authorized party for
+multiple audiences. Do not use provider permissions, email or organization
+membership for access. Test through synthetic OIDC responses and a deterministic
+adapter that cannot be enabled by a request or production configuration.
+
 Use the [OpenID Connect code flow](https://openid.net/specs/openid-connect-core-1_0.html)
 with [PKCE S256](https://www.rfc-editor.org/rfc/rfc9700.html), an exact registered
 callback and a short-lived, single-use state bound to the browser. Verify nonce,
@@ -16,7 +24,7 @@ action with audit evidence. Block removal of the last active administrator.
 
 Issue a random 32-byte opaque session identifier in a Secure, HttpOnly,
 SameSite=Lax `__Host-` cookie at path / with no Domain. Store only the digest
-of the identifier. Rotate on sign-in or privilege changes. Propose 30 minutes
+of the identifier. Rotate on sign-in or privilege changes. Use 30 minutes
 idle and 8 hours absolute. Logout invalidates the session server-side. Require
 the exact trusted Origin and a session-bound CSRF token on unsafe operations,
 including uploads and logout. Reject cross-origin API access. Keep the login
@@ -32,6 +40,10 @@ persist private API results or tokens to browser storage. See OWASP guidance on
 and [CSRF](https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html).
 
 ## N02 · Authorization matrix
+
+A2 requires PostgreSQL to store application UUIDs, exact external bindings,
+staff relationships, roles, permissions and their office assignments. Future
+client access also belongs in PostgreSQL. No client login exists in Phase 1.
 
 Check current active staff, office grant, action, parent association and record
 state at the server. Scope each role separately before combining permissions.
@@ -77,7 +89,8 @@ All paths require an employee session. Auth initiation and callback are separate
 
 | Method and path | Input | Success |
 | --- | --- | --- |
-| GET /me | Session | 200 with employee display identity and effective office choices |
+| GET /me | Session | 200 with local user UUID, display name, session CSRF token and office permissions |
+| POST /logout | Session, exact Origin and X-CSRF-Token | 204 and expired session cookie |
 | GET /dashboard | Office, permitted filters, cursor, limit | 200 with as-of instant, scoped counts and work rows |
 | GET /projects/{id} | Project UUID | 200 with role-specific detail and strong ETag |
 | POST /leads/{id}/conversion | Client, site, service, job name and job number per allocation policy | 201 with project reference and Location |

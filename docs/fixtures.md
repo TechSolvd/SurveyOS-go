@@ -1,6 +1,6 @@
 # Synthetic employee dashboard fixture
 
-Proposed inputs for [E1 and E2](backlog.md). After approval, Claude can use
+Use synthetic inputs only under A7 for [E1 and E2](backlog.md). Claude can use
 these inputs to derive independent tests from the [functional cases](functional.md)
 and [technical criteria](technical.md). No seed data or tests run from this file.
 
