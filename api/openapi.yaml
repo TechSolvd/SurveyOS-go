@@ -29,6 +29,34 @@ paths:
           schema:
             type: string
             format: uuid
+        - name: q
+          in: query
+          schema:
+            type: string
+        - name: queue
+          in: query
+          schema:
+            type: string
+        - name: stage
+          in: query
+          schema:
+            type: string
+        - name: duty
+          in: query
+          schema:
+            type: string
+        - name: due
+          in: query
+          schema:
+            type: string
+        - name: hold
+          in: query
+          schema:
+            type: string
+        - name: cursor
+          in: query
+          schema:
+            type: string
       responses:
         '200':
           description: Work visible to the current employee
@@ -149,6 +177,127 @@ paths:
                   $ref: '#/components/schemas/AuditEvent'
         default:
           $ref: '#/components/responses/Failure'
+  /api/v1/clients:
+    get:
+      operationId: listClients
+      summary: Search office clients and their contacts
+      parameters:
+        - $ref: '#/components/parameters/OfficeFilter'
+        - name: q
+          in: query
+          schema:
+            type: string
+        - name: cursor
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Search office clients and their contacts
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClientPage'
+        default:
+          $ref: '#/components/responses/Failure'
+  /api/v1/workers:
+    get:
+      operationId: listWorkers
+      summary: List eligible office employees
+      parameters:
+        - $ref: '#/components/parameters/OfficeFilter'
+      responses:
+        '200':
+          description: List eligible office employees
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Worker'
+        default:
+          $ref: '#/components/responses/Failure'
+  /api/v1/projects/{projectId}:
+    get:
+      operationId: getProject
+      summary: Read a permitted project
+      parameters:
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/OfficeFilter'
+      responses:
+        '200':
+          description: Read a permitted project
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectDetail'
+        default:
+          $ref: '#/components/responses/Failure'
+  /api/v1/offices/{officeId}/commands/{action}:
+    post:
+      operationId: runCommand
+      summary: Execute one authorized directory or project command
+      description: |
+        Browser sends the configured Origin. Use the parent version for all
+        changes except client.create, project.create and project.view.
+        Return the original aggregate reference on a matching 24-hour retry.
+        See docs/technical.md for the action-specific field allowlists.
+      parameters:
+        - name: officeId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: action
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^(client[.](create|edit|archive)|contact[.](create|edit|primary|retire)|project[.](create|assign|view)|task[.](create|edit|status))$'
+        - name: If-Match
+          in: header
+          schema:
+            type: string
+            pattern: '^"[1-9][0-9]*"$'
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
+            pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+        - name: X-CSRF-Token
+          in: header
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkCommand'
+      responses:
+        '200':
+          description: Committed aggregate reference
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkResult'
+        '201':
+          description: Created client or project
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkResult'
+        default:
+          $ref: '#/components/responses/Failure'
 components:
   parameters:
     OfficeFilter:
@@ -176,6 +325,9 @@ components:
       additionalProperties: false
       required: [userId, displayName, csrfToken, offices]
       properties:
+        staffId:
+          type: string
+          format: uuid
         userId:
           type: string
           format: uuid
@@ -198,6 +350,12 @@ components:
           format: uuid
         name:
           type: string
+        employee:
+          type: boolean
+        coordinator:
+          type: boolean
+        timeZone:
+          type: string
         permissions:
           type: array
           uniqueItems: true
@@ -216,15 +374,26 @@ components:
           format: uuid
         rows:
           type: array
-          description: Empty until work records are introduced.
-          maxItems: 0
           items:
-            type: object
-            additionalProperties: false
+            $ref: '#/components/schemas/Job'
         total:
           type: integer
           minimum: 0
-          maximum: 0
+        nextCursor:
+          type: string
+        recent:
+          type: array
+          items:
+            $ref: '#/components/schemas/Job'
+        overdue:
+          type: integer
+          minimum: 0
+        dueNow:
+          type: integer
+          minimum: 0
+        upcoming:
+          type: integer
+          minimum: 0
     Failure:
       type: object
       additionalProperties: false
@@ -291,3 +460,257 @@ components:
         occurredAt:
           type: string
           format: date-time
+    Job:
+      type: object
+      additionalProperties: false
+      required: [id, jobNumber, name, siteAddress, service, clientName, stage, createdAt, stageEnteredAt, version, openTasks, held]
+      properties:
+        id:
+          type: string
+          format: uuid
+        jobNumber:
+          type: string
+        name:
+          type: string
+        siteAddress:
+          type: string
+        service:
+          type: string
+        clientName:
+          type: string
+        stage:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        stageEnteredAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int64
+          minimum: 1
+        openTasks:
+          type: integer
+          minimum: 0
+        held:
+          type: boolean
+        targetDate:
+          type: string
+        county:
+          type: string
+        nextDueAt:
+          type: string
+          format: date-time
+        estimatedFieldMinutes:
+          type: integer
+          minimum: 0
+        estimatedPoints:
+          type: integer
+          minimum: 0
+    ProjectDetail:
+      type: object
+      additionalProperties: false
+      required: [job, assignments, tasks, history]
+      properties:
+        job:
+          $ref: '#/components/schemas/Job'
+        assignments:
+          type: array
+          items:
+            $ref: '#/components/schemas/Assigned'
+        tasks:
+          type: array
+          items:
+            $ref: '#/components/schemas/WorkTask'
+        history:
+          type: array
+          items:
+            $ref: '#/components/schemas/StageEvent'
+    StageEvent:
+      type: object
+      additionalProperties: false
+      required: [stage, occurredAt]
+      properties:
+        stage:
+          type: string
+        occurredAt:
+          type: string
+          format: date-time
+    WorkTask:
+      type: object
+      additionalProperties: false
+      required: [id, title, status]
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        status:
+          type: string
+        assigneeId:
+          type: string
+          format: uuid
+        dueAt:
+          type: string
+          format: date-time
+    Assigned:
+      type: object
+      additionalProperties: false
+      required: [staffId, displayName, duty]
+      properties:
+        staffId:
+          type: string
+          format: uuid
+        displayName:
+          type: string
+        duty:
+          type: string
+    Worker:
+      type: object
+      additionalProperties: false
+      required: [staffId, displayName]
+      properties:
+        staffId:
+          type: string
+          format: uuid
+        displayName:
+          type: string
+    ClientPage:
+      type: object
+      additionalProperties: false
+      required: [rows]
+      properties:
+        rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/ClientRecord'
+        nextCursor:
+          type: string
+    ClientRecord:
+      type: object
+      additionalProperties: false
+      required: [id, name, billingAddress, kind, version, archived, contacts]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        billingAddress:
+          type: string
+        kind:
+          type: string
+        version:
+          type: integer
+          format: int64
+          minimum: 1
+        archived:
+          type: boolean
+        contacts:
+          type: array
+          items:
+            $ref: '#/components/schemas/Contact'
+    Contact:
+      type: object
+      additionalProperties: false
+      required: [id, name, email, phone, primary, retired]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        email:
+          type: string
+        phone:
+          type: string
+        primary:
+          type: boolean
+        retired:
+          type: boolean
+    WorkCommand:
+      type: object
+      additionalProperties: false
+      required: [input]
+      properties:
+        id:
+          type: string
+          format: uuid
+        childId:
+          type: string
+          format: uuid
+        input:
+          $ref: '#/components/schemas/WorkInput'
+    WorkInput:
+      type: object
+      additionalProperties: false
+      properties:
+        kind:
+          type: string
+        name:
+          type: string
+        billingAddress:
+          type: string
+        email:
+          type: string
+        phone:
+          type: string
+        clientId:
+          type: string
+          format: uuid
+        siteAddress:
+          type: string
+        service:
+          type: string
+        county:
+          type: string
+        targetDate:
+          type: string
+        title:
+          type: string
+        assigneeId:
+          type: string
+          format: uuid
+        dueAt:
+          type: string
+          format: date-time
+        status:
+          type: string
+        proposal:
+          type: boolean
+        primary:
+          type: boolean
+        estimatedFieldMinutes:
+          type: integer
+          minimum: 0
+        estimatedPoints:
+          type: integer
+          minimum: 0
+        assignments:
+          type: array
+          items:
+            $ref: '#/components/schemas/Assignment'
+    Assignment:
+      type: object
+      additionalProperties: false
+      required: [staffId, duty]
+      properties:
+        staffId:
+          type: string
+          format: uuid
+        duty:
+          type: string
+    WorkResult:
+      type: object
+      additionalProperties: false
+      required: [id, version]
+      properties:
+        id:
+          type: string
+          format: uuid
+        version:
+          type: integer
+          format: int64
+          minimum: 1

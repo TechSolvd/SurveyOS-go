@@ -14,6 +14,19 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Assigned defines model for Assigned.
+type Assigned struct {
+	DisplayName string             `json:"displayName"`
+	Duty        string             `json:"duty"`
+	StaffId     openapi_types.UUID `json:"staffId"`
+}
+
+// Assignment defines model for Assignment.
+type Assignment struct {
+	Duty    string             `json:"duty"`
+	StaffId openapi_types.UUID `json:"staffId"`
+}
+
 // AuditEvent defines model for AuditEvent.
 type AuditEvent struct {
 	Action     string             `json:"action"`
@@ -22,28 +35,80 @@ type AuditEvent struct {
 	Outcome    string             `json:"outcome"`
 }
 
+// ClientPage defines model for ClientPage.
+type ClientPage struct {
+	NextCursor *string        `json:"nextCursor,omitempty"`
+	Rows       []ClientRecord `json:"rows"`
+}
+
+// ClientRecord defines model for ClientRecord.
+type ClientRecord struct {
+	Archived       bool               `json:"archived"`
+	BillingAddress string             `json:"billingAddress"`
+	Contacts       []Contact          `json:"contacts"`
+	Id             openapi_types.UUID `json:"id"`
+	Kind           string             `json:"kind"`
+	Name           string             `json:"name"`
+	Version        int64              `json:"version"`
+}
+
+// Contact defines model for Contact.
+type Contact struct {
+	Email   string             `json:"email"`
+	Id      openapi_types.UUID `json:"id"`
+	Name    string             `json:"name"`
+	Phone   string             `json:"phone"`
+	Primary bool               `json:"primary"`
+	Retired bool               `json:"retired"`
+}
+
 // Dashboard defines model for Dashboard.
 type Dashboard struct {
-	AsOf     time.Time          `json:"asOf"`
-	OfficeId openapi_types.UUID `json:"officeId"`
-
-	// Rows Empty until work records are introduced.
-	Rows  []map[string]any `json:"rows"`
-	Total int              `json:"total"`
+	AsOf       time.Time          `json:"asOf"`
+	DueNow     *int               `json:"dueNow,omitempty"`
+	NextCursor *string            `json:"nextCursor,omitempty"`
+	OfficeId   openapi_types.UUID `json:"officeId"`
+	Overdue    *int               `json:"overdue,omitempty"`
+	Recent     *[]Job             `json:"recent,omitempty"`
+	Rows       []Job              `json:"rows"`
+	Total      int                `json:"total"`
+	Upcoming   *int               `json:"upcoming,omitempty"`
 }
 
 // Employee defines model for Employee.
 type Employee struct {
-	CsrfToken   string             `json:"csrfToken"`
-	DisplayName string             `json:"displayName"`
-	Offices     []Office           `json:"offices"`
-	UserId      openapi_types.UUID `json:"userId"`
+	CsrfToken   string              `json:"csrfToken"`
+	DisplayName string              `json:"displayName"`
+	Offices     []Office            `json:"offices"`
+	StaffId     *openapi_types.UUID `json:"staffId,omitempty"`
+	UserId      openapi_types.UUID  `json:"userId"`
 }
 
 // Failure defines model for Failure.
 type Failure struct {
 	Code      string `json:"code"`
 	RequestId string `json:"requestId"`
+}
+
+// Job defines model for Job.
+type Job struct {
+	ClientName            string             `json:"clientName"`
+	County                *string            `json:"county,omitempty"`
+	CreatedAt             time.Time          `json:"createdAt"`
+	EstimatedFieldMinutes *int               `json:"estimatedFieldMinutes,omitempty"`
+	EstimatedPoints       *int               `json:"estimatedPoints,omitempty"`
+	Held                  bool               `json:"held"`
+	Id                    openapi_types.UUID `json:"id"`
+	JobNumber             string             `json:"jobNumber"`
+	Name                  string             `json:"name"`
+	NextDueAt             *time.Time         `json:"nextDueAt,omitempty"`
+	OpenTasks             int                `json:"openTasks"`
+	Service               string             `json:"service"`
+	SiteAddress           string             `json:"siteAddress"`
+	Stage                 string             `json:"stage"`
+	StageEnteredAt        time.Time          `json:"stageEnteredAt"`
+	TargetDate            *string            `json:"targetDate,omitempty"`
+	Version               int64              `json:"version"`
 }
 
 // Member defines model for Member.
@@ -59,9 +124,20 @@ type Member struct {
 
 // Office defines model for Office.
 type Office struct {
+	Coordinator *bool              `json:"coordinator,omitempty"`
+	Employee    *bool              `json:"employee,omitempty"`
 	Id          openapi_types.UUID `json:"id"`
 	Name        string             `json:"name"`
 	Permissions []string           `json:"permissions"`
+	TimeZone    *string            `json:"timeZone,omitempty"`
+}
+
+// ProjectDetail defines model for ProjectDetail.
+type ProjectDetail struct {
+	Assignments []Assigned   `json:"assignments"`
+	History     []StageEvent `json:"history"`
+	Job         Job          `json:"job"`
+	Tasks       []WorkTask   `json:"tasks"`
 }
 
 // RoleChange defines model for RoleChange.
@@ -75,6 +151,63 @@ type RoleResult struct {
 	Version int64 `json:"version"`
 }
 
+// StageEvent defines model for StageEvent.
+type StageEvent struct {
+	OccurredAt time.Time `json:"occurredAt"`
+	Stage      string    `json:"stage"`
+}
+
+// WorkCommand defines model for WorkCommand.
+type WorkCommand struct {
+	ChildId *openapi_types.UUID `json:"childId,omitempty"`
+	Id      *openapi_types.UUID `json:"id,omitempty"`
+	Input   WorkInput           `json:"input"`
+}
+
+// WorkInput defines model for WorkInput.
+type WorkInput struct {
+	AssigneeId            *openapi_types.UUID `json:"assigneeId,omitempty"`
+	Assignments           *[]Assignment       `json:"assignments,omitempty"`
+	BillingAddress        *string             `json:"billingAddress,omitempty"`
+	ClientId              *openapi_types.UUID `json:"clientId,omitempty"`
+	County                *string             `json:"county,omitempty"`
+	DueAt                 *time.Time          `json:"dueAt,omitempty"`
+	Email                 *string             `json:"email,omitempty"`
+	EstimatedFieldMinutes *int                `json:"estimatedFieldMinutes,omitempty"`
+	EstimatedPoints       *int                `json:"estimatedPoints,omitempty"`
+	Kind                  *string             `json:"kind,omitempty"`
+	Name                  *string             `json:"name,omitempty"`
+	Phone                 *string             `json:"phone,omitempty"`
+	Primary               *bool               `json:"primary,omitempty"`
+	Proposal              *bool               `json:"proposal,omitempty"`
+	Service               *string             `json:"service,omitempty"`
+	SiteAddress           *string             `json:"siteAddress,omitempty"`
+	Status                *string             `json:"status,omitempty"`
+	TargetDate            *string             `json:"targetDate,omitempty"`
+	Title                 *string             `json:"title,omitempty"`
+}
+
+// WorkResult defines model for WorkResult.
+type WorkResult struct {
+	Id      openapi_types.UUID `json:"id"`
+	Version int64              `json:"version"`
+}
+
+// WorkTask defines model for WorkTask.
+type WorkTask struct {
+	AssigneeId *openapi_types.UUID `json:"assigneeId,omitempty"`
+	DueAt      *time.Time          `json:"dueAt,omitempty"`
+	Id         openapi_types.UUID  `json:"id"`
+	Status     string              `json:"status"`
+	Title      string              `json:"title"`
+}
+
+// Worker defines model for Worker.
+type Worker struct {
+	DisplayName string             `json:"displayName"`
+	StaffId     openapi_types.UUID `json:"staffId"`
+}
+
 // OfficeFilter defines model for OfficeFilter.
 type OfficeFilter = openapi_types.UUID
 
@@ -83,9 +216,23 @@ type ListEventsParams struct {
 	OfficeId OfficeFilter `form:"officeId" json:"officeId"`
 }
 
+// ListClientsParams defines parameters for ListClients.
+type ListClientsParams struct {
+	OfficeId OfficeFilter `form:"officeId" json:"officeId"`
+	Q        *string      `form:"q,omitempty" json:"q,omitempty"`
+	Cursor   *string      `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
 // GetDashboardParams defines parameters for GetDashboard.
 type GetDashboardParams struct {
 	OfficeId openapi_types.UUID `form:"officeId" json:"officeId"`
+	Q        *string            `form:"q,omitempty" json:"q,omitempty"`
+	Queue    *string            `form:"queue,omitempty" json:"queue,omitempty"`
+	Stage    *string            `form:"stage,omitempty" json:"stage,omitempty"`
+	Duty     *string            `form:"duty,omitempty" json:"duty,omitempty"`
+	Due      *string            `form:"due,omitempty" json:"due,omitempty"`
+	Hold     *string            `form:"hold,omitempty" json:"hold,omitempty"`
+	Cursor   *string            `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
 // LogoutParams defines parameters for Logout.
@@ -98,6 +245,13 @@ type ListMembersParams struct {
 	OfficeId OfficeFilter `form:"officeId" json:"officeId"`
 }
 
+// RunCommandParams defines parameters for RunCommand.
+type RunCommandParams struct {
+	IfMatch        *string            `json:"If-Match,omitempty"`
+	IdempotencyKey openapi_types.UUID `json:"Idempotency-Key"`
+	XCSRFToken     string             `json:"X-CSRF-Token"`
+}
+
 // ChangeRolesParams defines parameters for ChangeRoles.
 type ChangeRolesParams struct {
 	IfMatch string `json:"If-Match"`
@@ -107,6 +261,19 @@ type ChangeRolesParams struct {
 	XCSRFToken     string             `json:"X-CSRF-Token"`
 }
 
+// GetProjectParams defines parameters for GetProject.
+type GetProjectParams struct {
+	OfficeId OfficeFilter `form:"officeId" json:"officeId"`
+}
+
+// ListWorkersParams defines parameters for ListWorkers.
+type ListWorkersParams struct {
+	OfficeId OfficeFilter `form:"officeId" json:"officeId"`
+}
+
+// RunCommandJSONRequestBody defines body for RunCommand for application/json ContentType.
+type RunCommandJSONRequestBody = WorkCommand
+
 // ChangeRolesJSONRequestBody defines body for ChangeRoles for application/json ContentType.
 type ChangeRolesJSONRequestBody = RoleChange
 
@@ -115,6 +282,9 @@ type ServerInterface interface {
 	// ListEvents Read the most recent events in an office with audit.read
 	// (GET /api/v1/audit)
 	ListEvents(w http.ResponseWriter, r *http.Request, params ListEventsParams)
+	// ListClients Search office clients and their contacts
+	// (GET /api/v1/clients)
+	ListClients(w http.ResponseWriter, r *http.Request, params ListClientsParams)
 	// GetDashboard Read work in a permitted office
 	// (GET /api/v1/dashboard)
 	GetDashboard(w http.ResponseWriter, r *http.Request, params GetDashboardParams)
@@ -127,9 +297,18 @@ type ServerInterface interface {
 	// ListMembers List current and ended memberships in an office with grants.manage
 	// (GET /api/v1/members)
 	ListMembers(w http.ResponseWriter, r *http.Request, params ListMembersParams)
+	// RunCommand Execute one authorized directory or project command
+	// (POST /api/v1/offices/{officeId}/commands/{action})
+	RunCommand(w http.ResponseWriter, r *http.Request, officeId openapi_types.UUID, action string, params RunCommandParams)
 	// ChangeRoles Replace the roles of an existing member in this office
 	// (PUT /api/v1/offices/{officeId}/members/{staffId}/roles)
 	ChangeRoles(w http.ResponseWriter, r *http.Request, officeId openapi_types.UUID, staffId openapi_types.UUID, params ChangeRolesParams)
+	// GetProject Read a permitted project
+	// (GET /api/v1/projects/{projectId})
+	GetProject(w http.ResponseWriter, r *http.Request, projectId openapi_types.UUID, params GetProjectParams)
+	// ListWorkers List eligible office employees
+	// (GET /api/v1/workers)
+	ListWorkers(w http.ResponseWriter, r *http.Request, params ListWorkersParams)
 }
 
 // Unimplemented server implementation that returns http.StatusNotImplemented for each endpoint.
@@ -138,6 +317,12 @@ type Unimplemented struct{}
 // ListEvents Read the most recent events in an office with audit.read
 // (GET /api/v1/audit)
 func (_ Unimplemented) ListEvents(w http.ResponseWriter, r *http.Request, params ListEventsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListClients Search office clients and their contacts
+// (GET /api/v1/clients)
+func (_ Unimplemented) ListClients(w http.ResponseWriter, r *http.Request, params ListClientsParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -165,9 +350,27 @@ func (_ Unimplemented) ListMembers(w http.ResponseWriter, r *http.Request, param
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// RunCommand Execute one authorized directory or project command
+// (POST /api/v1/offices/{officeId}/commands/{action})
+func (_ Unimplemented) RunCommand(w http.ResponseWriter, r *http.Request, officeId openapi_types.UUID, action string, params RunCommandParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ChangeRoles Replace the roles of an existing member in this office
 // (PUT /api/v1/offices/{officeId}/members/{staffId}/roles)
 func (_ Unimplemented) ChangeRoles(w http.ResponseWriter, r *http.Request, officeId openapi_types.UUID, staffId openapi_types.UUID, params ChangeRolesParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetProject Read a permitted project
+// (GET /api/v1/projects/{projectId})
+func (_ Unimplemented) GetProject(w http.ResponseWriter, r *http.Request, projectId openapi_types.UUID, params GetProjectParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListWorkers List eligible office employees
+// (GET /api/v1/workers)
+func (_ Unimplemented) ListWorkers(w http.ResponseWriter, r *http.Request, params ListWorkersParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -213,6 +416,65 @@ func (siw *ServerInterfaceWrapper) ListEvents(w http.ResponseWriter, r *http.Req
 	handler.ServeHTTP(w, r)
 }
 
+// ListClients operation middleware
+func (siw *ServerInterfaceWrapper) ListClients(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListClientsParams
+
+	// ------------- Required query parameter "officeId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "officeId", r.URL.Query(), &params.OfficeId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "officeId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "officeId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListClients(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetDashboard operation middleware
 func (siw *ServerInterfaceWrapper) GetDashboard(w http.ResponseWriter, r *http.Request) {
 
@@ -231,6 +493,97 @@ func (siw *ServerInterfaceWrapper) GetDashboard(w http.ResponseWriter, r *http.R
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "officeId"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "officeId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "queue" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "queue", r.URL.Query(), &params.Queue, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "queue"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "queue", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "stage" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "stage", r.URL.Query(), &params.Stage, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "stage"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "stage", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "duty" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "duty", r.URL.Query(), &params.Duty, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "duty"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "duty", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "due" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "due", r.URL.Query(), &params.Due, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "due"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "due", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "hold" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "hold", r.URL.Query(), &params.Hold, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "hold"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "hold", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
 		}
 		return
 	}
@@ -329,6 +682,111 @@ func (siw *ServerInterfaceWrapper) ListMembers(w http.ResponseWriter, r *http.Re
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListMembers(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RunCommand operation middleware
+func (siw *ServerInterfaceWrapper) RunCommand(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "officeId" -------------
+	var officeId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "officeId", chi.URLParam(r, "officeId"), &officeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "officeId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "action" -------------
+	var action string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "action", chi.URLParam(r, "action"), &action, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "action", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params RunCommandParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch string
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	// ------------- Required header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey openapi_types.UUID
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: "uuid"})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = IdempotencyKey
+
+	} else {
+		err := fmt.Errorf("Header parameter Idempotency-Key is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Idempotency-Key", Err: err})
+		return
+	}
+
+	// ------------- Required header parameter "X-CSRF-Token" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-CSRF-Token")]; found {
+		var XCSRFToken string
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-CSRF-Token", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-CSRF-Token", valueList[0], &XCSRFToken, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-CSRF-Token", Err: err})
+			return
+		}
+
+		params.XCSRFToken = XCSRFToken
+
+	} else {
+		err := fmt.Errorf("Header parameter X-CSRF-Token is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "X-CSRF-Token", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RunCommand(w, r, officeId, action, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -438,6 +896,81 @@ func (siw *ServerInterfaceWrapper) ChangeRoles(w http.ResponseWriter, r *http.Re
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ChangeRoles(w, r, officeId, staffId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetProject operation middleware
+func (siw *ServerInterfaceWrapper) GetProject(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectId" -------------
+	var projectId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectId", chi.URLParam(r, "projectId"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetProjectParams
+
+	// ------------- Required query parameter "officeId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "officeId", r.URL.Query(), &params.OfficeId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "officeId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "officeId", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetProject(w, r, projectId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListWorkers operation middleware
+func (siw *ServerInterfaceWrapper) ListWorkers(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListWorkersParams
+
+	// ------------- Required query parameter "officeId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "officeId", r.URL.Query(), &params.OfficeId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "officeId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "officeId", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListWorkers(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -578,6 +1111,18 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/audit", wrapper.ListEvents)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/clients", wrapper.ListClients)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/workers", wrapper.ListWorkers)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/projects/{projectId}", wrapper.GetProject)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/offices/{officeId}/commands/{action}", wrapper.RunCommand)
 	})
 
 	return r
