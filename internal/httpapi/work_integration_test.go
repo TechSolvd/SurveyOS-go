@@ -118,6 +118,11 @@ func TestRuntimeWorkspace(t *testing.T) {
 	admin.replace(t, staff, uuid.NewString(), `{"roles":[]}`, 200)
 	var after ProjectDetail
 	cal.get(t, path, 200, &after)
+	var complete bool
+	if err := owner.QueryRow(t.Context(), `SELECT count(*)=max(p.version) AND bool_and(a.target_version=h.version AND a.target_id=p.id)
+ FROM projects p JOIN project_history h ON h.project_id=p.id JOIN audit_events a ON a.id=h.event_id WHERE p.id=$1`, p.ID).Scan(&complete); err != nil || !complete {
+		t.Fatal("missing version history", err)
+	}
 	if len(after.History) != 1 || len(after.Assignments) != 0 {
 		t.Fatal(after)
 	}

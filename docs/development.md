@@ -200,8 +200,11 @@ coverage. A passing smoke test cannot satisfy those gates.
   TestPostgresWorkRevocation for command and revocation coverage.
 - Command digests omit request correlation IDs and replay keys. The receipt
   lookup uses the staff member, operation and replay key. After an uncertain
-  write, the browser retains the key for identical submissions across views
-  within the current login. Reloading the page ends this in-memory protection.
+  write, the browser retains the original key and precondition across views
+  within the current login. Identical child creates reuse both even after
+  the parent version advances. The session has an eight-hour upper bound
+  and the browser also stops retrying at eight hours, within the 24-hour
+  receipt window. Reloading the page ends this in-memory protection.
   Reconcile an uncertain outcome before creating a new request after reload.
   The server rechecks authority on every replay.
 - The committed web/package-lock.json pins @tanstack/react-form 1.33.6 and

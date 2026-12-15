@@ -14,7 +14,7 @@ export type Workspace = {
   employee: Employee;
   office: Office;
   scope: string;
-  pendingKeys: Map<string, string>;
+  pendingRequests: Map<string, Submission>;
   deny: () => void;
   open: (id: string) => void;
 };
@@ -94,15 +94,22 @@ export function useRead<T>(
   };
 }
 
-type Submission = { action: string; body: WorkCommand; version?: number; key: string };
+class ReplayExpired extends Error {}
+export type Submission = {
+  started: number;
+  action: string;
+  body: WorkCommand;
+  version?: number;
+  key: string;
+};
 export function useWrite(done: (result: WorkResult) => void) {
   const context = useOffice();
   const { employee, office } = context;
   const client = useQueryClient();
   // Remember an uncertain request across editor and office navigation in
   // this login only. A definitive response releases its exact payload.
-  function fingerprint({ action, body, version }: Omit<Submission, "key">) {
-    return JSON.stringify([office.id, action, body, version]);
+  function fingerprint({ action, body, version }: Omit<Submission, "key" | "started">) {
+    return JSON.stringify([office.id, action, body, action.endsWith(".create") ? null : version]);
   }
   const [pause, setPause] = useState(0);
   useEffect(() => {
@@ -113,7 +120,9 @@ export function useWrite(done: (result: WorkResult) => void) {
   const save = useMutation({
     gcTime: 0,
     retry: false,
-    mutationFn: async ({ action, body, version, key }: Submission) => {
+    mutationFn: async ({ action, body, version, key, started }: Submission) => {
+      // Even a suspended tab cannot retry past the maximum session lifetime.
+      if (Date.now() - started >= 8 * 60 * 60 * 1000) throw new ReplayExpired();
       const response = await runCommand(
         office.id,
         action,
@@ -136,7 +145,7 @@ export function useWrite(done: (result: WorkResult) => void) {
     onSuccess: async (response, submission) => {
       const { action, key } = submission;
       const id = fingerprint(submission);
-      if (context.pendingKeys.get(id) === key) context.pendingKeys.delete(id);
+      if (context.pendingRequests.get(id)?.key === key) context.pendingRequests.delete(id);
       if (!isCurrent(client, employee)) return;
       if (response.status === 401) endSession(client, employee);
       if (response.status === 403) context.deny();
@@ -158,33 +167,36 @@ export function useWrite(done: (result: WorkResult) => void) {
   const status = save.data?.status;
   const conflict = status === 409 || status === 412;
   const locked = save.isPending || save.isError;
-  const feedback = save.isError ? (
-    <div role="alert" className="notice">
-      Outcome unknown. Retry this same request before starting another.
-      <button
-        type="button"
-        className="button"
-        disabled={!!pause}
-        onClick={() => issue(save.variables)}
-      >
-        Retry
-      </button>
-    </div>
-  ) : save.isPending ? (
-    <p role="status">Saving…</p>
-  ) : status === 404 ? (
-    <p className="notice" role="alert">
-      This record or selection is unavailable. Check the updated choices.
-    </p>
-  ) : conflict ? (
-    <p className="notice" role="alert">
-      Conflict. Compare the current record with your draft before retrying.
-    </p>
-  ) : status && status !== 200 && status !== 201 ? (
-    <p role="alert" className="notice">
-      Unable to save. Check the required fields and assignments.
-    </p>
-  ) : null;
+  const feedback =
+    save.error instanceof ReplayExpired ? (
+      <p role="alert">Retry window closed. Check the original outcome before submitting again.</p>
+    ) : save.isError ? (
+      <div role="alert" className="notice">
+        Outcome unknown. Retry this same request before starting another.
+        <button
+          type="button"
+          className="button"
+          disabled={!!pause}
+          onClick={() => issue(save.variables)}
+        >
+          Retry
+        </button>
+      </div>
+    ) : save.isPending ? (
+      <p role="status">Saving…</p>
+    ) : status === 404 ? (
+      <p className="notice" role="alert">
+        This record or selection is unavailable. Check the updated choices.
+      </p>
+    ) : conflict ? (
+      <p className="notice" role="alert">
+        Conflict. Compare the current record with your draft before retrying.
+      </p>
+    ) : status && status !== 200 && status !== 201 ? (
+      <p role="alert" className="notice">
+        Unable to save. Check the required fields and assignments.
+      </p>
+    ) : null;
   return {
     locked,
     feedback,
@@ -192,9 +204,17 @@ export function useWrite(done: (result: WorkResult) => void) {
     send: (action: string, body: WorkCommand, version?: number) => {
       if (locked) return;
       const id = fingerprint({ action, body, version });
-      const key = context.pendingKeys.get(id) ?? crypto.randomUUID();
-      context.pendingKeys.set(id, key);
-      issue({ action, body, version, key });
+      // An uncertain child create may already have advanced the parent.
+      // Retry its original precondition together with its original key.
+      const submission = context.pendingRequests.get(id) ?? {
+        action,
+        body,
+        version,
+        key: crypto.randomUUID(),
+        started: Date.now(),
+      };
+      context.pendingRequests.set(id, submission);
+      issue(submission);
     },
   };
 }

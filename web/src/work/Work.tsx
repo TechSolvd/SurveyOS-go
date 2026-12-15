@@ -1,3 +1,4 @@
+import type { Submission } from "./shared";
 import { age } from "./time";
 import { useState, useEffect, useRef, type RefObject, type ReactNode } from "react";
 import { useTable } from "@tanstack/react-table";
@@ -47,13 +48,13 @@ export function Work({
   employee,
   scope,
   denied,
-  pendingKeys,
+  pendingRequests,
 }: {
   office: Office;
   employee: Employee;
   scope: string;
   denied: ReactNode;
-  pendingKeys: Map<string, string>;
+  pendingRequests: Map<string, Submission>;
 }) {
   const [restricted, deny] = useState(false);
   const [project, open] = useState("");
@@ -61,7 +62,7 @@ export function Work({
   if (restricted) return denied;
   return (
     <Context.Provider
-      value={{ employee, office, scope, pendingKeys, deny: () => deny(true), open }}
+      value={{ employee, office, scope, pendingRequests, deny: () => deny(true), open }}
     >
       <div className="workspace">
         {!project && office.coordinator && (

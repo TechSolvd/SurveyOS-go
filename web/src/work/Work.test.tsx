@@ -247,3 +247,46 @@ it("reuses the same key after a lost response and a return to the directory", as
   await screen.findByText("Welcome back");
   expect(read.mock.calls[6]).toEqual(read.mock.calls[3]);
 });
+
+it("replays a lost child create with its original version after refreshing the parent", async () => {
+  const read = start(
+    coordinator,
+    home,
+    { rows: [record] },
+    failure(503),
+    home,
+    { rows: [{ ...record, version: 5 }] },
+    failure(401),
+  );
+  async function add() {
+    await click(/^clients$/i);
+    await click(/^add contact$/i);
+    fireEvent.change(screen.getByLabelText("Contact name"), { target: { value: "Sam" } });
+    fireEvent.change(screen.getByLabelText("Phone"), { target: { value: "555" } });
+    await click(/^create contact$/i);
+  }
+  await add();
+  await screen.findByText(/Outcome unknown/);
+  await click(/^jobs$/i);
+  await screen.findByText("260001");
+  await add();
+  await screen.findByText("Welcome back");
+  expect(new Headers(read.mock.calls[6]?.[1]?.headers).get("If-Match")).toBe('"4"');
+  expect(read.mock.calls[6]).toEqual(read.mock.calls[3]);
+});
+
+it("stops a suspended tab from retrying beyond the replay window", async () => {
+  const read = start(coordinator, home, { rows: [record] }, failure(503));
+  await click(/^clients$/i);
+  await click(/^edit client$/i);
+  await click(/^save client$/i);
+  await screen.findByText(/Outcome unknown/);
+  const now = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 86400000);
+  try {
+    await click(/^retry$/i);
+    await screen.findByText(/Retry window closed/);
+    expect(read).toHaveBeenCalledTimes(4);
+  } finally {
+    now.mockRestore();
+  }
+});

@@ -179,7 +179,8 @@ finish. Force audit insertion failure separately and verify zero partial writes.
 - Check project stage against the F05 vocabulary. Enforce hold instant and reason
   together, no held terminal job and archive only for terminal jobs. Append
   history with resulting flags and the matching audit event on creation and
-  every transition, including restore. Keep stage entry time stable on normal
+  every project version advance, including assignments, tasks and restore.
+  Stage history displays only changes of stage. Keep stage entry time stable on normal
   edits. Under the same parent lock reject completion before delivery or
   cancellation after delivery. Both require closed tasks and visits.
   Supersede open offers on cancellation. Hold blocks advancement and new

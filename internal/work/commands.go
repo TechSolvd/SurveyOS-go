@@ -197,11 +197,15 @@ func (w *writer) record(ctx context.Context, r Result, digest [32]byte) error {
 	if err != nil {
 		return err
 	}
-	if w.Action == "project.create" {
-		_, err = w.tx.Exec(ctx, `INSERT INTO project_history(project_id,version,event_id,stage,held,archived)
-			VALUES($1,$2,$3,'quote',false,false)`, r.ID, r.Version, event)
+	if kind == "project" && w.Action != "project.view" {
+		tag, err := w.tx.Exec(ctx, `INSERT INTO project_history(project_id,version,event_id,stage,held,archived)
+			SELECT id,version,$3,stage,held_at IS NOT NULL,archived_at IS NOT NULL
+			FROM projects WHERE id=$1 AND version=$2`, r.ID, r.Version, event)
 		if err != nil {
 			return err
+		}
+		if tag.RowsAffected() != 1 {
+			return errors.New("missing project version for history")
 		}
 	}
 	status := 200
