@@ -1,0 +1,32 @@
+# Local worktrees
+.worktrees/
+
+# Local agent configuration
+.claude/settings.local.json
+CLAUDE.local.md
+
+# Credentials and environment variables
+.env
+.env.*
+!.env.example
+**/auth.json
+**/.credentials.json
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Node.js
+node_modules/
+
+# Editor files
+.idea/
+*.swp
+*.swo
+
+# Logs
+*.log
