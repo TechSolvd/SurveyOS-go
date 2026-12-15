@@ -8,8 +8,10 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -55,8 +57,23 @@ func New(origin string, provider access.Provider, directory Directory, sessions 
 	if err != nil || u.Scheme != "https" || u.Hostname() == "" || origin != "https://"+u.Host || provider == nil || directory == nil || sessions == nil || admin == nil || audit == nil {
 		return nil, errors.New("invalid employee API configuration")
 	}
+	// Match the browser's serialized origin. The configured OIDC callback
+	// remains exact and is registered separately with the provider.
+	host := strings.ToLower(u.Hostname())
+	if addr, err := netip.ParseAddr(host); err == nil && addr.Is6() {
+		host = "[" + addr.String() + "]"
+	}
+	if u.Port() != "" {
+		port, err := strconv.ParseUint(u.Port(), 10, 16)
+		if err != nil || port == 0 {
+			return nil, errors.New("invalid employee API port")
+		}
+		if port != 443 {
+			host += ":" + strconv.FormatUint(port, 10)
+		}
+	}
 	s := &server{
-		origin: origin, provider: provider, directory: directory, sessions: sessions, admin: admin, audit: audit,
+		origin: "https://" + host, provider: provider, directory: directory, sessions: sessions, admin: admin, audit: audit,
 		now: time.Now, pending: make(map[string]attempt),
 		requests: rate.NewLimiter(100, 200), logins: rate.NewLimiter(5, 20),
 	}
@@ -113,7 +130,7 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			fail(w, 403)
 			return
 		}
-		if r.Header.Get("If-Match") == "" {
+		if len(r.Header.Values("If-Match")) == 0 {
 			fail(w, 428)
 			return
 		}
