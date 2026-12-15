@@ -1,0 +1,20 @@
+services:
+  db:
+    image: postgres:19.0
+    network_mode: none
+    environment:
+      POSTGRES_DB: surveyos
+    # Only the local socket inside this disposable container is available.
+    entrypoint:
+      - bash
+      - -ec
+      - |
+        export POSTGRES_PASSWORD="$$(cat /proc/sys/kernel/random/uuid)"
+        exec docker-entrypoint.sh postgres -c listen_addresses=''
+    tmpfs:
+      - /var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "grep -qx postgres /proc/1/comm && pg_isready -U postgres -d surveyos"]
+      interval: 2s
+      timeout: 3s
+      retries: 30

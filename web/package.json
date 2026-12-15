@@ -1,0 +1,9 @@
+{
+  "name": "surveyos-web",
+  "private": true,
+  "type": "module",
+  "packageManager": "npm@11.21.3",
+  "engines": {
+    "node": "26.14.0"
+  }
+}
