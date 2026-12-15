@@ -1,0 +1,48 @@
+// Package work serves the employee directory and assigned project workspace.
+package work
+
+import "github.com/jackc/pgx/v5/pgxpool"
+
+type Store struct{ Pool *pgxpool.Pool }
+
+// Command identifies an office and its aggregate. Only the transport supplies
+// the correlation ID, replay key and validated strong version precondition.
+type Command struct {
+	OfficeID, Action, ID, ChildID, Key, RequestID string
+	Version                                       int64
+	Input                                         Input
+}
+
+type Result struct {
+	ID      string `json:"id"`
+	Version int64  `json:"version"`
+}
+
+type Assignment struct {
+	StaffID string `json:"staffId"`
+	Duty    string `json:"duty"`
+}
+
+// Input is the normalized command payload. Each operation has its own
+// allowlist at the HTTP boundary. No actor or business number is caller input.
+type Input struct {
+	Kind                  string       `json:"kind"`
+	Name                  string       `json:"name"`
+	BillingAddress        string       `json:"billingAddress"`
+	Email                 string       `json:"email"`
+	Phone                 string       `json:"phone"`
+	ClientID              string       `json:"clientId"`
+	SiteAddress           string       `json:"siteAddress"`
+	Service               string       `json:"service"`
+	County                string       `json:"county"`
+	TargetDate            string       `json:"targetDate"`
+	Title                 string       `json:"title"`
+	AssigneeID            string       `json:"assigneeId"`
+	DueAt                 string       `json:"dueAt"`
+	Status                string       `json:"status"`
+	Proposal              bool         `json:"proposal"`
+	Primary               bool         `json:"primary"`
+	EstimatedFieldMinutes *int32       `json:"estimatedFieldMinutes"`
+	EstimatedPoints       *int32       `json:"estimatedPoints"`
+	Assignments           []Assignment `json:"assignments"`
+}
