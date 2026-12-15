@@ -18,6 +18,7 @@ import (
 	"github.com/TechSolvd/SurveyOS-go/internal/access"
 	"github.com/TechSolvd/SurveyOS-go/internal/access/authtest"
 	"github.com/TechSolvd/SurveyOS-go/internal/access/postgres"
+	"github.com/TechSolvd/SurveyOS-go/internal/work"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -72,7 +73,7 @@ func loginRuntime(t *testing.T, pool *pgxpool.Pool, subject string) *runtimeBrow
 	t.Cleanup(server.Close)
 	provider := authtest.Provider{Code: "ok", Identity: access.Identity{Issuer: "https://login.invalid", Subject: subject, MFA: true}}
 	sessions, store := postgres.NewSessions(pool), postgres.New(pool)
-	h, err := New("https://"+server.Listener.Addr().String(), provider, sessions, sessions, store, store)
+	h, err := New("https://"+server.Listener.Addr().String(), provider, sessions, sessions, store, store, &work.Store{Pool: pool})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1,0 +1,269 @@
+package httpapi
+
+import (
+	"bytes"
+	"context"
+	"crypto/subtle"
+	"encoding/json"
+	"errors"
+	"io"
+	"mime"
+	"net/http"
+	"net/url"
+	"slices"
+	"strconv"
+	"strings"
+	"unicode/utf8"
+
+	"github.com/TechSolvd/SurveyOS-go/internal/access"
+	"github.com/TechSolvd/SurveyOS-go/internal/work"
+	"github.com/google/uuid"
+)
+
+// Workspace rechecks local authorization inside each command and read snapshot.
+type Workspace interface {
+	Execute(context.Context, [32]byte, work.Command) (work.Result, error)
+	Dashboard(context.Context, [32]byte, work.Filter) (work.Dashboard, error)
+	Project(context.Context, [32]byte, string, string) (work.Detail, error)
+	Workers(context.Context, [32]byte, string) ([]work.Worker, error)
+	Clients(context.Context, [32]byte, work.Filter) (work.ClientPage, error)
+}
+
+func (s *server) workFilter(w http.ResponseWriter, r *http.Request, office uuid.UUID, allowed ...string) (work.Filter, bool) {
+	p, ok := s.current(w, r)
+	if !ok {
+		return work.Filter{}, false
+	}
+	q, err := url.ParseQuery(r.URL.RawQuery)
+	if err != nil || len(q["officeId"]) != 1 {
+		fail(w, 400)
+		return work.Filter{}, false
+	}
+	for k, v := range q {
+		if len(v) != 1 || (k != "officeId" && !slices.Contains(allowed, k)) || !utf8.ValidString(v[0]) || strings.ContainsRune(v[0], 0) {
+			fail(w, 400)
+			return work.Filter{}, false
+		}
+	}
+	if !p.Allows(office.String(), "dashboard.read") {
+		fail(w, 403)
+		return work.Filter{}, false
+	}
+	if s.work == nil {
+		fail(w, 503)
+		return work.Filter{}, false
+	}
+	return work.Filter{OfficeID: office.String(), Q: q.Get("q"), Queue: q.Get("queue"), Stage: q.Get("stage"), Duty: q.Get("duty"), Due: q.Get("due"), Hold: q.Get("hold"), Cursor: q.Get("cursor")}, true
+}
+
+func workResponse(w http.ResponseWriter, status int, data any, err error) {
+	if err != nil {
+		fail(w, reportStatus(w, adminStatus(err), err))
+		return
+	}
+	respond(w, status, data)
+}
+
+func (s *server) GetDashboard(w http.ResponseWriter, r *http.Request, p GetDashboardParams) {
+	f, ok := s.workFilter(w, r, p.OfficeId, "q", "queue", "stage", "duty", "due", "hold", "cursor")
+	if !ok {
+		return
+	}
+	page, err := s.work.Dashboard(r.Context(), sessionHash(r), f)
+	workResponse(w, 200, page, err)
+}
+
+func (s *server) GetProject(w http.ResponseWriter, r *http.Request, id uuid.UUID, p GetProjectParams) {
+	f, ok := s.workFilter(w, r, p.OfficeId)
+	if !ok {
+		return
+	}
+	detail, err := s.work.Project(r.Context(), sessionHash(r), f.OfficeID, id.String())
+	workResponse(w, 200, detail, err)
+}
+
+func (s *server) ListWorkers(w http.ResponseWriter, r *http.Request, p ListWorkersParams) {
+	f, ok := s.workFilter(w, r, p.OfficeId)
+	if !ok {
+		return
+	}
+	items, err := s.work.Workers(r.Context(), sessionHash(r), f.OfficeID)
+	workResponse(w, 200, items, err)
+}
+
+func (s *server) ListClients(w http.ResponseWriter, r *http.Request, p ListClientsParams) {
+	f, ok := s.workFilter(w, r, p.OfficeId, "q", "cursor")
+	if !ok {
+		return
+	}
+	items, err := s.work.Clients(r.Context(), sessionHash(r), f)
+	workResponse(w, 200, items, err)
+}
+
+// Required and optional input names are exact. The business service checks
+// eligibility, allowed values, relationships and versions.
+type shape struct{ envelope, required, optional string }
+
+var shapes = map[string]shape{
+	"client.create":   {"input", "kind name billingAddress", ""},
+	"client.edit":     {"id input", "kind name billingAddress", ""},
+	"client.archive":  {"id input", "", ""},
+	"contact.create":  {"id input", "name", "email phone primary"},
+	"contact.edit":    {"id childId input", "name", "email phone primary"},
+	"contact.retire":  {"id childId input", "", ""},
+	"contact.primary": {"id childId input", "", ""},
+	"project.create":  {"input", "clientId name siteAddress service proposal", "county targetDate estimatedFieldMinutes estimatedPoints assignments"},
+	"project.assign":  {"id input", "assignments", ""},
+	"project.view":    {"id input", "", ""},
+	"task.create":     {"id input", "title", "dueAt assigneeId"},
+	"task.edit":       {"id childId input", "title", "dueAt assigneeId"},
+	"task.status":     {"id childId input", "status", ""},
+}
+
+// Decode raw members before binding. encoding/json alone accepts duplicate
+// and case-insensitive keys and treats null as a valid scalar zero value.
+func fields(raw []byte, required, optional string) (map[string]json.RawMessage, error) {
+	d := json.NewDecoder(bytes.NewReader(raw))
+	if tok, err := d.Token(); err != nil || tok != json.Delim('{') {
+		return nil, access.ErrInvalid
+	}
+	allowed := strings.Fields(required + " " + optional)
+	m := map[string]json.RawMessage{}
+	for d.More() {
+		tok, err := d.Token()
+		name, ok := tok.(string)
+		if err != nil || !ok || !slices.Contains(allowed, name) || m[name] != nil {
+			return nil, access.ErrInvalid
+		}
+		var val json.RawMessage
+		if d.Decode(&val) != nil || string(val) == "null" {
+			return nil, access.ErrInvalid
+		}
+		m[name] = val
+	}
+	if tok, err := d.Token(); err != nil || tok != json.Delim('}') {
+		return nil, access.ErrInvalid
+	}
+	if _, err := d.Token(); err != io.EOF {
+		return nil, access.ErrInvalid
+	}
+	for _, key := range strings.Fields(required) {
+		if m[key] == nil {
+			return nil, access.ErrInvalid
+		}
+	}
+	return m, nil
+}
+
+func decodeCommand(action string, body []byte) (work.Command, error) {
+	spec, ok := shapes[action]
+	if !ok || !utf8.Valid(body) {
+		return work.Command{}, access.ErrInvalid
+	}
+	top, err := fields(body, spec.envelope, "")
+	if err != nil {
+		return work.Command{}, err
+	}
+	inputs, err := fields(top["input"], spec.required, spec.optional)
+	if err != nil {
+		return work.Command{}, err
+	}
+	if raw := inputs["assignments"]; raw != nil {
+		var rows []json.RawMessage
+		if json.Unmarshal(raw, &rows) != nil {
+			return work.Command{}, access.ErrInvalid
+		}
+		for _, row := range rows {
+			if _, err := fields(row, "staffId duty", ""); err != nil {
+				return work.Command{}, err
+			}
+		}
+	}
+	c := work.Command{Action: action}
+	for field, target := range map[string]*string{"id": &c.ID, "childId": &c.ChildID} {
+		if top[field] != nil && json.Unmarshal(top[field], target) != nil {
+			return work.Command{}, access.ErrInvalid
+		}
+	}
+	if json.Unmarshal(top["input"], &c.Input) != nil {
+		return work.Command{}, access.ErrInvalid
+	}
+	return c, nil
+}
+
+func commandVersion(r *http.Request, action string) (int64, int) {
+	tags := r.Header.Values("If-Match")
+	if action == "client.create" || action == "project.create" || action == "project.view" {
+		if len(tags) > 0 {
+			return 0, 400
+		}
+		return 0, 0
+	}
+	if len(tags) == 0 {
+		return 0, 428
+	}
+	if len(tags) != 1 || len(tags[0]) < 3 {
+		return 0, 400
+	}
+	tag := tags[0]
+	version, err := strconv.ParseInt(tag[1:len(tag)-1], 10, 64)
+	if err != nil || version <= 0 || tag != strconv.Quote(strconv.FormatInt(version, 10)) {
+		return 0, 400
+	}
+	return version, 0
+}
+
+func (s *server) RunCommand(w http.ResponseWriter, r *http.Request, office uuid.UUID, action string, p RunCommandParams) {
+	if !s.authorized(w, r, office, "dashboard.read") {
+		return
+	}
+	if subtle.ConstantTimeCompare([]byte(p.XCSRFToken), []byte(csrf(token(r, sessionCookie)))) != 1 {
+		fail(w, 403)
+		return
+	}
+	if _, ok := shapes[action]; !ok {
+		fail(w, 404)
+		return
+	}
+	media, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	if err != nil || media != "application/json" || len(r.Header.Values("Content-Type")) != 1 {
+		fail(w, 415)
+		return
+	}
+	key := p.IdempotencyKey
+	if r.URL.RawQuery != "" || key.Version() != 4 || key.Variant() != uuid.RFC4122 || key.String() != r.Header.Get("Idempotency-Key") {
+		fail(w, 400)
+		return
+	}
+	version, status := commandVersion(r, action)
+	if status != 0 {
+		fail(w, status)
+		return
+	}
+	body, err := io.ReadAll(r.Body)
+	if err != nil {
+		var tooLarge *http.MaxBytesError
+		if errors.As(err, &tooLarge) {
+			fail(w, 413)
+		} else {
+			fail(w, 400)
+		}
+		return
+	}
+	cmd, err := decodeCommand(action, body)
+	if err != nil {
+		fail(w, 400)
+		return
+	}
+	if s.work == nil {
+		fail(w, 503)
+		return
+	}
+	cmd.OfficeID, cmd.Version, cmd.Key, cmd.RequestID = office.String(), version, key.String(), w.Header().Get("X-Request-ID")
+	result, err := s.work.Execute(r.Context(), sessionHash(r), cmd)
+	status = 200
+	if action == "client.create" || action == "project.create" {
+		status = 201
+	}
+	workResponse(w, status, result, err)
+}

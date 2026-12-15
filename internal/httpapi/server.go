@@ -37,6 +37,7 @@ type Sessions interface {
 }
 
 type server struct {
+	work      Workspace
 	origin    string
 	provider  access.Provider
 	directory Directory
@@ -53,9 +54,9 @@ type server struct {
 }
 
 // New serves the employee API and fixed same-origin login routes behind TLS.
-func New(origin string, provider access.Provider, directory Directory, sessions Sessions, admin Administration, audit Audit) (*server, error) {
+func New(origin string, provider access.Provider, directory Directory, sessions Sessions, admin Administration, audit Audit, workspace ...Workspace) (*server, error) {
 	u, err := url.Parse(origin)
-	if err != nil || u.Scheme != "https" || u.Hostname() == "" || origin != "https://"+u.Host || provider == nil || directory == nil || sessions == nil || admin == nil || audit == nil {
+	if len(workspace) > 1 || err != nil || u.Scheme != "https" || u.Hostname() == "" || origin != "https://"+u.Host || provider == nil || directory == nil || sessions == nil || admin == nil || audit == nil {
 		return nil, errors.New("invalid employee API configuration")
 	}
 	// Match the browser's serialized origin. The configured OIDC callback
@@ -83,13 +84,16 @@ func New(origin string, provider access.Provider, directory Directory, sessions 
 		now: time.Now, pending: make(map[string]attempt),
 		requests: rate.NewLimiter(100, 200), logins: rate.NewLimiter(5, 20),
 	}
+	if len(workspace) == 1 {
+		s.work = workspace[0]
+	}
 	r := chi.NewRouter()
 	r.Get("/auth/login", s.login)
 	r.Get("/auth/callback", s.callback)
 	r.NotFound(func(w http.ResponseWriter, _ *http.Request) { fail(w, 404) })
 	r.MethodNotAllowed(func(w http.ResponseWriter, _ *http.Request) { fail(w, 405) })
 	s.handler = HandlerWithOptions(s, ChiServerOptions{BaseRouter: r, ErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, _ error) {
-		if r.Method == http.MethodPost {
+		if r.Method == http.MethodPost && (r.URL.Path == "/api/v1/logout" || r.Header.Get("X-CSRF-Token") == "") {
 			fail(w, 403)
 			return
 		}
@@ -118,7 +122,12 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	defer s.observe(r, out)
 	w = out
 	put := r.Method == http.MethodPut
-	if len(r.RequestURI) > 8192 || r.ContentLength > 4096 || (!put && (r.ContentLength != 0 || len(r.TransferEncoding) > 0)) {
+	command := r.Method == http.MethodPost && strings.HasPrefix(r.URL.Path, "/api/v1/offices/") && strings.Contains(r.URL.Path, "/commands/")
+	var limit int64 = 4096
+	if command {
+		limit = 65536
+	}
+	if len(r.RequestURI) > 8192 || r.ContentLength > limit || (!put && !command && (r.ContentLength != 0 || len(r.TransferEncoding) > 0)) {
 		fail(w, 413)
 		return
 	}
@@ -131,16 +140,16 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		fail(w, 403)
 		return
 	}
-	if put {
+	if put || command {
 		if len(r.Header.Values("X-CSRF-Token")) != 1 || r.Header.Get("X-CSRF-Token") == "" {
 			fail(w, 403)
 			return
 		}
-		if len(r.Header.Values("If-Match")) == 0 {
+		if put && len(r.Header.Values("If-Match")) == 0 {
 			fail(w, 428)
 			return
 		}
-		r.Body = http.MaxBytesReader(out.ResponseWriter, r.Body, 4096)
+		r.Body = http.MaxBytesReader(out.ResponseWriter, r.Body, limit)
 	}
 	s.handler.ServeHTTP(w, r)
 }
@@ -208,6 +217,9 @@ func (s *server) GetMe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	me := Employee{UserId: id, DisplayName: p.DisplayName, CsrfToken: csrf(token(r, sessionCookie))}
+	if staff, err := uuid.Parse(p.StaffID); err == nil {
+		me.StaffId = &staff
+	}
 	indexes := make(map[string]int)
 	for _, g := range p.Grants {
 		if !p.Allows(g.OfficeID, g.Permission) {
@@ -225,6 +237,18 @@ func (s *server) GetMe(w http.ResponseWriter, r *http.Request) {
 			me.Offices = append(me.Offices, Office{Id: office, Name: g.OfficeName})
 		}
 		o := &me.Offices[i]
+		if g.TimeZone != "" {
+			o.TimeZone = &g.TimeZone
+		}
+		if g.Permission == "dashboard.read" {
+			enabled := true
+			if g.Role == "coordinator" {
+				o.Coordinator = &enabled
+			}
+			if g.Role == "employee" {
+				o.Employee = &enabled
+			}
+		}
 		if !slices.Contains(o.Permissions, g.Permission) {
 			o.Permissions = append(o.Permissions, g.Permission)
 		}
@@ -234,24 +258,6 @@ func (s *server) GetMe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	respond(w, 200, me)
-}
-
-func (s *server) GetDashboard(w http.ResponseWriter, r *http.Request, params GetDashboardParams) {
-	p, ok := s.current(w, r)
-	if !ok {
-		return
-	}
-	q, err := url.ParseQuery(r.URL.RawQuery)
-	if err != nil || len(q) != 1 || len(q["officeId"]) != 1 {
-		fail(w, 400)
-		return
-	}
-	if !p.Allows(params.OfficeId.String(), "dashboard.read") {
-		fail(w, 403)
-		return
-	}
-	// E1 has no work records. E2 owns the first scoped work projection.
-	respond(w, 200, Dashboard{OfficeId: params.OfficeId, AsOf: s.now().UTC(), Rows: []map[string]any{}})
 }
 
 func (s *server) Logout(w http.ResponseWriter, r *http.Request, params LogoutParams) {
