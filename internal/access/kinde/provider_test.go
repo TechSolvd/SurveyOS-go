@@ -148,6 +148,7 @@ func TestEmployeeLogin(t *testing.T) {
 		{"valid azp", map[string]any{"azp": "employee"}, true},
 		{"untrusted audience", map[string]any{"aud": []string{"employee", "extra"}, "azp": "employee"}, false},
 		{"missing iat", map[string]any{"iat": nil}, false},
+		{"future iat", map[string]any{"iat": time.Now().Add(30 * time.Minute).Unix()}, false},
 		{"null azp", map[string]any{"azp": json.RawMessage("null")}, false},
 		{"missing azp", map[string]any{"aud": []string{"employee", "extra"}}, false},
 		{"wrong azp", map[string]any{"azp": "other"}, false},

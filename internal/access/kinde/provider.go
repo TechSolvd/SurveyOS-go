@@ -115,7 +115,7 @@ func (p *Provider) acceptsClaims(id *oidc.IDToken) bool {
 	}
 	// The verifier checks audience membership. We trust only the one
 	// workforce client and check the authorized party whenever supplied.
-	if len(id.Audience) != 1 || id.IssuedAt.IsZero() || !id.IssuedAt.Before(id.Expiry) {
+	if len(id.Audience) != 1 || id.IssuedAt.IsZero() || id.IssuedAt.After(time.Now().Add(time.Minute)) || !id.IssuedAt.Before(id.Expiry) {
 		return false
 	}
 	if claims.AuthorizedParty == nil {
