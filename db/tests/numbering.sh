@@ -52,4 +52,15 @@ BEGIN
     END;
 END $$;
 SQL
+"${admin[@]}" -d postgres -c "DROP DATABASE numbering_tests" -c "CREATE DATABASE numbering_tests TEMPLATE surveyos"
+# Exercise the first-insert race repeatedly with fresh, distinct year keys.
+for year in {2040..2051}; do
+    sql -c "SELECT allocate_job_number_at(true, '$year-06-01T00:00:00Z')" >/dev/null &
+    left=$!
+    sql -c "SELECT allocate_job_number_at(false, '$year-06-01T00:00:00Z')" >/dev/null &
+    right=$!
+    wait "$left"
+    wait "$right"
+done
+[[ $(sql -c 'SELECT count(*) FROM annual_job_counters WHERE year BETWEEN 2040 AND 2051 AND last_value=2') == 12 ]]
 echo 'Shared annual numbering checks passed'

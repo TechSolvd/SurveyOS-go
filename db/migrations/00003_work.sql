@@ -51,10 +51,15 @@ DECLARE
 BEGIN
     SELECT extract(year FROM issued_at AT TIME ZONE time_zone)::integer
         INTO STRICT allocation_year FROM company_numbering_settings FOR SHARE;
+    -- Both the year and its two-digit prefix can race on the first insert.
+    -- Arbitrate both unique indexes, then lock only this exact year's counter.
     INSERT INTO annual_job_counters (year) VALUES (allocation_year)
-        ON CONFLICT (year) DO NOTHING;
-    SELECT last_value INTO STRICT sequence_value FROM annual_job_counters
+        ON CONFLICT DO NOTHING;
+    SELECT last_value INTO sequence_value FROM annual_job_counters
         WHERE year = allocation_year FOR UPDATE;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Job number year prefix already reserved' USING ERRCODE = '23505';
+    END IF;
 
     -- Recheck permanent reservations if a counter was ever restored out of sync.
     WHILE sequence_value < 9999 LOOP
