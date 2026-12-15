@@ -171,24 +171,24 @@ usage() {
 }
 
 case "${1:-}" in
---emit-sql)
-    if (($# != 1)); then
+    --emit-sql)
+        if (($# != 1)); then
+            usage
+            exit 2
+        fi
+        emit_sql
+        exit 0
+        ;;
+    "")
+        if (($# != 0)); then
+            usage
+            exit 2
+        fi
+        ;;
+    *)
         usage
         exit 2
-    fi
-    emit_sql
-    exit 0
-    ;;
-"")
-    if (($# != 0)); then
-        usage
-        exit 2
-    fi
-    ;;
-*)
-    usage
-    exit 2
-    ;;
+        ;;
 esac
 
 # Sanity mode: inspect the generated SQL without a database or network.
