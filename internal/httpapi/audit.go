@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"errors"
 	"log"
 	"net/http"
 	"strconv"
@@ -78,4 +79,39 @@ func (s *server) observe(r *http.Request, w *responseStatus) {
 	if err := s.audit.Failure(ctx, f); err != nil {
 		log.Printf("failure audit unavailable request_id=%s", f.RequestID)
 	}
+}
+
+// Classify only known failures. Database and identity errors may include
+// credentials or upstream payloads, so never log their text.
+func failureClass(err error) string {
+	var db interface{ SQLState() string }
+	switch {
+	case errors.Is(err, context.DeadlineExceeded):
+		return "deadline"
+	case errors.Is(err, context.Canceled):
+		return "canceled"
+	case errors.Is(err, access.ErrUnavailable):
+		return "provider"
+	case errors.As(err, &db):
+		switch db.SQLState() {
+		case "42501":
+			return "database_permissions"
+		case "55P03":
+			return "lock_unavailable"
+		case "40P01":
+			return "deadlock"
+		case "40001":
+			return "serialization"
+		case "57014":
+			return "query_canceled"
+		}
+	}
+	return "database"
+}
+
+func reportStatus(w http.ResponseWriter, status int, err error) int {
+	if status == http.StatusServiceUnavailable {
+		log.Printf("service unavailable request_id=%s class=%s", w.Header().Get("X-Request-ID"), failureClass(err))
+	}
+	return status
 }

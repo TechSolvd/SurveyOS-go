@@ -60,7 +60,7 @@ func (s *server) login(w http.ResponseWriter, r *http.Request) {
 }
 
 func callbackError(w http.ResponseWriter, r *http.Request, err error) {
-	status := authStatus(err)
+	status := reportStatus(w, authStatus(err), err)
 	if !strings.Contains(r.Header.Get("Accept"), "text/html") {
 		fail(w, status)
 		return

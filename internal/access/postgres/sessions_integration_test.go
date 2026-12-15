@@ -130,6 +130,7 @@ func TestSessionLifecycle(t *testing.T) {
 		t.Fatal(err)
 	}
 	denied(first)
+	check("SELECT count(*)=1 FROM audit_events WHERE action='session.rotate' AND target_id=$1::text::uuid AND outcome='success'", p.StaffID)
 	allowed(second)
 	exec("UPDATE sessions SET created_at=now()-interval '1 hour', last_used_at=now()-interval '20 minutes', expires_at=now()+interval '7 hours' WHERE token_hash=$1", second[:])
 	allowed(second)

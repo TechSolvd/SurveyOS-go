@@ -185,7 +185,7 @@ func (s *server) current(w http.ResponseWriter, r *http.Request) (access.Princip
 	}
 	p, err := s.directory.Current(r.Context(), sha256.Sum256([]byte(raw)))
 	if err != nil {
-		fail(w, authStatus(err))
+		fail(w, reportStatus(w, authStatus(err), err))
 		return access.Principal{}, false
 	}
 	return p, true
@@ -259,7 +259,7 @@ func (s *server) Logout(w http.ResponseWriter, r *http.Request, params LogoutPar
 		return
 	}
 	if err := s.sessions.Revoke(r.Context(), sha256.Sum256([]byte(raw)), w.Header().Get("X-Request-ID")); err != nil {
-		fail(w, authStatus(err))
+		fail(w, reportStatus(w, authStatus(err), err))
 		return
 	}
 	setCookie(w, sessionCookie, "", -1)

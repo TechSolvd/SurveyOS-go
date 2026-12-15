@@ -296,3 +296,25 @@ func TestBrowserOrigin(t *testing.T) {
 		request(t, h, "/api/v1/logout", &http.Cookie{Name: sessionCookie, Value: raw}, tc.sent, csrf(raw), tc.status)
 	}
 }
+
+type sqlFailure string
+
+func (e sqlFailure) Error() string    { return "private upstream detail" }
+func (e sqlFailure) SQLState() string { return string(e) }
+
+func TestSafeFailureClassification(t *testing.T) {
+	for _, tc := range []struct {
+		err  error
+		want string
+	}{
+		{sqlFailure("55P03"), "lock_unavailable"},
+		{sqlFailure("42501"), "database_permissions"},
+		{sqlFailure("secret"), "database"},
+		{context.DeadlineExceeded, "deadline"},
+		{access.ErrUnavailable, "provider"},
+	} {
+		if got := failureClass(tc.err); got != tc.want {
+			t.Fatalf("unexpected failure class %q", got)
+		}
+	}
+}

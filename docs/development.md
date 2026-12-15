@@ -24,7 +24,10 @@ The five-minute login challenge is held in one server process. Restarting it
 or routing the callback to a different replica requires restarting sign-in.
 Use a single process until shared challenge storage is reviewed. Before rollout,
 require per-client rate limiting and header limits at the trusted edge. The
-process-wide rate limits are shared backstops. Redact callback queries.
+process-wide limits are shared backstops. Count throttled requests at the
+edge before they reach audit storage. Alert on growth from anonymous failures,
+lock contention, unavailable dependencies and missed failure audits. Use the
+request ID and server-defined failure class. Redact callback queries.
 The browser can request only a fixed return to the home page.
 
 For a synthetic environment, apply both Goose migrations as the schema

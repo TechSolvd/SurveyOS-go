@@ -66,7 +66,7 @@ func (s *server) ListMembers(w http.ResponseWriter, r *http.Request, params List
 	}
 	rows, err := s.admin.Members(r.Context(), sessionHash(r), params.OfficeId.String())
 	if err != nil {
-		fail(w, adminStatus(err))
+		fail(w, reportStatus(w, adminStatus(err), err))
 		return
 	}
 	members := make([]Member, len(rows))
@@ -87,7 +87,7 @@ func (s *server) ListEvents(w http.ResponseWriter, r *http.Request, params ListE
 	}
 	rows, err := s.admin.Events(r.Context(), sessionHash(r), params.OfficeId.String())
 	if err != nil {
-		fail(w, adminStatus(err))
+		fail(w, reportStatus(w, adminStatus(err), err))
 		return
 	}
 	events := make([]AuditEvent, len(rows))
@@ -168,7 +168,7 @@ func (s *server) ChangeRoles(w http.ResponseWriter, r *http.Request, office, sta
 	}
 	result, err := s.admin.ChangeRoles(r.Context(), sessionHash(r), access.ChangeRoles{OfficeID: office.String(), StaffID: staff.String(), Version: version, Key: key.String(), RequestID: w.Header().Get("X-Request-ID"), Roles: roles})
 	if err != nil {
-		fail(w, adminStatus(err))
+		fail(w, reportStatus(w, adminStatus(err), err))
 		return
 	}
 	respond(w, 200, RoleResult{Version: result})

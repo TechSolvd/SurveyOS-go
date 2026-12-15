@@ -46,8 +46,15 @@ func (s *Sessions) Open(ctx context.Context, id access.Identity, p access.Princi
 			return access.ErrRejected
 		}
 
-		if _, err = tx.Exec(ctx, `UPDATE sessions SET revoked_at=statement_timestamp()
-			WHERE token_hash=$1 AND revoked_at IS NULL`, previous[:]); err != nil {
+		// The previous browser session can belong to a different employee.
+		// Record its owner as the target, without storing a session identifier.
+		if _, err = tx.Exec(ctx, `WITH prior AS (
+			UPDATE sessions SET revoked_at=statement_timestamp()
+			WHERE token_hash=$1 AND revoked_at IS NULL RETURNING staff_id
+		)
+		INSERT INTO audit_events(request_id,actor_id,action,target_kind,target_id,outcome)
+		SELECT $2::text::uuid,$3::text::uuid,'session.rotate','staff',staff_id,'success' FROM prior`,
+			previous[:], requestID, current.StaffID); err != nil {
 			return err
 		}
 		tag, err = tx.Exec(ctx, `INSERT INTO sessions
