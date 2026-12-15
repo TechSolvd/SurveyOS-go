@@ -14,6 +14,14 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// AuditEvent defines model for AuditEvent.
+type AuditEvent struct {
+	Action     string             `json:"action"`
+	Id         openapi_types.UUID `json:"id"`
+	OccurredAt time.Time          `json:"occurredAt"`
+	Outcome    string             `json:"outcome"`
+}
+
 // Dashboard defines model for Dashboard.
 type Dashboard struct {
 	AsOf     time.Time          `json:"asOf"`
@@ -38,11 +46,40 @@ type Failure struct {
 	RequestId string `json:"requestId"`
 }
 
+// Member defines model for Member.
+type Member struct {
+	DisplayName string `json:"displayName"`
+
+	// Roles Empty for an ended membership
+	Roles   []string           `json:"roles"`
+	StaffId openapi_types.UUID `json:"staffId"`
+	Version int64              `json:"version"`
+}
+
 // Office defines model for Office.
 type Office struct {
 	Id          openapi_types.UUID `json:"id"`
 	Name        string             `json:"name"`
 	Permissions []string           `json:"permissions"`
+}
+
+// RoleChange defines model for RoleChange.
+type RoleChange struct {
+	// Roles An empty list ends membership. A nonempty list sets all office roles.
+	Roles []string `json:"roles"`
+}
+
+// RoleResult defines model for RoleResult.
+type RoleResult struct {
+	Version int64 `json:"version"`
+}
+
+// OfficeFilter defines model for OfficeFilter.
+type OfficeFilter = openapi_types.UUID
+
+// ListEventsParams defines parameters for ListEvents.
+type ListEventsParams struct {
+	OfficeId OfficeFilter `form:"officeId" json:"officeId"`
 }
 
 // GetDashboardParams defines parameters for GetDashboard.
@@ -55,8 +92,26 @@ type LogoutParams struct {
 	XCSRFToken string `json:"X-CSRF-Token"`
 }
 
+// ListMembersParams defines parameters for ListMembers.
+type ListMembersParams struct {
+	OfficeId OfficeFilter `form:"officeId" json:"officeId"`
+}
+
+// ChangeRolesParams defines parameters for ChangeRoles.
+type ChangeRolesParams struct {
+	IfMatch        string             `json:"If-Match"`
+	IdempotencyKey openapi_types.UUID `json:"Idempotency-Key"`
+	XCSRFToken     string             `json:"X-CSRF-Token"`
+}
+
+// ChangeRolesJSONRequestBody defines body for ChangeRoles for application/json ContentType.
+type ChangeRolesJSONRequestBody = RoleChange
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// ListEvents Read the most recent events in an office with audit.read
+	// (GET /api/v1/audit)
+	ListEvents(w http.ResponseWriter, r *http.Request, params ListEventsParams)
 	// GetDashboard Read work in a permitted office
 	// (GET /api/v1/dashboard)
 	GetDashboard(w http.ResponseWriter, r *http.Request, params GetDashboardParams)
@@ -66,10 +121,22 @@ type ServerInterface interface {
 	// GetMe Read the current employee and active office choices
 	// (GET /api/v1/me)
 	GetMe(w http.ResponseWriter, r *http.Request)
+	// ListMembers List current and ended memberships in an office with grants.manage
+	// (GET /api/v1/members)
+	ListMembers(w http.ResponseWriter, r *http.Request, params ListMembersParams)
+	// ChangeRoles Replace the roles of an existing member in this office
+	// (PUT /api/v1/offices/{officeId}/members/{staffId}/roles)
+	ChangeRoles(w http.ResponseWriter, r *http.Request, officeId openapi_types.UUID, staffId openapi_types.UUID, params ChangeRolesParams)
 }
 
 // Unimplemented server implementation that returns http.StatusNotImplemented for each endpoint.
 type Unimplemented struct{}
+
+// ListEvents Read the most recent events in an office with audit.read
+// (GET /api/v1/audit)
+func (_ Unimplemented) ListEvents(w http.ResponseWriter, r *http.Request, params ListEventsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
 
 // GetDashboard Read work in a permitted office
 // (GET /api/v1/dashboard)
@@ -89,6 +156,18 @@ func (_ Unimplemented) GetMe(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ListMembers List current and ended memberships in an office with grants.manage
+// (GET /api/v1/members)
+func (_ Unimplemented) ListMembers(w http.ResponseWriter, r *http.Request, params ListMembersParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ChangeRoles Replace the roles of an existing member in this office
+// (PUT /api/v1/offices/{officeId}/members/{staffId}/roles)
+func (_ Unimplemented) ChangeRoles(w http.ResponseWriter, r *http.Request, officeId openapi_types.UUID, staffId openapi_types.UUID, params ChangeRolesParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ServerInterfaceWrapper converts contexts to parameters.
 type ServerInterfaceWrapper struct {
 	Handler            ServerInterface
@@ -97,6 +176,39 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(http.Handler) http.Handler
+
+// ListEvents operation middleware
+func (siw *ServerInterfaceWrapper) ListEvents(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListEventsParams
+
+	// ------------- Required query parameter "officeId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "officeId", r.URL.Query(), &params.OfficeId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "officeId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "officeId", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListEvents(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
 
 // GetDashboard operation middleware
 func (siw *ServerInterfaceWrapper) GetDashboard(w http.ResponseWriter, r *http.Request) {
@@ -181,6 +293,148 @@ func (siw *ServerInterfaceWrapper) GetMe(w http.ResponseWriter, r *http.Request)
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetMe(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListMembers operation middleware
+func (siw *ServerInterfaceWrapper) ListMembers(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListMembersParams
+
+	// ------------- Required query parameter "officeId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "officeId", r.URL.Query(), &params.OfficeId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "officeId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "officeId", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMembers(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ChangeRoles operation middleware
+func (siw *ServerInterfaceWrapper) ChangeRoles(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "officeId" -------------
+	var officeId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "officeId", chi.URLParam(r, "officeId"), &officeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "officeId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "staffId" -------------
+	var staffId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "staffId", chi.URLParam(r, "staffId"), &staffId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "staffId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ChangeRolesParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch string
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = IfMatch
+
+	} else {
+		err := fmt.Errorf("Header parameter If-Match is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "If-Match", Err: err})
+		return
+	}
+
+	// ------------- Required header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey openapi_types.UUID
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: "uuid"})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = IdempotencyKey
+
+	} else {
+		err := fmt.Errorf("Header parameter Idempotency-Key is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Idempotency-Key", Err: err})
+		return
+	}
+
+	// ------------- Required header parameter "X-CSRF-Token" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-CSRF-Token")]; found {
+		var XCSRFToken string
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-CSRF-Token", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-CSRF-Token", valueList[0], &XCSRFToken, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-CSRF-Token", Err: err})
+			return
+		}
+
+		params.XCSRFToken = XCSRFToken
+
+	} else {
+		err := fmt.Errorf("Header parameter X-CSRF-Token is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "X-CSRF-Token", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ChangeRoles(w, r, officeId, staffId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -312,6 +566,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/logout", wrapper.Logout)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/members", wrapper.ListMembers)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/v1/offices/{officeId}/members/{staffId}/roles", wrapper.ChangeRoles)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/audit", wrapper.ListEvents)
 	})
 
 	return r
