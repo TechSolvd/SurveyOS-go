@@ -1,0 +1,41 @@
+# Consolidated maintainer review
+
+The assignment directs the stack, modular monolith, employee-first sequence,
+independent tests, review and security boundaries. [ADR 0001](adr/0001-local-development.md)
+records the accepted isolation model. All choices below are **proposed**.
+The recommendations form a coherent candidate design. A legacy screen or
+an example in a test scenario does not constitute approval.
+
+Record the decision, scope, approver, date and any exception beside each ID.
+On approval, update the linked contracts and affected backlog items together.
+Promote reviewed ADRs into the protected ADR directory through the authorized
+maintainer workflow. Keep revisions and supersession links. No ADR or gate
+waiver is implied by this review.
+
+## Architecture and operations
+
+| ID | Recommended decision | Alternative and effect | Blocks |
+| --- | --- | --- | --- |
+| A1 | [0002](proposals/0002-modules.md) and [0006](proposals/0006-delivery.md). One release, scoped SQL read models, generated and committed API edges | Separate releases need compatibility windows and client support policy. Independent projections need freshness and replay guarantees | First API and UI slice |
+| A2 | [0003](proposals/0003-identity.md). One firm, office-owned clients and jobs, assignment restrictions, workforce OIDC with MFA, local revocation and [N01–N02 grants](technical.md) | Confirm provider, recovery operators and any shared-client or cross-office needs. Multi-firm isolation would change keys and every access path | Identity, schema and private data |
+| A3 | [0004](proposals/0004-consistency.md). One transaction per command, version checks, 24-hour replay window, restricted audit | Confirm retry horizon and audit retention with records owner. Longer replay increases storage and cleanup obligations | Writes |
+| A4 | [0005](proposals/0005-documents.md). Private immutable objects and fail-closed scanning. Initial PDF, JPEG and PNG limit of 25 MiB per file | Confirm provider, scanner, type exceptions, retention, hold and destruction rules. Database storage changes recovery sizing | Files and proposal evidence |
+| A5 | [N07](technical.md) performance and recovery targets, encrypted backup and coordinated restore | Confirm expected scale, hosting and recovery owner. Tighter objectives change cost and architecture | Release readiness |
+| A6 | [Protected integration](development.md) of application checks into root Just, mise, image and CI with offline acceptance preserved and trusted host verification of every proposed commit signature | An isolated smoke command alone leaves mandatory checks unenforced | Application verification |
+| A7 | Start clean with synthetic fixtures only. No production import in this assignment | If historical continuity is required, separately approve mappings, reconciliation, retention, cutover and rollback. Exclude secrets, live access links and production files | Any import or cutover |
+
+## Business policy
+
+| ID | Recommended decision | Consequence or alternative to resolve | Blocks |
+| --- | --- | --- | --- |
+| B1 | One office-unique stable job number per project including quotes. Support both qualified lead conversion and direct quotes | Confirm numbering format and allocation authority. Allocating only after acceptance needs a separate quote identifier | F04–F05 |
+| B2 | Record external acceptance against one sent, valid revision with ready evidence. Counteroffers supersede through revision. Require acceptance before production | Identify any no-quote exceptions, authorized approvers, expiry cutoff and cancellation rights. Public assent and wording are separate phase 2 decisions | F06 and work release |
+| B3 | Require closed or cancelled tasks and visits before cancellation or completion. Hold pauses new work. Billing continues until terminal archive with no draft invoice or outstanding balance. Restore with a reason. Keep stage age separate from job age | Validate permitted skips, review rework, treatment of open visits, unresolved invoices and work on hold. Avoid deriving completion from progress | F02, F05 |
+| B4 | Office-local deadlines and schedules, half-open intervals and no overlapping planned or confirmed crew bookings | Confirm office zones, planned collisions, all-day visits and permitted overrides. Keep calendar feeds and route automation deferred | F07 |
+| B5 | Employee-entered whole minutes, with separate billable field and total effort. Corrections retain history | Resolve date-only work, corrections after reassignment, travel, rounding, approval and locking rules before payroll or invoicing reliance. No automatic billing from schedule | F08 |
+| B6 | USD cents, office-unique invoice numbers, manual receipts, reversals with reasons and no overpayment | Confirm billing authority, deposits, tax, credits, adjustments and performance definitions. Accounting system integration is deferred | F10 |
+| B7 | Keep manual research and production QA, issue triage and training conditional late phase 1 | Decide which records employees need at launch, who may check them and whether support belongs in another tool. No CAD, GIS or field-code engine | F11–F12 |
+
+Resolve each item before its dependent work. Unrelated design, synthetic fixture
+planning and isolated tooling can proceed. [Functional scenarios](functional.md)
+and [technical criteria](technical.md) describe the proposed outcomes in detail.

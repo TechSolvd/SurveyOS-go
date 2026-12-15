@@ -1,0 +1,200 @@
+# Employee application technical specification
+
+Proposed criteria for [F01–F12](functional.md). No endpoint or service described
+here is live. Apply [approval dependencies](decisions.md) before implementation.
+
+## N01 · Authentication and session lifecycle
+
+Use the [OpenID Connect code flow](https://openid.net/specs/openid-connect-core-1_0.html)
+with [PKCE S256](https://www.rfc-editor.org/rfc/rfc9700.html), an exact registered
+callback and a short-lived, single-use state bound to the browser. Verify nonce,
+signature against configured issuer keys, algorithm allowlist, issuer, audience,
+authorized party where applicable, expiry and required MFA assurance. Reject
+unknown identities, reused state, unregistered return paths and missing assurance.
+No automatic enrollment. Bootstrap the first administrator by reviewed operator
+action with audit evidence. Block removal of the last active administrator.
+
+Issue a random 32-byte opaque session identifier in a Secure, HttpOnly,
+SameSite=Lax `__Host-` cookie at path / with no Domain. Store only the digest
+of the identifier. Rotate on sign-in or privilege changes. Propose 30 minutes
+idle and 8 hours absolute. Logout invalidates the session server-side. Require
+the exact trusted Origin and a session-bound CSRF token on unsafe operations,
+including uploads and logout. Reject cross-origin API access. Keep the login
+callback separate with the single-use binding above. Apply rate and size limits
+before parsing. Return 429 with retry guidance for throttled requests.
+
+Test invalid callback, expired cookie, replay after logout, revocation with an
+open tab and missing CSRF. Expect zero business mutations. Configure TLS at
+the trusted edge, deny framing, disallow inline scripts and set no-store on
+private responses. Clear Query caches on logout or principal change. Never
+persist private API results or tokens to browser storage. See OWASP guidance on
+[sessions](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html)
+and [CSRF](https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html).
+
+## N02 · Authorization matrix
+
+Check current active staff, office grant, action, parent association and record
+state at the server. Scope each role separately before combining permissions.
+An employee grant in one office cannot extend a billing grant in another.
+Bind every parent and child through database joins. Never trust a principal,
+scope, price total or access flag supplied by the caller.
+
+| Grant within one office | Permitted actions | Limits |
+| --- | --- | --- |
+| Administrator | Manage office memberships and grants for operator-provisioned staff | No self-elevation, cross-office grant or implicit business data access |
+| Coordinator | Directory, intake, project lifecycle, tasks, proposals, scheduling, scoped time review, issue triage | Operational and proposal files, including retirement. No invoice or payment rights |
+| Employee | Assigned project summary, own task completion, assigned visits, own time and corrections, own issues, operational file upload/read | Require current project assignment for project access. Exclude client directory, fees, billing and other staff time |
+| Billing | Minimum project and bill-to details, billable effort, invoices, receipts, financial reports | Billing files only, including retirement. No lifecycle or time edits |
+| Auditor | Filtered audit history | No business writes, raw file or session access |
+
+For conditional F11, allow coordinators to maintain production records and
+assigned employees to read them. For F12 allow employees to file and view
+their own office reports, requiring assignment when linked to a project.
+Default deny for every other action. An office administrator cannot change
+firm-wide identity bindings or disable staff in other offices through a local
+grant. Reserve identity provisioning, global disablement and recovery for
+reviewed operators.
+
+Follow [F01C revocation and re-entry](database.md). Removing the employee
+role preserves unrelated grants. Terminating membership removes all office
+grants. Global disablement ends memberships in every office. In each case
+revoke sessions and atomically clear affected duties, recents and active
+allocations, including on archived jobs. Preserve historical records. Test
+that reinstating the employee grant alone restores no former assignment,
+file, recent job or replay access.
+
+Recheck authorization inside writes using consistent locks with revocation.
+Apply the same predicates to search, autocomplete, counts, aggregates,
+pagination, file versions, replay
+and direct detail requests. Test each allowed action with a valid grant, wrong
+office, wrong assignment, mismatched parent and revoked grant. Confirm no
+foreign identifier, total, private field or byte is returned.
+
+## N03 · Contract and UI
+
+Use `/api/v1` for JSON except file streams. Representative operations follow.
+All paths require an employee session. Auth initiation and callback are separate.
+
+| Method and path | Input | Success |
+| --- | --- | --- |
+| GET /me | Session | 200 with employee display identity and effective office choices |
+| GET /dashboard | Office, permitted filters, cursor, limit | 200 with as-of instant, scoped counts and work rows |
+| GET /projects/{id} | Project UUID | 200 with role-specific detail and strong ETag |
+| POST /leads/{id}/conversion | Client, site, service, job name and job number per allocation policy | 201 with project reference and Location |
+| POST /projects/{id}/transitions | Action, reason where required | 200 with new stage, flags and ETag |
+| POST /proposals/{id}/decisions | Decision, decision maker, ready proposal file version ID and decision time | 200 with updated proposal revision and ETag |
+| POST /projects/{id}/visits | Title, kind, interval, assigned staff and state | 201 with visit reference |
+| POST /projects/{id}/time-entries | Start, end or duration, activity and billable flag | 201 with effort reference |
+| POST /projects/{id}/documents | Title, bounded multipart file and category | 202 with quarantine status and version ID |
+| GET /documents/{id}/versions/{versionId}/content | Matching authorized pair | 200 attachment only after release |
+| POST /invoices/{id}/payments | Exact amount, payment date and receipt reference | 201 with payment reference |
+
+Use UUID strings, UTC RFC 3339 timestamps with explicit offset on input, local
+ISO dates for deadlines, whole minutes and decimal strings for money. Reject
+unknown write fields, duplicate keys, illegal enum values and excessive precision.
+Use server-generated identifiers. Allowlist sorts with an ID tie-breaker. Default
+25 rows, maximum 100. Bind opaque cursors to scope, filters and order. Compute
+counts and rows against one snapshot. Changing filters resets the cursor.
+Recompute scope on each page. A live list can change between requests.
+
+Return a stable error code, request ID and safe field errors. Use 400 for malformed
+input, 401 for absent/expired identity, 403 for forbidden functions or CSRF, 404
+for unavailable or inaccessible objects, 409 for domain conflicts, 412 for stale
+version, 428 for missing required version, 413 for excessive size and 422 for
+invalid field semantics. Do not expose SQL, stack traces or storage identifiers.
+Use 503 for unavailable dependencies. On a conflict preserve the form, show the
+current permitted values and require explicit resolution. Never retry a mutation
+with a new key after a timeout. Test loading, empty, partial permissions, failure,
+retry and stale data with keyboard-only navigation, visible focus, labeled
+controls, error summaries and status text independent of color at 360 and 1280 px.
+
+## N04 · Consistency and retries
+
+A decision updates the sent proposal revision. The server records the staff actor
+and uses the audit timestamp for entry time, distinct from the external decision
+time. A second decision cannot overwrite a terminal revision.
+
+Require If-Match for changes to an existing aggregate, including conversion and
+decision commands. Use strong validators that distinguish representation and
+version. For POST commands require a random Idempotency-Key. Within the write
+transaction, take a transaction advisory lock on a stable hash of staff, operation
+and key. Look up the full tuple after acquiring the lock. Hash canonical validated
+inputs including target, precondition and file digest when applicable. On replay
+reauthorize first. For an identical committed request return the original outcome
+reference without repeating the effect or reapplying the stale precondition.
+Reject changed input with 409. Never cache private responses in receipts.
+Insert the receipt with the actual resource, version and status before commit.
+Propose a 24-hour replay window. Permanent uniqueness rules still apply after
+expiry. After the window, reconcile uncertain outcomes before resubmitting.
+
+Lock shared rows in stable order by type and ID, then recheck version and
+eligibility. Serialize competing conversions, revisions, payments and bookings
+on their shared owner rows or constraints. Roll back on cancellation, failed
+audit or any child failure. Retry only serialization or deadlock aborts within
+the request deadline, at most twice, replaying the entire transaction. Surface
+other failures without partial success. Race two independent PostgreSQL
+connections in integration tests and assert final row counts, balances, history
+and receipts. Inject failure after each write. A failed command leaves no
+committed business effect. A lost response followed by replay creates one.
+
+## N05 · Document isolation
+
+Validate size during streaming, allowed extension and decoded file signature.
+Propose PDF, JPEG and PNG up to 25 MiB each. Reject archives, executable content,
+path components and ambiguous formats. Treat names as display text. Stream to
+an exclusive random private object, calculate digest and size, then bind immutable
+metadata to the authorized project and category. A failed transaction leaves
+bytes inaccessible. Reconcile orphaned objects after a grace interval longer
+than the upload deadline. Recheck the stored digest and version at scan time.
+Release only on a clean result. Scanner outage leaves quarantine intact.
+A rejected version cannot replace an earlier ready version. Restrict scanner
+access to quarantine and the release operation. No external sample submission.
+
+Recheck staff, assignment, category, parent and ready state for every download.
+Verify integrity before release, record authorization before streaming and
+record completion or interruption separately. Use attachment disposition, safe
+filename encoding, nosniff and no-store. Test missing bytes, mismatched digest,
+scanner timeout, spoofed type, oversized stream, unauthorized version and an
+aborted response. Confirm zero bytes on denial and no false completion event.
+See [OWASP file upload guidance](https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html).
+
+## N06 · Audit and operations
+
+Append actor, time, office, action, target, outcome, request correlation and
+target version and reason code in the write transaction. Record failed authentication,
+denials and failed operations separately from rolled-back writes. Separate
+migration owner, runtime, scanner and audit reader privileges. Runtime may append
+audit events but may neither change nor delete them. Test both denied SQL
+operations. Keep credentials, cookies, links, raw bodies, query strings, client
+names and document contents out of telemetry. Test with synthetic canaries.
+Restrict logs and backups, encrypt in transit and at rest, and rotate keys
+through the deployment secret manager.
+
+Expose minimal liveness and private readiness probes. Fail readiness on
+incompatible schema or unavailable database. Limit request, connection-pool and
+statement timeouts. Drain on shutdown. Alert on sustained error rates, failed
+audit writes, lock contention, stale quarantine and failed backups. For an
+incident deny affected access, revoke sessions, preserve evidence and reconcile
+transactions before resuming service. Never expose diagnostics through the SPA.
+
+## N07 · Proposed measurable release targets
+
+- On a recorded 4 vCPU, 8 GiB test host with synthetic data across two offices,
+  10,000 projects and 100,000 time entries, warm for one minute then exercise
+  25 concurrent users for five minutes. At a mix of 80% dashboard reads and
+  20% valid time writes, require p95 server latency under 500 ms for reads and
+  1 s for writes. Require zero unexpected errors or scope leaks. Report counts,
+  timings, query plans, tool versions and revision.
+- Propose a 15-minute recovery point and four-hour recovery time. Before launch
+  and quarterly, restore encrypted database and immutable files to an isolated
+  environment at a consistent point. Compare counts, references, digests, audit
+  continuity and grants. Invalidate restored sessions. Reconcile
+  grants, assignments and disabled identities against authoritative post-backup
+  revocations before reopening access. Deny access where reconciliation fails.
+  Keep missing files unavailable. Measure loss and elapsed time against
+  targets. Do not release on failed reconciliation.
+- Use a single migration runner and additive changes compatible with the prior
+  release. Exercise backup, upgrade, smoke tests and binary rollback on a
+  representative copy of synthetic data. If upgrade fails, stop rollout and
+  verify schema and audit consistency before resuming. Use a reviewed forward
+  repair or coordinated restore when a binary rollback cannot recover data.

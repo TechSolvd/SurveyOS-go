@@ -1,0 +1,93 @@
+# SurveyOS-Go architecture
+
+The maintainer specified a modular monolith and the stack below. The repository
+starts from the agentic development template. The following component design is
+proposed. See [decisions](decisions.md) for approval dependencies.
+
+## Employee application
+
+```text
+Employee browser   ── same origin, HTTPS ──► Go process
+  React + TypeScript                          Chi → generated HTTP adapter
+  TanStack Router, Query, Table, Form                   ↓
+  shadcn/ui + Tailwind in CSS files            authorized use case
+  Orval client                                        ↙      ↘
+                                               pgx + sqlc    private documents
+                                                    ↓        quarantine / scan
+                                              PostgreSQL 19
+```
+
+Use the latest stable Go at toolchain pinning. Keep `cmd/surveyos` for wiring and
+startup, `internal/httpapi` for transport and `internal/<module>` for behavior
+and its SQL. Share only infrastructure such as connection management and request
+correlation. Modules expose Go functions with typed inputs and small consumer-owned
+interfaces at actual integration points. Keep deployment, failure recovery and
+tracing in one process. Use a single PostgreSQL database with one ordered
+Goose migration sequence. Validate migrations against [the proposed model](database.md).
+
+## Ownership
+
+| Module | Owns and can change | Reads or invokes |
+| --- | --- | --- |
+| Access | Staff identity, offices, grants, session lifecycle | Audit |
+| Directory | Clients and contacts | Access |
+| Work | Leads, conversion, projects, duties, lifecycle, tasks and per-viewer recents | Directory, Access |
+| Proposals | Revisions, terms and recorded decisions | Work, Documents |
+| Planning | Visits and assigned employees | Work, Access |
+| Time | Effort recorded against work | Work, Access |
+| Documents | Private file metadata, versions and availability | Work, Access |
+| Billing | Invoice records and balances | Work, Directory, Time |
+| Production (conditional F11) | Project research, records, field observations and production details | Work, Documents |
+| Support (conditional F12) | Issue reports and resolution | Access, Work |
+| Dashboard | Filtered read queries only | Scope and permitted projections from each owner |
+| Audit | Append and restricted inspection of events | Actor context supplied by caller |
+
+A command spanning owners lives outside those modules. It opens one
+transaction, invokes the owners through small interfaces and appends audit
+evidence. Any failure aborts the command. Owners never import the coordinating
+package or write another owner's tables.
+
+- On acceptance, Proposals records the decision and Work advances the job.
+  On cancellation, Work verifies task closure, Planning verifies visit
+  closure and Proposals supersedes open offers before the job is cancelled.
+- Before Work archives a terminal job, Planning verifies closed visits and
+  Billing checks for draft invoices or unpaid balances under the project lock.
+- On employee revocation, Access invalidates sessions, Work clears affected
+  duties, recents and open task allocations, and Planning releases affected
+  planned and confirmed crew allocations under the [F01C rules](database.md).
+  Preserve historical records.
+
+Documents checks project access before releasing a file even when a caller
+knows its ID. Counts and drill-downs use the same scope. The dashboard reads
+recents from Work and never synchronizes copies of business state. Confirm
+F11 and F12 scope before creating their modules or tables.
+
+## Contract and change path
+
+1. Resolve the relevant [product and architecture choices](decisions.md). Ask
+   Claude to derive independent cases from approved observable outcomes.
+2. Update the specification and OpenAPI in `api/`. Generate Chi bindings with
+   oapi-codegen and the TypeScript client with Orval from the same revision.
+   The adapter converts transport shapes into typed commands. Keep generated
+   models at the edge. A database column alone never creates a response field.
+3. For a storage change, update DBML, data rules, Goose migrations and sqlc
+   queries together. Verify the migration from the last supported release
+   and a fresh database. Review privileges and audit projections with each change.
+4. Implement one vertical slice. In `web/src`, group by employee workflow.
+   Route state contains shareable filters with no private search text. Query owns
+   server state, Table renders server pages and Form provides early feedback.
+   Revalidate at the server. Invalidate related queries after a successful write.
+   Use Vite+ with Oxlint, Oxfmt and Vitest. Use Playwright for browser journeys.
+5. Run [application checks](development.md) and the [quality contract](quality-gates.md).
+   Preserve before/after evidence, unresolved findings and exact revision.
+   Update the [backlog](backlog.md), decisions and acceptance references in the same change.
+
+## Scope boundary
+
+Phase 1 has no public project lookup, proposal-signing link, customer session,
+external calendar feed, GIS layer, drawing bridge or workstation command
+generator. A recorded external decision describes evidence already obtained by
+staff. It does not authorize a public endpoint. Revisit customer identity and
+field disclosure in phase 2. Revisit Civil 3D, field codes, PostGIS, GIS and
+other business integrations in phase 3. Neither phase warrants placeholder
+tables or public contracts now.
