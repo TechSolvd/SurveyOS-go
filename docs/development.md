@@ -20,7 +20,7 @@ mise and Just, use these commands.
 
 | Command | Scope |
 | --- | --- |
-| `just -f dev/justfile check` | Check dev recipe formatting, resolved Compose isolation, runtime versions, manifest metadata and Go tidy diff |
+| `just -f dev/justfile check` | Check dev recipe formatting, resolved Compose isolation, runtime versions, manifest metadata, runtime manifest regression cases and Go tidy diff |
 | `just -f dev/justfile db-up` | Start a disposable, socket-only database using a checkout-specific project |
 | `just -f dev/justfile db-shell` | Enter psql inside that container. Use synthetic data only |
 | `just -f dev/justfile db-down` | Stop that project. All database state is temporary |
