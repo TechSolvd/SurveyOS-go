@@ -13,8 +13,8 @@ check:
     {{ compose }} -p {{ project }} config --format json | jq -e '.services.db | .network_mode == "none" and (.ports == null) and (.volumes == null) and (.tmpfs == ["/var/lib/postgresql"])'
     cd .. && {{ tools }} go env GOVERSION | grep -Fx "go$(awk '/^go / {print $2}' go.mod)"
     cd .. && GOPROXY=off {{ tools }} go mod tidy -diff
-    cd ../web && version="$({{ tools }} node -p process.versions.node)" && jq -e --arg version "$version" '.engines.node == $version' package.json
-    cd ../web && version="$({{ tools }} npm --version)" && jq -e --arg manager "npm@$version" '.private == true and .packageManager == $manager' package.json
+    bash test-runtime.sh
+    cd ../web && node_version="$({{ tools }} node -p process.versions.node)" && npm_version="$({{ tools }} npm --version)" && jq -se --arg node "$node_version" --arg npm "$npm_version" -f ../dev/runtime.jq package.json
 
 db-up:
     {{ compose }} -p {{ project }} up -d --wait db
