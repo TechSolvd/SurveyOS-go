@@ -3,7 +3,7 @@
 ## Current baseline
 
 The employee workspace, HTTP handlers, Kinde adapter, PostgreSQL views
-and both Goose migrations are available for synthetic testing. Run the
+and the Goose migrations are available for synthetic testing. Run the
 [template host setup](../README.md#install) in a trusted
 standalone checkout. Review scripts before execution. Keep application services
 separate from provider volumes and agent containers.
@@ -33,7 +33,7 @@ lock contention, unavailable dependencies and missed failure audits. Use the
 request ID and server-defined failure class. Redact callback queries.
 The browser can request only a fixed return to the home page.
 
-For a synthetic environment, apply both Goose migrations as the schema
+For a synthetic environment, apply all Goose migrations as the schema
 owner. Create a dedicated non-owner login without inherited roles or elevated
 attributes. Apply `psql -X -v runtime=surveyos_runtime -f db/runtime.sql` as
 owner, substituting the login name. Use the [operator guide](../db/operator/README.md)
@@ -117,10 +117,12 @@ identify the matching test project with `docker compose ls -a` and stop only tha
 project with `docker compose -f dev/compose.yaml -p PROJECT down` using its actual
 name. Do not attach agent or acceptance containers. The smoke test checks
 database fundamentals. The integration recipe streams the pinned Goose
-binary, migrations, tests and compiled pgx test to the disposable container.
-It exercises fresh installation, two-office access, HTTP reads and revocation,
-then rollback and reinstallation. The fixture writer runs in a transaction
-that is always rolled back. The browser tests use intercepted API responses
+binary, migrations, tests and compiled pgx tests to the disposable container.
+It exercises fresh installation, two-office access, revocation, concurrent
+number allocation and command retries, then rollback and reinstallation.
+The independent numbering SQL runs in a rolled-back transaction. TLS tests
+use temporary database clones and check staff and coordinator sessions,
+task completion, loss of visibility and paging across 151 jobs. The browser tests use intercepted API responses
 in offline Chromium at 360 and 1280 pixels. No test contacts a live tenant.
 
 ## Commit signatures

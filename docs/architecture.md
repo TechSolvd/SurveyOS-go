@@ -32,7 +32,7 @@ claims. Access accepts a verified issuer/subject pair with MFA and resolves
 the local user and employee in PostgreSQL. The browser only receives an
 opaque session cookie and a session-bound CSRF value. The API projects
 current office permissions for navigation and checks them independently
-for each request. The empty dashboard has no project or client records.
+for each request. The dashboard reads projects and task totals in one PostgreSQL snapshot.
 
 Use the deterministic adapter only in tests. [ADR 0003](adr/0003-identity.md)
 covers migration, MFA and later separation of client and employee access.

@@ -7,8 +7,10 @@ file applies DDL. Review with the [workflow scenarios](functional.md),
 [legacy evidence](legacy.md) and [approval register](decisions.md).
 The [access migration](../db/migrations/00001_access.sql) and
 [command migration](../db/migrations/00002_commands.sql) implement employee
-access, session state, receipts and audit history. The remaining diagram describes planned
-slices. F11 and F12 are conditional design sketches.
+access, session state, receipts and audit history. The
+[work migration](../db/migrations/00003_work.sql) adds the company number
+ledger, client directory, project identifiers, assignments, tasks, history
+and recents. Later slices extend these relations. F11 and F12 are conditional design sketches.
 
 ## E1 · Employee access in PostgreSQL
 

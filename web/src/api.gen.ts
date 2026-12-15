@@ -206,6 +206,11 @@ export type GetDashboardParams = {
   duty?: string;
   due?: string;
   hold?: string;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: number;
   cursor?: string;
 };
 

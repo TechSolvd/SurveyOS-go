@@ -129,10 +129,10 @@ controls, error summaries and status text independent of color at 360 and 1280 p
 ### E2 work API
 
 `GET /dashboard` accepts officeId, q, queue (mine or office), stage, duty,
-due (overdue, today or upcoming), hold (yes or no) and cursor. Use the same
+due (overdue, today or upcoming), hold (yes or no) and cursor with an optional limit of 1 to 100. Use the same
 office for `GET /projects/{projectId}`, `GET /clients` (q, cursor) and
 `GET /workers`. Directory and worker lookup require coordinator access.
-The dashboard and directory return 25 rows per page. A detail read alone
+The dashboard and directory return 25 rows per page by default. The detail ETag covers the exact visible JSON. Use the parent version for command preconditions. A detail read alone
 cannot change recents.
 
 `POST /offices/{officeId}/commands/{action}` uses JSON with input and,

@@ -232,6 +232,7 @@ type GetDashboardParams struct {
 	Duty     *string            `form:"duty,omitempty" json:"duty,omitempty"`
 	Due      *string            `form:"due,omitempty" json:"due,omitempty"`
 	Hold     *string            `form:"hold,omitempty" json:"hold,omitempty"`
+	Limit    *int               `form:"limit,omitempty" json:"limit,omitempty"`
 	Cursor   *string            `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
@@ -571,6 +572,19 @@ func (siw *ServerInterfaceWrapper) GetDashboard(w http.ResponseWriter, r *http.R
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "hold"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "hold", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
 		}
 		return
 	}

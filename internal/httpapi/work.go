@@ -3,9 +3,11 @@ package httpapi
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"mime"
 	"net/http"
@@ -65,9 +67,16 @@ func workResponse(w http.ResponseWriter, status int, data any, err error) {
 }
 
 func (s *server) GetDashboard(w http.ResponseWriter, r *http.Request, p GetDashboardParams) {
-	f, ok := s.workFilter(w, r, p.OfficeId, "q", "queue", "stage", "duty", "due", "hold", "cursor")
+	f, ok := s.workFilter(w, r, p.OfficeId, "q", "queue", "stage", "duty", "due", "hold", "cursor", "limit")
 	if !ok {
 		return
+	}
+	if p.Limit != nil {
+		if *p.Limit < 1 || *p.Limit > 100 {
+			fail(w, 422)
+			return
+		}
+		f.Limit = *p.Limit
 	}
 	page, err := s.work.Dashboard(r.Context(), sessionHash(r), f)
 	workResponse(w, 200, page, err)
@@ -79,7 +88,17 @@ func (s *server) GetProject(w http.ResponseWriter, r *http.Request, id uuid.UUID
 		return
 	}
 	detail, err := s.work.Project(r.Context(), sessionHash(r), f.OfficeID, id.String())
-	workResponse(w, 200, detail, err)
+	if err == nil {
+		// Hash the scoped representation, including tasks and visible colleagues.
+		var buf bytes.Buffer
+		if err = json.NewEncoder(&buf).Encode(detail); err == nil {
+			w.Header().Set("ETag", fmt.Sprintf(`"%x"`, sha256.Sum256(buf.Bytes())))
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write(buf.Bytes())
+			return
+		}
+	}
+	workResponse(w, 200, nil, err)
 }
 
 func (s *server) ListWorkers(w http.ResponseWriter, r *http.Request, p ListWorkersParams) {

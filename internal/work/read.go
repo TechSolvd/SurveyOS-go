@@ -17,7 +17,10 @@ import (
 )
 
 // Filter binds a page to one office and one set of filters.
-type Filter struct{ OfficeID, Q, Queue, Stage, Duty, Due, Hold, Cursor string }
+type Filter struct {
+	OfficeID, Q, Queue, Stage, Duty, Due, Hold, Cursor string
+	Limit                                              int
+}
 
 type Job struct {
 	ID                    string     `json:"id"`

@@ -59,7 +59,9 @@ func TestRuntimeWorkspace(t *testing.T) {
 	p = cal.command(t, "project.assign", id+`"input":{"assignments":[{"staffId":"`+staff+`","duty":"crew"}]}}`, p.Version, 200)
 	p = cal.command(t, "task.create", id+`"input":{"title":"Visit","assigneeId":"`+staff+`","dueAt":"2020-01-01T10:00:00Z"}}`, p.Version, 200)
 	var detail ProjectDetail
-	ada.get(t, path, 200, &detail)
+	if ada.get(t, path, 200, &detail).Get("ETag") == "" {
+		t.Fatal("missing project validator")
+	}
 	if len(detail.Tasks) != 1 || len(detail.History) != 1 || len(detail.Assignments) != 1 || !strings.HasPrefix(detail.Job.JobNumber, "P-") {
 		t.Fatal(detail)
 	}
@@ -82,6 +84,12 @@ func TestRuntimeWorkspace(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	var large Dashboard
+	cal.get(t, home+"&limit=100", 200, &large)
+	if len(large.Rows) != 100 {
+		t.Fatal(len(large.Rows))
+	}
+	cal.get(t, home+"&limit=101", 422, nil)
 	seen := map[uuid.UUID]bool{}
 	next := home
 	for {

@@ -59,7 +59,10 @@ func (sc scope) args(all bool) pgx.NamedArgs {
 
 func (s *Store) Dashboard(ctx context.Context, hash [32]byte, f Filter) (Dashboard, error) {
 	d := Dashboard{OfficeID: f.OfficeID}
-	if !validFilter(f) {
+	if f.Limit == 0 {
+		f.Limit = pageSize
+	}
+	if !validFilter(f) || f.Limit < 1 || f.Limit > 100 {
 		return d, access.ErrInvalid
 	}
 	err := s.read(ctx, hash, f.OfficeID, false, func(sc scope) error {
@@ -85,13 +88,14 @@ func (s *Store) Dashboard(ctx context.Context, hash [32]byte, f Filter) (Dashboa
 			return err
 		}
 		args["offset"] = int64(offset)
+		args["limit"] = f.Limit
 		d.Rows, err = collect[Job](ctx, sc.tx, jobs+matches+" SELECT "+columns+`
- FROM matched v ORDER BY v.job_number,v.id LIMIT 25 OFFSET @offset`, args)
+ FROM matched v ORDER BY v.job_number,v.id LIMIT @limit OFFSET @offset`, args)
 		if err != nil {
 			return err
 		}
 		if int(offset)+len(d.Rows) < d.Total {
-			d.NextCursor = pageToken(f, sc.staff, "dashboard", offset+pageSize)
+			d.NextCursor = pageToken(f, sc.staff, "dashboard", offset+uint32(f.Limit))
 		}
 		d.Recent, err = collect[Job](ctx, sc.tx, jobs+" SELECT "+columns+`
  FROM visible v JOIN recent_projects r ON r.project_id=v.id::uuid
