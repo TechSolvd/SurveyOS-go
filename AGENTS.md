@@ -9,6 +9,25 @@
 - Do not silently change requirements or acceptance criteria.
 - Follow existing project conventions.
 
+## Decision management
+
+This policy supersedes conflicting instructions for all agents, including
+project management, delegation, implementation and review.
+
+- Agents make routine implementation decisions within approved requirements.
+- Before asking the maintainer, check existing requirements, ADRs, the
+  [decision register](docs/decisions.md) and prior approvals. Never reopen
+  an approved decision unless requirements have materially changed.
+- Bring genuinely unresolved architecture or business decisions directly
+  to the maintainer in conversation. Explain the choice, available options,
+  practical consequences of each and your recommendation.
+- Never submit a PR to request an architecture or business decision. PR
+  descriptions may summarize approved decisions but must never solicit
+  approval of new ones. Merging a PR does not approve an unresolved decision.
+- Once the maintainer communicates a decision, record it in the appropriate
+  documentation and proceed with implementation. Include that documentation
+  in the applicable implementation PR.
+
 ## Agent Responsibilities
 
 ### Codex
@@ -269,11 +288,10 @@ Before reporting any engineering task complete:
 6. Continue with the earliest authorized, unblocked work in the
    [backlog](docs/backlog.md) after reconciliation. A milestone boundary
    alone is no reason to stop. Coordinate ownership with engineering and
-   check active branches and PRs before starting another change. When a
-   decision blocks the next milestone, prepare the unresolved choices and
-   acceptance examples for maintainer review while independent work proceeds.
-   Keep proposed policy distinct from approval. Continue until a verified PR
-   needs maintainer review or no authorized work can proceed.
+   check active branches and PRs before starting another change. If a
+   decision blocks the next milestone, follow [decision management](#decision-management)
+   in conversation while independent work proceeds. Continue until a verified
+   PR needs maintainer review or no authorized work can proceed.
 
 ## Definition of Done
 

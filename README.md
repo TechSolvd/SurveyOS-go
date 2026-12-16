@@ -10,7 +10,7 @@ follow-up queues and single-transaction lead conversion to a quote.
 The [integration guide](docs/development.md)
 covers synthetic testing and the remaining rollout checks.
 
-- Start with the [consolidated decision review](docs/decisions.md) and
+- Start with the [decision register](docs/decisions.md) and
   [dependency-ordered backlog](docs/backlog.md).
 - Trace [legacy findings](docs/legacy.md) to [employee workflows](docs/functional.md)
   and [technical acceptance criteria](docs/technical.md).
