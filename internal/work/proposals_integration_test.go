@@ -130,3 +130,32 @@ func TestRejectedProposalRedraftAndCancel(t *testing.T) {
 	require.Equal(t, &f.decision.EvidenceVersionID, detail.Proposals[1].EvidenceVersionID)
 	f.check("(SELECT count(*)=1 FROM document_evidence)")
 }
+
+// An earlier issue on the spring-forward day cannot be accepted after
+// midnight, even if the external decision preceded expiry.
+func TestExpiredProposal(t *testing.T) {
+	f := sentProposal(t)
+	f.exec("UPDATE offices SET time_zone='America/New_York' WHERE id=$1", f.north)
+	f.exec("UPDATE proposal_revisions SET status='superseded' WHERE id=$1", f.offer.ID)
+	id := uuid.NewString()
+	f.exec(`INSERT INTO proposal_revisions(id,project_id,proposal_number,revision,recipient,scope,deliverables,timeline,
+ assumptions,exclusions,fee,deposit,valid_until,status,created_at,sent_at)
+ SELECT $1,project_id,proposal_number,2,recipient,scope,deliverables,timeline,assumptions,exclusions,
+ fee,deposit,'2024-03-10','sent','2024-03-10T00:00:00-05:00','2024-03-10T01:00:00-05:00'
+ FROM proposal_revisions WHERE id=$2`, id, f.offer.ID)
+	detail, err := f.store.Project(f.ctx, f.manager, f.north, f.project.ID)
+	require.NoError(t, err)
+	require.Len(t, detail.Proposals, 2)
+	require.Equal(t, "expired", detail.Proposals[0].Status)
+	for _, instant := range []string{"2024-03-10T23:59:59-04:00", "2024-03-11T00:00:00-04:00"} {
+		in := f.decision
+		in.DecidedAt = instant
+		f.run(f.manager, workCommand(f.north, "proposal.decide", f.project, id, in), access.ErrConflict)
+	}
+	f.check("NOT EXISTS (SELECT FROM document_evidence) AND (SELECT stage='quote' FROM projects)")
+	past := f.offer.Terms
+	past.ValidUntil = "2024-03-10"
+	f.run(f.manager, workCommand(f.north, "proposal.draft", f.project, "", Input{Terms: &past}), access.ErrConflict)
+	f.do("proposal.draft", f.project, "", Input{Terms: &f.offer.Terms})
+	f.check("(SELECT array_agg(status ORDER BY revision)=ARRAY['superseded','expired','draft'] FROM proposal_revisions)")
+}

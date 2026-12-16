@@ -305,7 +305,7 @@ and office date. An unpaid balance becomes overdue after the due date. Exclude
 drafts and voids from receivables. Race two payments whose sum exceeds balance.
 Only one can succeed.
 
-### Conditional F11–F12 · Production records and support
+### F11–F12 · Production records and support
 
 - The project lock and version guard production edits. Require matching
   projects at both ends of each adjoiner to recording link and each source

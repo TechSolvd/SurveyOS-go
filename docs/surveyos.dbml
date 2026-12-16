@@ -303,7 +303,7 @@ Table tasks {
 Ref: tasks.(office_id, project_id) > projects.(office_id, id)
 Ref: tasks.(office_id, assignee_id) > memberships.(office_id, staff_id)
 
-// F06 (future). Revisions retain the same historical P- identifier after acceptance.
+// F06. Revisions retain the same historical P- identifier after acceptance.
 Table proposal_revisions {
   id uuid [pk]
   project_id uuid [not null, ref: > projects.id]
@@ -521,7 +521,7 @@ Table payments {
   }
 }
 
-// F11 and F12 are conditional late employee scope. See database.md.
+// F11 and F12 are employee scope. See database.md.
 // All production records are edited under the project version.
 Table research_items {
   id uuid [pk]

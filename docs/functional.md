@@ -256,7 +256,7 @@ and end-exclusive. Use exact USD cents pending currency approval.
   plausible zero. These are office-wide historical summaries for authorized
   roles, distinct from the active job queue.
 
-## F11 · Conditional internal survey records
+## F11 · Internal survey records
 
 - **A.** A coordinator tracks intake, subject parcel, deed and plat records,
   abutters, zoning, flood, subdivisions, control, easements, field preparation,
@@ -281,7 +281,7 @@ and end-exclusive. Use exact USD cents pending currency approval.
   limits. Missing limit gives unknown remaining area. Zero allowance has no
   defined usage ratio. Never substitute a jurisdictional rule or auto-certify.
 
-## F12 · Conditional support and training
+## F12 · Support and training
 
 - **A.** Report a bug, data issue, workflow question or feature request with
   module, priority, title, description and optional reproduction, expected and
@@ -291,5 +291,5 @@ and end-exclusive. Use exact USD cents pending currency approval.
 - **B.** Coordinator triage assigns an eligible owner. Move open to in_progress,
   resolved with explanation, then closed. Count open and in-progress once each.
   Link reviewed training guidance to the same workflow. Include F11 readiness
-  checks only if [E10](backlog.md) ships. Do not infer individual proficiency
+  checks from [E10](backlog.md). Do not infer individual proficiency
   from project completion.
