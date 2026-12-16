@@ -39,6 +39,7 @@ func New(ctx context.Context, cfg Config, pool *pgxpool.Pool, dist fs.FS) (http.
 	if err != nil {
 		return nil, err
 	}
+	api.UseDocuments(pool)
 	return routes(api, dist)
 }
 

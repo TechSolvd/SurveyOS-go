@@ -76,6 +76,9 @@ RUN mise exec -- sfw npm --prefix web ci --ignore-scripts --no-audit --no-fund
 # Playwright pins the matching Chromium revision in the web lockfile.
 USER root
 RUN web/node_modules/.bin/playwright install-deps chromium
+# Bounded PDF structural validation.
+# hadolint ignore=DL3008
+RUN apt-get update && apt-get install -y --no-install-recommends qpdf util-linux && rm -rf /var/lib/apt/lists/*
 USER ${DEV_USER}
 RUN mise exec -- sfw web/node_modules/.bin/playwright install --only-shell chromium
 CMD ["sleep", "infinity"]

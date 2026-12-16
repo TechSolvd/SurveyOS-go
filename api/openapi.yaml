@@ -5,6 +5,138 @@ info:
 security:
   - session: []
 paths:
+  /api/v1/storage:
+    get:
+      operationId: getStorage
+      responses:
+        '200':
+          description: StorageStatus
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StorageStatus'}
+        default:
+          $ref: '#/components/responses/Failure'
+    post:
+      operationId: manageStorage
+      parameters:
+        - {name: X-CSRF-Token, in: header, required: true, schema: {type: string}}
+        - {name: If-Match, in: header, required: true, schema: {type: string}}
+        - {name: Idempotency-Key, in: header, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/StorageCommand'}
+      responses:
+        '200':
+          description: DocumentResult
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DocumentResult'}
+        default:
+          $ref: '#/components/responses/Failure'
+  /api/v1/offices/{officeId}/projects/{projectId}/documents/{category}:
+    get:
+      operationId: listDocuments
+      parameters:
+        - {name: officeId, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: projectId, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: category, in: path, required: true, schema: {type: string}}
+        - {name: cursor, in: query, schema: {type: string}}
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 25}}
+      responses:
+        '200':
+          description: DocumentHistory
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DocumentHistory'}
+        default:
+          $ref: '#/components/responses/Failure'
+    post:
+      operationId: uploadDocument
+      parameters:
+        - {name: officeId, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: projectId, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: category, in: path, required: true, schema: {type: string}}
+        - {name: X-CSRF-Token, in: header, required: true, schema: {type: string}}
+        - {name: If-Match, in: header, required: true, schema: {type: string}}
+        - {name: Idempotency-Key, in: header, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: {$ref: '#/components/schemas/UploadForm'}
+      responses:
+        '202':
+          description: DocumentResult
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DocumentResult'}
+        '400': {$ref: '#/components/responses/Failure'}
+        '401': {$ref: '#/components/responses/Failure'}
+        '403': {$ref: '#/components/responses/Failure'}
+        '404': {$ref: '#/components/responses/Failure'}
+        '409': {$ref: '#/components/responses/Failure'}
+        '412': {$ref: '#/components/responses/Failure'}
+        '413': {$ref: '#/components/responses/Failure'}
+        '415': {$ref: '#/components/responses/Failure'}
+        '422': {$ref: '#/components/responses/Failure'}
+        '428': {$ref: '#/components/responses/Failure'}
+        '503': {$ref: '#/components/responses/Failure'}
+        default:
+          $ref: '#/components/responses/Failure'
+  /api/v1/offices/{officeId}/projects/{projectId}/documents/{category}/{documentId}/{versionId}:
+    get:
+      operationId: downloadDocument
+      parameters:
+        - {name: officeId, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: projectId, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: category, in: path, required: true, schema: {type: string}}
+        - {name: documentId, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: versionId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Verified attachment
+          headers:
+            Content-Disposition: {schema: {type: string}, description: Encoded attachment filename}
+            X-Content-Type-Options: {schema: {type: string, enum: [nosniff]}}
+            Cache-Control: {schema: {type: string, enum: [no-store]}}
+          content:
+            application/octet-stream:
+              schema: {type: string, format: binary}
+        '400': {$ref: '#/components/responses/Failure'}
+        '401': {$ref: '#/components/responses/Failure'}
+        '403': {$ref: '#/components/responses/Failure'}
+        '404': {$ref: '#/components/responses/Failure'}
+        '409': {$ref: '#/components/responses/Failure'}
+        '412': {$ref: '#/components/responses/Failure'}
+        '413': {$ref: '#/components/responses/Failure'}
+        '415': {$ref: '#/components/responses/Failure'}
+        '422': {$ref: '#/components/responses/Failure'}
+        '428': {$ref: '#/components/responses/Failure'}
+        '503': {$ref: '#/components/responses/Failure'}
+        default:
+          $ref: '#/components/responses/Failure'
+  /api/v1/offices/{officeId}/projects/{projectId}/documents/{category}/{documentId}/{versionId}/retire:
+    post:
+      operationId: retireDocument
+      parameters:
+        - {name: officeId, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: projectId, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: category, in: path, required: true, schema: {type: string}}
+        - {name: documentId, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: versionId, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: X-CSRF-Token, in: header, required: true, schema: {type: string}}
+        - {name: If-Match, in: header, required: true, schema: {type: string}}
+        - {name: Idempotency-Key, in: header, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: DocumentResult
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DocumentResult'}
+        default:
+          $ref: '#/components/responses/Failure'
   /api/v1/me:
     get:
       operationId: getMe
@@ -404,11 +536,110 @@ components:
           schema:
             $ref: '#/components/schemas/Failure'
   schemas:
+    StorageStatus:
+      type: object
+      additionalProperties: false
+      required: [version, backends, jobs]
+      properties:
+        version: {type: integer, format: int64}
+        backends: {type: array, items: {$ref: '#/components/schemas/StorageBackend'}}
+        jobs: {type: array, items: {$ref: '#/components/schemas/MigrationJob'}}
+    StorageBackend:
+      type: object
+      additionalProperties: false
+      required: [id, name, kind, endpoint, region, bucket, pathStyle, enabled, primary, health]
+      properties:
+        references: {type: integer, format: int64}
+        pendingUploads: {type: integer, format: int64}
+        orphans: {type: integer, format: int64}
+        unavailable: {type: integer, format: int64}
+        corrupt: {type: integer, format: int64}
+        verified: {type: integer, format: int64}
+        id: {type: string}
+        name: {type: string}
+        kind: {type: string}
+        endpoint: {type: string}
+        region: {type: string}
+        bucket: {type: string}
+        pathStyle: {type: boolean}
+        enabled: {type: boolean}
+        primary: {type: boolean}
+        health: {type: string}
+    MigrationJob:
+      type: object
+      additionalProperties: false
+      required: [id, source, destination, state, total, completed, attempts, failure]
+      properties:
+        id: {type: string}
+        source: {type: string}
+        destination: {type: string}
+        state: {type: string}
+        total: {type: integer, format: int64}
+        completed: {type: integer, format: int64}
+        attempts: {type: integer, format: int64}
+        failure: {type: string}
+    StorageCommand:
+      type: object
+      additionalProperties: false
+      required: [action]
+      properties:
+        action: {type: string, enum: [create, rotate, probe, enable, disable, primary, retire, migrate, pause, resume, retry]}
+        id: {type: string}
+        destination: {type: string}
+        name: {type: string}
+        kind: {type: string}
+        endpoint: {type: string}
+        region: {type: string}
+        bucket: {type: string}
+        pathStyle: {type: boolean}
+        accessKey: {type: string, writeOnly: true}
+        secretKey: {type: string, writeOnly: true}
+    DocumentResult:
+      type: object
+      additionalProperties: false
+      required: [id, version]
+      properties:
+        state: {type: string}
+        id: {type: string}
+        version: {type: integer, format: int64}
+    DocumentVersion:
+      type: object
+      additionalProperties: false
+      required: [id, documentId, title, filename, category, state, number, size, createdAt, retired]
+      properties:
+        currentReady: {type: boolean}
+        id: {type: string}
+        documentId: {type: string}
+        title: {type: string}
+        filename: {type: string}
+        category: {type: string}
+        state: {type: string}
+        number: {type: integer, format: int64}
+        size: {type: integer, format: int64}
+        createdAt: {type: string}
+        retired: {type: boolean}
+    DocumentHistory:
+      type: object
+      additionalProperties: false
+      required: [version, versions]
+      properties:
+        nextCursor: {type: string}
+        version: {type: integer, format: int64}
+        versions: {type: array, items: {$ref: '#/components/schemas/DocumentVersion'}}
+    UploadForm:
+      type: object
+      additionalProperties: false
+      required: [title, file]
+      properties:
+        title: {type: string}
+        documentId: {type: string}
+        file: {type: string, format: binary}
     Employee:
       type: object
       additionalProperties: false
       required: [userId, displayName, csrfToken, offices]
       properties:
+        storageAdmin: {type: boolean}
         staffId:
           type: string
           format: uuid
@@ -606,6 +837,7 @@ components:
       additionalProperties: false
       required: [job, assignments, tasks, history]
       properties:
+        documentVersionCount: {type: integer}
         job:
           $ref: '#/components/schemas/Job'
         assignments:

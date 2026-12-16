@@ -1,8 +1,8 @@
 # Employee workspace
 
 Serve the contents of `web/dist` at the same origin as the API. The sign-in
-link opens the backend route `/auth/login`. The browser holds no provider
-credentials or provider tokens. Its only session material is the HttpOnly
+link opens the backend route `/auth/login`. The browser holds no identity provider
+credentials or tokens. Its only session material is the HttpOnly
 cookie managed by the server and the in-memory CSRF token from `/api/v1/me`.
 
 From this directory, use the repository's mise versions and the committed
@@ -47,3 +47,28 @@ update** in the same editor to resend the original command and key. A throttled
 request keeps that key and waits for the server retry interval.
 Auditors see the most recent 25 events in the selected office. The API
 checks authorization for every read and write.
+
+## Private documents
+
+Open a project and choose an authorized category under **Private documents**.
+The summary counts all visible versions. Billing staff can also open a project
+by UUID in **Billing documents**, without requiring access to the work queue.
+Use **New document** for a titled record or **Add version** to retain its
+history. A pending or rejected replacement leaves earlier ready versions
+available. Keep the editor open if a request times out. **Retry** reuses
+the original input, operation key and version. A conflict requires review
+of current values before applying a draft to the latest version.
+
+System administrators can open **Manage storage** to add a backend, check
+connectivity, enable it, change the primary, replace credentials and migrate
+existing files. S3 credentials are write-only. The form keeps them in memory
+during a submission or retry and excludes them from browser storage, query
+keys and mutation variables. Close settings to discard an unsent draft.
+The UI polls running migrations and pending scans every five seconds while
+the view is active. **Refresh** requests the latest authorized state.
+
+Each backend shows version references, pending uploads, recent integrity
+results and orphan counts. Check the list of blockers before retirement.
+A disabled backend can retire once it has no remaining references, uploads
+or unfinished migrations. Retirement leaves objects in place. Follow the
+storage runbook for discrepancies and retention review.

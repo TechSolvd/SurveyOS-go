@@ -121,6 +121,14 @@ func (s *Store) Project(ctx context.Context, hash [32]byte, office, id string) (
 			return access.ErrNotFound
 		}
 		d.Job = result[0]
+		// The project lookup already enforces assignment for employees.
+		// Count exactly the versions visible in the corresponding lists.
+		err = sc.tx.QueryRow(ctx, `SELECT count(*) FROM documents d JOIN document_versions v ON v.document_id=d.id
+ WHERE d.office_id=$1 AND d.project_id=$2 AND v.retired_at IS NULL
+ AND (d.category='operational' OR ($3 AND d.category='proposal') OR ($4 AND d.category='billing'))`, office, id, sc.coordinator, sc.billing).Scan(&d.DocumentVersionCount)
+		if err != nil {
+			return err
+		}
 		d.Assignments, err = collect[Assigned](ctx, sc.tx, `SELECT a.staff_id::text,s.display_name,a.duty
  FROM project_assignments a JOIN staff s ON s.id=a.staff_id
  WHERE a.project_id=$1 ORDER BY s.display_name,s.id,a.duty`, id)

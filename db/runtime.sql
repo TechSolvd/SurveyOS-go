@@ -28,4 +28,15 @@ GRANT UPDATE (title,assignee_id,due_at,status,version) ON tasks TO :"runtime";
 GRANT UPDATE (viewed_at) ON recent_projects TO :"runtime";
 GRANT DELETE ON project_assignments, recent_projects TO :"runtime";
 GRANT EXECUTE ON FUNCTION allocate_job_number(boolean), revoke_work_access(uuid,uuid,uuid,uuid,boolean) TO :"runtime";
+
+GRANT SELECT ON storage_administrators, storage_settings, storage_backends, storage_jobs, storage_orphans,
+    documents, document_versions, document_uploads TO :"runtime";
+GRANT UPDATE(version) ON storage_settings TO :"runtime";
+GRANT INSERT ON storage_backends, storage_jobs, storage_retained, storage_orphans, documents, document_uploads TO :"runtime";
+GRANT UPDATE(credentials,health,enabled,is_primary,retired_at) ON storage_backends TO :"runtime";
+GRANT UPDATE(state,completed,attempts,failure,lease,due_at) ON storage_jobs TO :"runtime";
+GRANT DELETE ON document_uploads TO :"runtime";
+GRANT UPDATE(last_number) ON documents TO :"runtime";
+GRANT INSERT(document_id,number,filename,mime,backend_id,object_key,sha256,size,created_by) ON document_versions TO :"runtime";
+GRANT UPDATE(backend_id,retired_at,check_after,check_lease,integrity) ON document_versions TO :"runtime";
 COMMIT;

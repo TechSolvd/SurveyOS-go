@@ -381,36 +381,103 @@ Table time_entries {
   }
 }
 
-// F09
+// F09 and A4
+Table storage_settings {
+  singleton boolean [pk]
+  version bigint [not null]
+}
+Table storage_administrators {
+  staff_id uuid [pk, ref: > staff.id]
+}
+Table storage_backends {
+  id uuid [pk]
+  name text [not null]
+  kind text [not null]
+  endpoint text [not null]
+  region text [not null]
+  bucket text [not null]
+  path_style boolean [not null]
+  credentials bytea
+  enabled boolean [not null]
+  is_primary boolean [not null]
+  health text [not null]
+  retired_at timestamptz
+}
+Table storage_jobs {
+  id uuid [pk]
+  source uuid [not null, ref: > storage_backends.id]
+  destination uuid [not null, ref: > storage_backends.id]
+  state text [not null]
+  total bigint [not null]
+  completed bigint [not null]
+  attempts integer [not null]
+  failure text [not null]
+  lease uuid
+  due_at timestamptz [not null]
+}
+Table storage_retained {
+  backend_id uuid [ref: > storage_backends.id]
+  object_key text
+  job_id uuid [ref: > storage_jobs.id]
+  created_at timestamptz [not null]
+  indexes {
+    (backend_id, object_key, job_id) [pk]
+  }
+}
+Table storage_orphans {
+  object_key text [pk]
+  backend_id uuid [not null, ref: > storage_backends.id]
+  created_at timestamptz [not null]
+}
+Table document_uploads {
+  object_key text [pk]
+  backend_id uuid [not null, ref: > storage_backends.id]
+  created_at timestamptz [not null]
+}
 Table documents {
   id uuid [pk]
+  office_id uuid [not null, ref: > offices.id]
   project_id uuid [not null, ref: > projects.id]
   category text [not null]
   title text [not null]
-  retired_at timestamptz
-  version bigint [not null, default: 1]
+  last_number bigint [not null]
   indexes {
-    (project_id, category, id)
+    (project_id, category, id) [unique]
   }
 }
-
 Table document_versions {
   id uuid [pk]
   document_id uuid [not null, ref: > documents.id]
-  revision integer [not null]
-  uploaded_by uuid [not null, ref: > staff.id]
-  uploaded_at timestamptz [not null]
+  number bigint [not null]
+  created_by uuid [not null, ref: > staff.id]
+  created_at timestamptz [not null]
+  backend_id uuid [not null, ref: > storage_backends.id]
   object_key text [not null, unique]
-  original_name text [not null]
-  size_bytes bigint [not null]
+  filename text [not null]
+  size bigint [not null]
   sha256 bytea [not null]
-  media_type text [not null]
-  status text [not null]
+  mime text [not null]
+  state text [not null]
   scanned_at timestamptz
+  check_after timestamptz [not null]
+  check_lease uuid
+  integrity text [not null]
+  scan_attempts integer [not null]
+  scan_after timestamptz [not null]
+  retired_at timestamptz
+  available boolean
   indexes {
-    (document_id, revision) [unique]
-    (status, uploaded_at)
+    (document_id, number) [unique]
+    (backend_id, id)
   }
+}
+Table document_evidence {
+  decision_id uuid [pk]
+  project_id uuid [not null, ref: > projects.id]
+  document_id uuid [not null, ref: > documents.id]
+  version_id uuid [not null, ref: > document_versions.id]
+  category text [not null]
+  available boolean [not null]
 }
 
 // F10

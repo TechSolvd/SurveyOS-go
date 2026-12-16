@@ -9,6 +9,7 @@ import {
   type Assigned,
 } from "../api.gen";
 import { Editor, duties, field, timestamp, useRead, useOffice, useWrite } from "./shared";
+import { Documents } from "../documents/Documents";
 import { dueInstant, localInput } from "./time";
 
 function assignments(data: FormData) {
@@ -292,7 +293,7 @@ function Summary({ job }: { job: Job }) {
 }
 
 export function Project({ id, back }: { id: string; back: () => void }) {
-  const { office } = useOffice();
+  const { office, employee, scope } = useOffice();
   const { data, notice } = useRead<ProjectDetail>(
     ["project", id],
     (init) => getProject(id, { officeId: office.id }, init),
@@ -312,6 +313,13 @@ export function Project({ id, back }: { id: string; back: () => void }) {
       {data && (
         <>
           <Summary job={data.job} />
+          <Documents
+            versionCount={data.documentVersionCount}
+            office={office}
+            employee={employee}
+            scope={scope}
+            projectId={id}
+          />
           <section className="space-y-3">
             <h2>Assignments</h2>
             <p>

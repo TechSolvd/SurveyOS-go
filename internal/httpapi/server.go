@@ -17,6 +17,9 @@ import (
 	"time"
 
 	"github.com/TechSolvd/SurveyOS-go/internal/access"
+	"github.com/TechSolvd/SurveyOS-go/internal/documents"
+	"github.com/TechSolvd/SurveyOS-go/internal/screening"
+	"github.com/TechSolvd/SurveyOS-go/internal/vault"
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	"golang.org/x/time/rate"
@@ -37,6 +40,9 @@ type Sessions interface {
 }
 
 type server struct {
+	files     *documents.Store
+	vault     *vault.Service
+	transfers map[string]int
 	work      Workspace
 	origin    string
 	provider  access.Provider
@@ -119,17 +125,28 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// Bound pool waits and transaction retries, leaving time for failure audit.
-	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+	fileCommand := r.Method == http.MethodPost && strings.HasPrefix(r.URL.Path, "/api/v1/offices/") && strings.Contains(r.URL.Path, "/documents/")
+	upload := fileCommand && !strings.HasSuffix(r.URL.Path, "/retire")
+	timeout := 30 * time.Second
+	if upload || (r.Method == http.MethodGet && strings.Contains(r.URL.Path, "/documents/")) {
+		timeout = 3 * time.Minute
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), timeout)
 	defer cancel()
 	r = r.WithContext(ctx)
 	out := &responseStatus{ResponseWriter: w}
 	defer s.observe(r, out)
 	w = out
 	put := r.Method == http.MethodPut
-	command := r.Method == http.MethodPost && ((strings.HasPrefix(r.URL.Path, "/api/v1/offices/") && strings.Contains(r.URL.Path, "/commands/")) || (strings.HasPrefix(r.URL.Path, "/api/v1/leads/") && strings.HasSuffix(r.URL.Path, "/conversion")))
+	command := fileCommand || r.Method == http.MethodPost && (r.URL.Path == "/api/v1/storage" ||
+		(strings.HasPrefix(r.URL.Path, "/api/v1/offices/") && strings.Contains(r.URL.Path, "/commands/")) ||
+		(strings.HasPrefix(r.URL.Path, "/api/v1/leads/") && strings.HasSuffix(r.URL.Path, "/conversion")))
 	var limit int64 = 4096
 	if command {
 		limit = 65536
+	}
+	if upload {
+		limit = screening.Limit() + (32 << 10)
 	}
 	if len(r.RequestURI) > 8192 || r.ContentLength > limit || (!put && !command && (r.ContentLength != 0 || len(r.TransferEncoding) > 0)) {
 		fail(w, 413)
@@ -149,7 +166,7 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			fail(w, 403)
 			return
 		}
-		if put && len(r.Header.Values("If-Match")) == 0 {
+		if (put || fileCommand || r.URL.Path == "/api/v1/storage") && len(r.Header.Values("If-Match")) == 0 {
 			fail(w, 428)
 			return
 		}
@@ -260,6 +277,10 @@ func (s *server) GetMe(w http.ResponseWriter, r *http.Request) {
 	if len(me.Offices) == 0 {
 		fail(w, 401)
 		return
+	}
+	if s.vault != nil && s.vault.Admin(r.Context(), sessionHash(r)) {
+		enabled := true
+		me.StorageAdmin = &enabled
 	}
 	respond(w, 200, me)
 }

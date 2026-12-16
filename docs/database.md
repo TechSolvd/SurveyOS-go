@@ -10,7 +10,7 @@ The [access migration](../db/migrations/00001_access.sql) and
 access, session state, receipts and audit history. The
 [work migration](../db/migrations/00003_work.sql) adds the company number
 ledger, client directory, project identifiers, assignments, tasks, history
-and recents. The [lead migration](../db/migrations/00004_leads.sql) adds
+and recents. The [lead migration](../db/migrations/00008_leads.sql) adds
 the inquiry, attempts and a unique, office-bound project source. F11 and F12 are conditional design sketches.
 
 ## E1 · Employee access in PostgreSQL
@@ -335,3 +335,27 @@ with duplicate primary contacts and incompatible values in synthetic fixtures.
 Fail the upgrade with counts, never silently choose winners or log row data.
 No import from the legacy database is authorized. Review every migration
 alongside this diagram, grant changes, affected queries and rollback evidence.
+
+### A4 storage and release records
+
+Goose 00006 serializes storage configuration and administrator revocation
+through storage_settings. A partial unique index caps primary selection at
+one. Commands select the first enabled backend and refuse to strand enabled
+secondaries. Backend coordinates are immutable to the runtime. The runtime
+has no system grant write access. Goose 00007 binds upload reservations
+and version rows to their own backend. History triggers guard identity,
+immutable contents and terminal scan results. The scanner role alone has
+release grants. Evidence references require a matching proposal document
+and an available version through composite foreign keys. A migration changes
+only the location. Its lease, progress, retained copy and audit trail are
+durable. See [reconciliation](storage.md#migration-and-recovery).
+
+### Upgrading from private documents to leads
+
+Run Goose up with the complete migration directory on both new and existing
+databases. Versions 00006 and 00007 are the released storage and document
+migrations. The first released lead migration is 00008. It adds a nullable
+source link to existing projects and leaves document versions and storage
+references intact. Leave gaps 00004 and 00005 unused. Reapply `db/runtime.sql`
+for the application role after migration and check readiness before serving.
+Recreate disposable databases that ran the unpublished 00004 lead draft.

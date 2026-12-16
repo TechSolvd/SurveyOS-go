@@ -28,6 +28,7 @@ type Querier interface {
 	RoleTarget(ctx context.Context, arg RoleTargetParams) (RoleTargetRow, error)
 	SaveRoleReceipt(ctx context.Context, arg SaveRoleReceiptParams) error
 	SetMembership(ctx context.Context, arg SetMembershipParams) (int64, error)
+	StorageAdministrator(ctx context.Context, tokenHash []byte) (string, error)
 }
 
 var _ Querier = (*Queries)(nil)
