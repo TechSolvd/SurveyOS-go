@@ -155,7 +155,6 @@ function Upload({
 function History({
   employee,
   office,
-  scope,
   path,
   history,
   page,
@@ -166,7 +165,6 @@ function History({
   page: ReturnType<typeof usePage>;
   actions: Actions;
 }) {
-  const client = useQueryClient();
   const [editor, setEditor] = useState<DocumentVersion | null>();
   const documents = new Map<string, DocumentVersion[]>();
   for (const item of history.versions) {
@@ -176,9 +174,8 @@ function History({
     documents.set(item.documentId, versions);
   }
   const canRetire = path[2] === "billing" || office.coordinator;
-  function refreshProject() {
+  function closeEditor() {
     setEditor(undefined);
-    void client.invalidateQueries({ queryKey: ["work", scope, office.id] });
   }
   return (
     <>
@@ -187,7 +184,7 @@ function History({
           path={path}
           version={history.version}
           actions={actions}
-          done={refreshProject}
+          done={closeEditor}
           original={editor ?? undefined}
           close={() => setEditor(undefined)}
         />
@@ -266,7 +263,7 @@ function History({
                                   history.version,
                                   (headers) =>
                                     retireDocument(...path, id, item.id, headers, request),
-                                  refreshProject,
+                                  closeEditor,
                                 );
                             }}
                           >
@@ -295,7 +292,9 @@ function VersionList({ path, ...props }: Props & { path: Path }) {
     <Records<DocumentHistory>
       key={page.cursor ?? ""}
       employee={props.employee}
-      queryKey={["documents", props.scope, ...path, page.cursor ?? ""]}
+      queryKey={["documents", props.scope, ...path]}
+      cursor={page.cursor}
+      related={["work", props.scope, props.office.id]}
       load={(init) => listDocuments(...path, { cursor: page.cursor }, init)}
       poll={(data) => data.versions.some((item) => item.state === "quarantine")}
       resetPage={page.cursor ? page.reset : undefined}

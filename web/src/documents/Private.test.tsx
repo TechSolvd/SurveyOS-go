@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 import { App } from "../App";
+import { PrivateCommands, Records } from "./shared";
 import { Documents } from "./Documents";
 
 const office = { id: "north", name: "North", permissions: ["billing.read"] };
@@ -122,7 +123,9 @@ it("allows a coordinator to retire proposal evidence only after confirmation and
       { id: "v1", version: 4 },
       { version: 4, versions: [] },
     ],
-    <Documents {...props} />,
+    <PrivateCommands>
+      <Documents {...props} />
+    </PrivateCommands>,
   );
   client.setQueryDefaults(["session"], { gcTime: Infinity });
   client.setQueryData(["session"], employee);
@@ -276,7 +279,9 @@ it("binds history navigation to the selected project and category", async () => 
   const second = { version: 5, versions: [{ ...item, category: "operational", number: 2 }] };
   const { fetch } = start(
     [first, second, first, second, { version: 5, versions: [] }],
-    <Documents {...props} />,
+    <PrivateCommands>
+      <Documents {...props} />
+    </PrivateCommands>,
   );
   await click("Operational");
   await click("Next");
@@ -320,4 +325,316 @@ it("withholds retirement for incomplete inventory, pending uploads and interrupt
   await screen.findByText("Eligible for retirement.");
   expect(screen.getByRole("button", { name: "Retire backend" })).toBeTruthy();
   expect(fetch.mock.calls.every(([, options]) => options?.method === "GET")).toBe(true);
+});
+
+it("replays the original rotation after leaving settings and discards it on a definitive result", async () => {
+  const initial = { ...storage, backends: [source] };
+  const { fetch } = start([
+    { ...employee, storageAdmin: true },
+    initial,
+    Response.json({ code: "unknown" }, { status: 503 }),
+    { ...initial, version: 6 },
+    { id: source.id, version: 6 },
+    { ...initial, version: 6 },
+    initial,
+  ]);
+  await click("Manage storage");
+  await click("Rotate credentials");
+  fill("Access key ID", "id-one");
+  fill("Secret access key", "synthetic-secret");
+  await click("Replace credentials");
+  await screen.findByText(/Outcome unknown/);
+  await click("Close settings");
+  await click("Manage storage");
+  await screen.findByText("Archive");
+  expect(screen.queryByLabelText("Secret access key")).toBeNull();
+  await click("Retry");
+  await screen.findByText("Saved.");
+  const original = fetch.mock.calls[2]!;
+  expect(new Headers(original[1]?.headers).get("If-Match")).toBe('"5"');
+  expect(fetch.mock.calls[4]).toEqual(original);
+  await click("Close settings");
+  await click("Manage storage");
+  await screen.findByText("Archive");
+  expect(screen.queryByText("Retry")).toBeNull();
+});
+
+it("isolates unresolved retirement and version history across billing projects", async () => {
+  const a = { version: 1, versions: [item] };
+  const b = { version: 2, versions: [{ ...item, title: "Second" }] };
+  const { fetch } = start([
+    employee,
+    a,
+    Response.json({ code: "unknown" }, { status: 503 }),
+    b,
+    a,
+    { id: "v1", version: 2 },
+    { version: 2, versions: [] },
+  ]);
+  vi.stubGlobal("confirm", () => true);
+  await screen.findByText("Billing documents");
+  fill("Project UUID", project);
+  await click("Open billing files");
+  await click("Retire v1");
+  await screen.findByText(/Outcome unknown/);
+  fill("Project UUID", "00000000-0000-4000-8000-000000000002");
+  await click("Open billing files");
+  await screen.findByText("Second");
+  expect(screen.queryByText("Survey")).toBeNull();
+  expect(screen.queryByText("Retry")).toBeNull();
+  fill("Project UUID", project);
+  await click("Open billing files");
+  await screen.findByText("Survey");
+  await click("Retry");
+  await screen.findByText("No documents in this category.");
+  expect(fetch.mock.calls[5]).toEqual(fetch.mock.calls[2]);
+});
+
+it("drops unresolved storage commands on principal change", async () => {
+  const me = { ...employee, storageAdmin: true };
+  const initial = { ...storage, backends: [source] };
+  const { client, fetch } = start([
+    me,
+    initial,
+    Response.json({ code: "unknown" }, { status: 503 }),
+    initial,
+  ]);
+  await click("Manage storage");
+  await click("Check connection");
+  await screen.findByText(/Outcome unknown/);
+  client.setQueryData(["session"], {
+    ...me,
+    displayName: "Betty",
+    userId: "other",
+    csrfToken: "new",
+  });
+  await screen.findByText("Betty");
+  await click("Manage storage");
+  await screen.findByText("Archive");
+  expect(screen.queryByText("Retry")).toBeNull();
+  expect(fetch).toHaveBeenCalledTimes(4);
+});
+
+it("ignores an old in-flight result after logout and reauthentication of the same principal", async () => {
+  const me = { ...employee, storageAdmin: true };
+  const initial = { ...storage, backends: [source] };
+  const { fetch, client } = start([me, initial, new Response(null, { status: 204 }), initial]);
+  await click("Manage storage");
+  await screen.findByText("Archive");
+  let finish!: (response: Response) => void;
+  const delayed = new Promise<Response>((resolve) => {
+    finish = resolve;
+  });
+  fetch.mockImplementationOnce(() => delayed);
+  await click("Check connection");
+  await screen.findByText("Saving…");
+  await click("Sign out");
+  await screen.findByText("Welcome back");
+  client.setQueryData(["session"], { ...me, csrfToken: "next-session" });
+  await click("Manage storage");
+  await screen.findByText("Archive");
+  await click("Rotate credentials");
+  fill("Access key ID", "draft");
+  finish(Response.json({ code: "expired" }, { status: 401 }));
+  await delayed;
+  await screen.findByDisplayValue("draft");
+  expect(screen.queryByText("Welcome back")).toBeNull();
+  expect(screen.queryByText("Retry")).toBeNull();
+  expect(fetch).toHaveBeenCalledTimes(5);
+});
+
+it.each([403, 404])("clears both open billing views after a %i denial", async (status) => {
+  const props = { employee, office, scope: "scope", projectId: project, billingOnly: true };
+  const { client } = start(
+    [{ version: 1, versions: [item] }, Response.json({ code: "denied" }, { status })],
+    <PrivateCommands>
+      <Documents {...props} />
+      <Documents {...props} />
+    </PrivateCommands>,
+  );
+  client.setQueryDefaults(["session"], { gcTime: Infinity });
+  client.setQueryData(["session"], employee);
+  expect(await screen.findAllByText("Survey")).toHaveLength(2);
+  fireEvent.click(
+    screen.getAllByRole("button", { name: status === 403 ? "Refresh" : "Download v1" })[0]!,
+  );
+  await waitFor(() => expect(screen.queryAllByText(/records are unavailable/)).toHaveLength(2));
+  expect(screen.queryByText("Survey")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Download v1" })).toBeNull();
+});
+
+it("finishes the original editor when another billing panel retries its command", async () => {
+  const done = vi.fn();
+  const send = vi
+    .fn()
+    .mockRejectedValueOnce(new Error("unavailable"))
+    .mockResolvedValueOnce({ status: 202, headers: new Headers() });
+  const panel = (name: string) => (
+    <Records
+      queryKey={["documents", "scope", office.id, project, "billing"]}
+      employee={employee}
+      load={async () => ({ status: 200 as const, data: { version: 1 } })}
+      poll={() => false}
+    >
+      {(_, actions) => (
+        <button disabled={actions.locked} onClick={() => actions.submit(1, send, done)}>
+          {name}
+        </button>
+      )}
+    </Records>
+  );
+  const { client } = start(
+    [],
+    <PrivateCommands>
+      {panel("First")}
+      {panel("Second")}
+    </PrivateCommands>,
+  );
+  client.setQueryDefaults(["session"], { gcTime: Infinity });
+  client.setQueryData(["session"], employee);
+  await click("First");
+  const retry = await screen.findAllByRole("button", { name: "Retry" });
+  fireEvent.click(retry[1]!);
+  await screen.findByText("Saved.");
+  expect(send.mock.calls[1]).toEqual(send.mock.calls[0]);
+  expect(done).toHaveBeenCalledTimes(1);
+});
+
+it("honors Retry-After across storage panel remounts", async () => {
+  const initial = { ...storage, backends: [source] };
+  const { fetch } = start([
+    { ...employee, storageAdmin: true },
+    initial,
+    Response.json({ code: "limited" }, { status: 429, headers: { "Retry-After": "60" } }),
+    initial,
+    initial,
+    { id: source.id, version: 6 },
+    { ...initial, version: 6 },
+  ]);
+  const now = Date.now();
+  const clock = vi.spyOn(Date, "now").mockReturnValue(now);
+  try {
+    await click("Manage storage");
+    await click("Check connection");
+    await screen.findByText(/Please wait/);
+    await click("Close settings");
+    clock.mockReturnValue(now + 30000);
+    await click("Manage storage");
+    const retry = await screen.findByRole("button", { name: "Retry" });
+    expect(retry.matches(":disabled")).toBe(true);
+    fireEvent.click(retry);
+    expect(fetch).toHaveBeenCalledTimes(4);
+    await click("Close settings");
+    clock.mockReturnValue(now + 60000);
+    await click("Manage storage");
+    await click("Retry");
+    await screen.findByText("Saved.");
+    expect(fetch.mock.calls[5]).toEqual(fetch.mock.calls[2]);
+  } finally {
+    clock.mockRestore();
+  }
+});
+
+it("refreshes reopened storage after a late success without issuing another command", async () => {
+  const initial = { ...storage, backends: [source] };
+  const { fetch } = start([
+    { ...employee, storageAdmin: true },
+    initial,
+    initial,
+    { ...initial, version: 6, backends: [{ ...source, name: "Updated" }] },
+  ]);
+  await click("Manage storage");
+  await screen.findByText("Archive");
+  let finish!: (response: Response) => void;
+  fetch.mockImplementationOnce(
+    () =>
+      new Promise<Response>((resolve) => {
+        finish = resolve;
+      }),
+  );
+  await click("Check connection");
+  await screen.findByText("Saving…");
+  await click("Close settings");
+  await click("Manage storage");
+  await screen.findByText("Saving…");
+  finish(Response.json({ id: source.id, version: 6 }));
+  await screen.findByText("Updated");
+  expect(screen.queryByText("Saving…")).toBeNull();
+  expect(screen.queryByText("Retry")).toBeNull();
+  expect(fetch.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(1);
+});
+
+it("keeps the original retry available after a transient read failure on return", async () => {
+  const initial = { ...storage, backends: [source] };
+  const { fetch } = start([
+    { ...employee, storageAdmin: true },
+    initial,
+    Response.json({ code: "unknown" }, { status: 503 }),
+    Response.json({ code: "unavailable" }, { status: 503 }),
+    { id: source.id, version: 6 },
+    { ...initial, version: 6 },
+  ]);
+  await click("Manage storage");
+  await click("Check connection");
+  await screen.findByText(/Outcome unknown/);
+  await click("Close settings");
+  await click("Manage storage");
+  await screen.findByText(/Unable to load records/);
+  await click("Retry");
+  await screen.findByText("Saved.");
+  await screen.findByText("Archive");
+  expect(fetch.mock.calls[4]).toEqual(fetch.mock.calls[2]);
+});
+
+it("withholds retry if storage access was revoked while settings were closed", async () => {
+  const { fetch } = start([
+    { ...employee, storageAdmin: true },
+    { ...storage, backends: [source] },
+    Response.json({ code: "unknown" }, { status: 503 }),
+    Response.json({ code: "denied" }, { status: 403 }),
+  ]);
+  await click("Manage storage");
+  await click("Check connection");
+  await screen.findByText(/Outcome unknown/);
+  await click("Close settings");
+  await click("Manage storage");
+  await screen.findByText(/records are unavailable/);
+  expect(screen.queryByText("Retry")).toBeNull();
+  expect(fetch.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(1);
+});
+
+it("discards a stale first read still in flight when the original command succeeds", async () => {
+  const initial = { ...storage, backends: [source] };
+  const { fetch } = start([
+    { ...employee, storageAdmin: true },
+    initial,
+    { ...initial, version: 6, backends: [{ ...source, name: "Updated" }] },
+  ]);
+  await click("Manage storage");
+  await screen.findByText("Archive");
+  let commit!: (response: Response) => void;
+  let stale!: (response: Response) => void;
+  fetch.mockImplementationOnce(
+    () =>
+      new Promise<Response>((resolve) => {
+        commit = resolve;
+      }),
+  );
+  fetch.mockImplementationOnce(
+    () =>
+      new Promise<Response>((resolve) => {
+        stale = resolve;
+      }),
+  );
+  await click("Check connection");
+  await screen.findByText("Saving…");
+  await click("Close settings");
+  await click("Manage storage");
+  await screen.findByText("Loading…");
+  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(4));
+  commit(Response.json({ id: source.id, version: 6 }));
+  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(5));
+  stale(Response.json(initial));
+  await screen.findByText("Updated");
+  expect(screen.queryByText("Archive")).toBeNull();
 });

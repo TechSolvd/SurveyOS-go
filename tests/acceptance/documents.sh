@@ -24,8 +24,9 @@
 #                             grants, OpenAPI contract, generated server code,
 #                             header middleware and storage adapters.
 #
-# Pre-implementation expectation: the scanner grant file and the download
-# handler (Content-Disposition) do not exist yet, so offline mode fails there.
+# Offline mode statically verifies the scanner grant file, the OpenAPI download
+# contract (Content-Disposition, nosniff, no-store), the generated server code,
+# the header middleware and the storage adapters against the approved design.
 
 set -euo pipefail
 
@@ -765,8 +766,11 @@ DECLARE
     s text;
 BEGIN
     EXECUTE format('INSERT INTO storage_jobs (id, source, destination, total) VALUES (%L, %L, %L, 3)', j, b1, b2);
-    IF NOT (SELECT state = 'running' AND completed = 0 AND attempts = 0 FROM storage_jobs WHERE id = j) THEN
+    IF (SELECT state = 'running' AND completed = 0 AND attempts = 0 FROM storage_jobs WHERE id = j) IS NOT TRUE THEN
         RAISE EXCEPTION 'a new job must start running with no progress';
+    END IF;
+    IF (SELECT attempts IS NULL FROM storage_jobs WHERE id = j) IS NOT FALSE THEN
+        RAISE EXCEPTION 'a new job must not have NULL attempts';
     END IF;
     PERFORM pg_temp.must_reject('source equals destination',
         format('INSERT INTO storage_jobs (id, source, destination, total) VALUES (gen_random_uuid(), %L, %L, 3)', b2, b2));
@@ -1152,22 +1156,26 @@ done
 grep -Eq '^    get:' <<<"$listing" || fail 'document history must be GET'
 grep -Eq '^    post:' <<<"$listing" || fail 'upload must be POST'
 grep -Eq "^        '?200'?:" <<<"$listing" || fail 'document history must answer 200'
-grep -Eq "^        '?202'?:" <<<"$listing" || fail 'upload must answer 202 (quarantine)'
+# Only the POST operation (up to the next operation key) describes the upload.
+upload="$(awk '/^    post:/ { on = 1; print; next } on && /^    [^ ]/ { on = 0 } on { print }' <<<"$listing")"
+[[ -n "$upload" ]] || fail 'upload POST operation block is empty'
+grep -Eq "^        '?202'?:" <<<"$upload" || fail 'upload must answer 202 (quarantine)'
 for code in 400 401 403 404 409 412 413 415 422 428 503; do
-    grep -Eq "^        '?$code'?:" <<<"$listing" || fail "upload must document $code"
+    grep -Eq "^        '?$code'?:" <<<"$upload" || fail "upload must document $code"
 done
-grep -Fq 'multipart/form-data' <<<"$listing" || fail 'upload must be bounded multipart'
+grep -Fq 'multipart/form-data' <<<"$upload" || fail 'upload must be bounded multipart'
 if grep -Eq '^    (put|patch|delete):' <<<"$listing"; then
     fail 'document history is append-only: no PUT, PATCH or DELETE'
 fi
 for hdr in X-CSRF-Token If-Match Idempotency-Key; do
-    grep -Fq "name: $hdr, in: header, required: true" <<<"$listing" || fail "upload must require $hdr"
+    grep -Fq "name: $hdr, in: header, required: true" <<<"$upload" || fail "upload must require $hdr"
     grep -Fq "name: $hdr, in: header, required: true" <<<"$retire" || fail "retire must require $hdr"
     grep -Fq "name: $hdr, in: header, required: true" <<<"$storage" || fail "storage management must require $hdr"
 done
 form="$(schema_block UploadForm)"
 [[ -n "$form" ]] || fail 'OpenAPI lacks UploadForm'
-grep -Eq '^        (title|file):' <<<"$form" || fail 'UploadForm lacks title or file'
+grep -Eq '^        file:' <<<"$form" || fail 'UploadForm lacks file'
+grep -Eq '^        title:' <<<"$form" || fail 'UploadForm lacks title'
 if grep -Eqi '^        (category|objectKey|object_key|key|path|backend|backendId|sha256|size|mime|state|projectId|officeId):' <<<"$form"; then
     fail 'UploadForm must not let the client choose category, location, digest, state or scope'
 fi

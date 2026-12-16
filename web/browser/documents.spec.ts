@@ -47,7 +47,7 @@ test("employee can retry an uncertain replacement and still download the prior r
   const path = "/api/v1/offices/" + officeId + "/projects/" + id + "/documents/operational";
   const keys: string[] = [];
   let uploaded = false;
-  await page.route("**/api/v1/**", (route) => {
+  await page.route("**/api/v1/**", async (route) => {
     const request = route.request();
     const url = new URL(request.url()).pathname;
     const json = (data: unknown, status = 200) => route.fulfill({ json: data, status });
@@ -82,8 +82,14 @@ test("employee can retry an uncertain replacement and still download the prior r
     expect(headers["if-match"]).toBe('"3"');
     expect(headers["x-csrf-token"]).toBe("fixture");
     expect(headers["content-type"]).toContain("multipart/form-data");
-    expect(request.postDataBuffer()?.toString()).toContain('name="file"; filename="plat.pdf"');
-    expect(request.postDataBuffer()?.toString()).toContain('name="documentId"\r\n\r\ndocument');
+    const parts = await new Response(new Uint8Array(request.postDataBuffer()!), {
+      headers: { "Content-Type": headers["content-type"]! },
+    }).formData();
+    expect(parts.get("documentId")).toBe("document");
+    expect(parts.get("title")).toBe("Plat");
+    const file = parts.get("file") as File;
+    expect(file.name).toBe("plat.pdf");
+    expect(Buffer.from(await file.arrayBuffer())).toEqual(Buffer.from("fake"));
     keys.push(headers["idempotency-key"]!);
     if (keys.length === 1) return json({ code: "unknown" }, 503);
     uploaded = true;
@@ -101,6 +107,10 @@ test("employee can retry an uncertain replacement and still download the prior r
     .setInputFiles({ name: "plat.pdf", mimeType: "application/pdf", buffer: Buffer.from("fake") });
   await fit(page);
   await button(page, "Upload for review").press("Enter");
+  await expect(button(page, "Retry")).toBeVisible();
+  await page.getByRole("button", { name: /Back to results/ }).click();
+  await page.getByRole("button", { name: /260001/ }).click();
+  await button(page, "Operational").click();
   await button(page, "Retry").press("Enter");
   await expect(page.getByText("Pending review")).toBeVisible();
   await expect(page.getByText("Current ready version")).toBeVisible();
@@ -266,6 +276,9 @@ test("an uncertain check retries the same command, stale credentials require rev
   });
   await openSettings(page);
   await button(page, "Check connection").click();
+  await expect(button(page, "Retry")).toBeVisible();
+  await button(page, "Close settings").click();
+  await button(page, "Manage storage").click();
   await button(page, "Retry").click();
   await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
   expect(probeKeys[0]).toMatch(/^[a-f0-9-]{36}$/);
@@ -370,4 +383,49 @@ test("a conflicting switch shows the winning primary and retirement requires a d
   await button(page, "Retire backend").click();
   await expect(archive).toHaveCount(0);
   expect(commands).toEqual(["primary", "disable", "retire"]);
+});
+
+test("a disappearing migration destination requires a new explicit choice", async ({ page }) => {
+  let version = 1;
+  const commands: unknown[] = [];
+  const first = { ...backend, id: officeId, name: "East", references: 0 };
+  const second = {
+    ...first,
+    id: "00000000-0000-4000-8000-000000000003",
+    name: "West",
+    primary: false,
+  };
+  await page.route("**/api/v1/storage", (route) => {
+    const req = route.request();
+    if (req.method() === "GET")
+      return route.fulfill({
+        json: {
+          version,
+          backends: [
+            { ...backend, primary: false },
+            { ...first, health: version === 1 ? "healthy" : "failed" },
+            second,
+          ],
+          jobs: [],
+        },
+      });
+    commands.push(req.postDataJSON());
+    return route.fulfill({ json: { id, version: ++version } });
+  });
+  await openSettings(page);
+  await button(page, "Migrate documents").click();
+  const choice = page.getByRole("combobox", { name: "Destination" });
+  await choice.selectOption(first.id);
+  await button(page, "Refresh").click();
+  await expect(choice).toHaveValue(first.id);
+  version++;
+  await button(page, "Refresh").click();
+  await button(page, "Apply my draft to version 2").click();
+  await expect(choice).toHaveValue("");
+  await expect(button(page, "Start migration")).toBeDisabled();
+  expect(commands).toEqual([]);
+  await choice.selectOption(second.id);
+  await button(page, "Start migration").click();
+  await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
+  expect(commands).toEqual([{ action: "migrate", id, destination: second.id }]);
 });

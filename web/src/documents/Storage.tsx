@@ -147,21 +147,28 @@ function Migrate({
   close: () => void;
 }) {
   const [expected, setExpected] = useState(version);
+  const [destination, select] = useState("");
+  const eligible = destinations.some((item) => item.id === destination);
+  if (destination && !eligible) select("");
   return (
     <form
       className="editor"
       onSubmit={(event) => {
         event.preventDefault();
-        if (version !== expected) return;
-        const destination = field(new FormData(event.currentTarget), "destination");
-        if (destination) submit({ action: "migrate", id: source.id, destination });
+        if (version !== expected || !eligible) return;
+        submit({ action: "migrate", id: source.id, destination });
       }}
     >
       <h3>Migrate from {source.name}</h3>
       <p>Copies are verified before switching each version. Source objects are retained.</p>
       <label className="field">
         Destination
-        <select name="destination" required defaultValue="">
+        <select
+          name="destination"
+          required
+          value={destination}
+          onChange={(e) => select(e.target.value)}
+        >
           <option value="" disabled>
             Choose a backend
           </option>
@@ -178,7 +185,7 @@ function Migrate({
             Apply my draft to version {version}
           </button>
         )}
-        <button className="button primary" disabled={version !== expected}>
+        <button className="button primary" disabled={version !== expected || !eligible}>
           Start migration
         </button>
         <button type="button" className="button" onClick={close}>
