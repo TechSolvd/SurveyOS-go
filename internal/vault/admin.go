@@ -72,7 +72,7 @@ func (s *Service) prepare(ctx context.Context, c Command, id string) (prepared, 
 	default:
 		return p, nil
 	}
-	adapter, err := storage.Open(cfg)
+	adapter, err := s.adapter(cfg)
 	if err != nil {
 		return p, access.ErrInvalid
 	}

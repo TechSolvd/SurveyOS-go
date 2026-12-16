@@ -53,6 +53,7 @@ func workers(parent context.Context, pool *pgxpool.Pool) (func(), error) {
 	store := &vault.Service{Pool: pool}
 	run("migration", time.Second, store.Migrate)
 	run("reconcile", time.Minute, store.Reconcile)
+	run("inspect", 10*time.Second, store.Inspect)
 	if scanner != nil {
 		release := &vault.Service{Pool: scanner}
 		run("scan", time.Second, release.Scan)

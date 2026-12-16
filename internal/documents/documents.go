@@ -28,16 +28,17 @@ type Query struct {
 	Expected                                             int64
 }
 type Version struct {
-	ID         string    `json:"id"`
-	DocumentID string    `json:"documentId"`
-	Title      string    `json:"title"`
-	Filename   string    `json:"filename"`
-	Category   string    `json:"category"`
-	State      string    `json:"state"`
-	Number     int64     `json:"number"`
-	Size       int64     `json:"size"`
-	Retired    bool      `json:"retired"`
-	CreatedAt  time.Time `json:"createdAt"`
+	ID           string    `json:"id"`
+	DocumentID   string    `json:"documentId"`
+	Title        string    `json:"title"`
+	Filename     string    `json:"filename"`
+	Category     string    `json:"category"`
+	State        string    `json:"state"`
+	Number       int64     `json:"number"`
+	Size         int64     `json:"size"`
+	CurrentReady bool      `json:"currentReady"`
+	Retired      bool      `json:"retired"`
+	CreatedAt    time.Time `json:"createdAt"`
 }
 type Result struct {
 	ID      string `json:"id"`

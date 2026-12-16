@@ -161,6 +161,8 @@ func TestPrivateDocumentCommands(t *testing.T) {
 	next, err := service.History(ctx, worker, q, 1, page.NextCursor)
 	require.NoError(t, err)
 	require.Equal(t, first.ID, next.Versions[0].ID)
+	require.True(t, next.Versions[0].CurrentReady)
+	require.False(t, page.Versions[0].CurrentReady)
 	require.Empty(t, next.NextCursor)
 	_, err = service.History(ctx, admin, q, 1, page.NextCursor)
 	require.ErrorIs(t, err, access.ErrInvalid)

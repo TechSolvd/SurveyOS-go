@@ -456,6 +456,9 @@ Table document_versions {
   mime text [not null]
   state text [not null]
   scanned_at timestamptz
+  check_after timestamptz [not null]
+  check_lease uuid
+  integrity text [not null]
   scan_attempts integer [not null]
   scan_after timestamptz [not null]
   retired_at timestamptz

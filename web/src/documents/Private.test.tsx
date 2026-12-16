@@ -10,7 +10,8 @@ const project = "00000000-0000-4000-8000-000000000001";
 const source = {
   id: "source",
   name: "Archive",
-  healthy: true,
+  references: 10,
+  pendingUploads: 0,
   health: "healthy",
   enabled: true,
   bucket: "survey-private",
@@ -292,4 +293,31 @@ it("binds history navigation to the selected project and category", async () => 
     "/api/v1/offices/north/projects/" + project + "/documents/proposal",
   );
   expect(screen.queryByRole("button", { name: "Previous" })).toBeNull();
+});
+
+it("withholds retirement for incomplete inventory, pending uploads and interrupted migrations", async () => {
+  const idle = { ...source, enabled: false, references: 0 };
+  const { fetch } = start([
+    { ...employee, storageAdmin: true },
+    { ...storage, backends: [{ ...idle, pendingUploads: undefined }] },
+    { ...storage, backends: [{ ...idle, pendingUploads: 1 }] },
+    { ...storage, backends: [idle, destination], jobs: [{ ...job, state: "paused" }] },
+    { ...storage, backends: [idle, destination], jobs: [{ ...job, state: "failed" }] },
+    { ...storage, backends: [idle, destination], jobs: [{ ...job, state: "complete" }] },
+  ]);
+  await click("Manage storage");
+  await screen.findByText(/Refresh to verify the inventory/);
+  expect(screen.queryByText("Retire backend")).toBeNull();
+  await click("Refresh");
+  await screen.findByText(/Wait for pending uploads/);
+  expect(screen.queryByText("Retire backend")).toBeNull();
+  for (const label of ["Resume migration", "Retry migration"]) {
+    await click("Refresh");
+    await screen.findByText(label);
+    expect(screen.queryByText("Retire backend")).toBeNull();
+  }
+  await click("Refresh");
+  await screen.findByText("Eligible for retirement.");
+  expect(screen.getByRole("button", { name: "Retire backend" })).toBeTruthy();
+  expect(fetch.mock.calls.every(([, options]) => options?.method === "GET")).toBe(true);
 });

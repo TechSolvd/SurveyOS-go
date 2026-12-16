@@ -29,6 +29,7 @@ const item = {
   title: "Plat",
   filename: "plat.pdf",
   state: "ready",
+  currentReady: true,
   category: "operational",
   createdAt: date,
   size: 4,
@@ -73,7 +74,9 @@ test("employee can retry an uncertain replacement and still download the prior r
     if (request.method() === "GET")
       return json({
         version: uploaded ? 4 : 3,
-        versions: uploaded ? [item, { ...item, id: "v2", number: 2, state: "quarantine" }] : [item],
+        versions: uploaded
+          ? [item, { ...item, id: "v2", number: 2, state: "quarantine", currentReady: false }]
+          : [item],
       });
     const headers = request.headers();
     expect(headers["if-match"]).toBe('"3"');
@@ -100,6 +103,7 @@ test("employee can retry an uncertain replacement and still download the prior r
   await button(page, "Upload for review").press("Enter");
   await button(page, "Retry").press("Enter");
   await expect(page.getByText("Pending review")).toBeVisible();
+  await expect(page.getByText("Current ready version")).toBeVisible();
   await expect(page.getByText("Private documents · 2 versions")).toBeVisible();
   expect(keys[0]).toMatch(/^[a-f0-9-]{36}$/);
   expect(keys).toEqual([keys[0], keys[0]]);
@@ -190,4 +194,180 @@ test("system administrator adds a disabled S3 backend, checks it and enables it"
   await expect(page.getByText("Primary", { exact: true })).toBeVisible();
   expect(actions).toEqual(["create", "probe", "enable"]);
   await fit(page);
+});
+
+const backend = {
+  id,
+  name: "Archive",
+  kind: "s3",
+  endpoint: "https://storage.example.test",
+  region: "test",
+  bucket: "survey-private",
+  pathStyle: true,
+  enabled: true,
+  primary: true,
+  health: "healthy",
+  references: 8,
+  pendingUploads: 0,
+  orphans: 2,
+  unavailable: 1,
+  corrupt: 1,
+  verified: 6,
+};
+async function openSettings(page: Page) {
+  await page.route("**/api/v1/me", (route) =>
+    route.fulfill({
+      json: {
+        ...employee,
+        storageAdmin: true,
+        offices: [{ id: officeId, name: "North", permissions: [] }],
+      },
+    }),
+  );
+  await page.goto("/");
+  await button(page, "Manage storage").click();
+  await expect(page.getByRole("heading", { name: "Archive", exact: true })).toBeVisible();
+  await expect(page.getByText("Private documents")).toHaveCount(0);
+}
+
+test("an uncertain check retries the same command, stale credentials require review and revocation clears settings", async ({
+  page,
+}) => {
+  let version = 2;
+  const probeKeys: string[] = [];
+  await page.route("**/api/v1/storage", (route) => {
+    const req = route.request();
+    if (req.method() === "GET")
+      return route.fulfill({ json: { version, backends: [backend], jobs: [] } });
+    expect(req.headers()["if-match"]).toBe('"' + version + '"');
+    expect(req.headers()["x-csrf-token"]).toBe("fixture");
+    const command = req.postDataJSON() as { action: string };
+    if (command.action === "probe") {
+      probeKeys.push(req.headers()["idempotency-key"]!);
+      if (probeKeys.length === 1)
+        return route.fulfill({ status: 503, json: { code: "unavailable" } });
+      version++;
+      return route.fulfill({ json: { id, version } });
+    }
+    if ("secretKey" in command && command.secretKey === "invalid-key") {
+      return route.fulfill({ status: 422, json: { code: "invalid" } });
+    }
+    expect(command).toEqual({
+      action: "rotate",
+      id,
+      accessKey: "synthetic-id",
+      secretKey: "synthetic-key",
+    });
+    if (version === 3) {
+      version++;
+      return route.fulfill({ status: 412, json: { code: "stale" } });
+    }
+    return route.fulfill({ status: 403, json: { code: "forbidden" } });
+  });
+  await openSettings(page);
+  await button(page, "Check connection").click();
+  await button(page, "Retry").click();
+  await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
+  expect(probeKeys[0]).toMatch(/^[a-f0-9-]{36}$/);
+  expect(probeKeys).toEqual([probeKeys[0], probeKeys[0]]);
+  await button(page, "Rotate credentials").click();
+  await expect(page.getByLabel("Secret access key")).toHaveValue("");
+  await page.getByLabel("Access key ID").fill("synthetic-id");
+  await page.getByLabel("Secret access key").fill("invalid-key");
+  await button(page, "Replace credentials").click();
+  await expect(page.getByText(/Unable to save/)).toBeVisible();
+  await expect(page.getByText("Primary", { exact: true })).toBeVisible();
+  await expect(page.getByText("Health · healthy", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("Access key ID")).toHaveValue("synthetic-id");
+  await page.getByLabel("Secret access key").fill("synthetic-key");
+  await button(page, "Replace credentials").click();
+  await expect(page.getByText(/Conflict\./)).toBeVisible();
+  await expect(button(page, "Replace credentials")).toBeDisabled();
+  await expect(page.getByLabel("Secret access key")).toHaveValue("synthetic-key");
+  await button(page, "Apply my draft to version 4").click();
+  await button(page, "Replace credentials").click();
+  await expect(page.getByText(/records are unavailable/)).toBeVisible();
+  await expect(page.getByText("Archive", { exact: true })).toHaveCount(0);
+  await expect(page.getByLabel("Secret access key")).toHaveCount(0);
+  await expect(button(page, "Add backend")).toHaveCount(0);
+});
+
+test("a conflicting switch shows the winning primary and retirement requires a drained backend", async ({
+  page,
+}) => {
+  let version = 7;
+  let remaining = 2;
+  let retired = false;
+  const other = {
+    ...backend,
+    id: officeId,
+    name: "Current",
+    bucket: "other-private",
+    references: 0,
+    verified: 0,
+    unavailable: 0,
+    corrupt: 0,
+    orphans: 0,
+  };
+  const commands: string[] = [];
+  await page.route("**/api/v1/storage", (route) => {
+    const req = route.request();
+    if (req.method() === "GET") {
+      const archive = {
+        ...backend,
+        primary: version === 7,
+        enabled: version < 9,
+        references: remaining,
+        verified: 0,
+        unavailable: remaining ? 1 : 0,
+        corrupt: remaining ? 1 : 0,
+      };
+      return route.fulfill({
+        json: {
+          version,
+          backends: [...(retired ? [] : [archive]), { ...other, primary: version !== 7 }],
+          jobs: [],
+        },
+      });
+    }
+    const command = req.postDataJSON() as { action: string };
+    commands.push(command.action);
+    expect(req.headers()["if-match"]).toBe('"' + version + '"');
+    version++;
+    if (command.action === "primary") {
+      expect(command).toEqual({ action: "primary", id: other.id });
+      return route.fulfill({ status: 412, json: { code: "stale" } });
+    }
+    expect(command).toEqual({ action: command.action, id });
+    if (command.action === "retire") {
+      expect(remaining).toBe(0);
+      retired = true;
+    }
+    return route.fulfill({ json: { id, version } });
+  });
+  await openSettings(page);
+  const archive = page.getByRole("group", { name: "Archive", exact: true });
+  await expect(archive.getByText(/1 unavailable/)).toBeVisible();
+  await expect(archive.getByText(/1 corrupt/)).toBeVisible();
+  await expect(archive.getByText(/2 orphan/)).toBeVisible();
+  await button(page, "Make primary").click();
+  await expect(page.getByText(/Conflict\./)).toBeVisible();
+  await expect(
+    page.getByRole("group", { name: "Current", exact: true }).getByText("Primary", { exact: true }),
+  ).toBeVisible();
+  await archive.getByRole("button", { name: "Disable", exact: true }).click();
+  await expect(archive.getByText("Disabled", { exact: true })).toBeVisible();
+  await expect(archive.getByText(/Migrate all referenced versions/)).toBeVisible();
+  await expect(button(page, "Retire backend")).toHaveCount(0);
+  remaining = 0;
+  await button(page, "Refresh").click();
+  await expect(archive.getByText("Eligible for retirement.")).toBeVisible();
+  await fit(page);
+  page.once("dialog", (dialog) => dialog.dismiss());
+  await button(page, "Retire backend").click();
+  expect(commands).toEqual(["primary", "disable"]);
+  page.once("dialog", (dialog) => dialog.accept());
+  await button(page, "Retire backend").click();
+  await expect(archive).toHaveCount(0);
+  expect(commands).toEqual(["primary", "disable", "retire"]);
 });

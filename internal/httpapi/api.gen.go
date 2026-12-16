@@ -136,16 +136,17 @@ type DocumentResult struct {
 
 // DocumentVersion defines model for DocumentVersion.
 type DocumentVersion struct {
-	Category   string `json:"category"`
-	CreatedAt  string `json:"createdAt"`
-	DocumentId string `json:"documentId"`
-	Filename   string `json:"filename"`
-	Id         string `json:"id"`
-	Number     int64  `json:"number"`
-	Retired    bool   `json:"retired"`
-	Size       int64  `json:"size"`
-	State      string `json:"state"`
-	Title      string `json:"title"`
+	Category     string `json:"category"`
+	CreatedAt    string `json:"createdAt"`
+	CurrentReady *bool  `json:"currentReady,omitempty"`
+	DocumentId   string `json:"documentId"`
+	Filename     string `json:"filename"`
+	Id           string `json:"id"`
+	Number       int64  `json:"number"`
+	Retired      bool   `json:"retired"`
+	Size         int64  `json:"size"`
+	State        string `json:"state"`
+	Title        string `json:"title"`
 }
 
 // Employee defines model for Employee.
@@ -246,16 +247,22 @@ type StageEvent struct {
 
 // StorageBackend defines model for StorageBackend.
 type StorageBackend struct {
-	Bucket    string `json:"bucket"`
-	Enabled   bool   `json:"enabled"`
-	Endpoint  string `json:"endpoint"`
-	Health    string `json:"health"`
-	Id        string `json:"id"`
-	Kind      string `json:"kind"`
-	Name      string `json:"name"`
-	PathStyle bool   `json:"pathStyle"`
-	Primary   bool   `json:"primary"`
-	Region    string `json:"region"`
+	Bucket         string `json:"bucket"`
+	Corrupt        *int64 `json:"corrupt,omitempty"`
+	Enabled        bool   `json:"enabled"`
+	Endpoint       string `json:"endpoint"`
+	Health         string `json:"health"`
+	Id             string `json:"id"`
+	Kind           string `json:"kind"`
+	Name           string `json:"name"`
+	Orphans        *int64 `json:"orphans,omitempty"`
+	PathStyle      bool   `json:"pathStyle"`
+	PendingUploads *int64 `json:"pendingUploads,omitempty"`
+	Primary        bool   `json:"primary"`
+	References     *int64 `json:"references,omitempty"`
+	Region         string `json:"region"`
+	Unavailable    *int64 `json:"unavailable,omitempty"`
+	Verified       *int64 `json:"verified,omitempty"`
 }
 
 // StorageCommand defines model for StorageCommand.

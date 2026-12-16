@@ -5,6 +5,12 @@
  * OpenAPI spec version: 1.0.0
  */
 export interface StorageBackend {
+  references?: number;
+  pendingUploads?: number;
+  orphans?: number;
+  unavailable?: number;
+  corrupt?: number;
+  verified?: number;
   id: string;
   name: string;
   kind: string;
@@ -71,6 +77,7 @@ export interface DocumentResult {
 }
 
 export interface DocumentVersion {
+  currentReady?: boolean;
   id: string;
   documentId: string;
   title: string;

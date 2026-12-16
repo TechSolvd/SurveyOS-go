@@ -152,7 +152,7 @@ func (m migration) fail(ctx context.Context, tx pgx.Tx, reason string) error {
 }
 
 func (m migration) publish(ctx context.Context, tx pgx.Tx) error {
-	tag, err := tx.Exec(ctx, `UPDATE document_versions SET backend_id=$1
+	tag, err := tx.Exec(ctx, `UPDATE document_versions SET backend_id=$1,check_lease=NULL,integrity='verified',check_after=now()+interval '24 hours'
 		WHERE id=$2 AND backend_id=$3 AND object_key=$4 AND size=$5 AND sha256=$6`,
 		m.destination, m.version, m.source, m.key, m.size, m.digest)
 	if err != nil {

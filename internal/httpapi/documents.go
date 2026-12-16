@@ -293,6 +293,9 @@ func (s *server) ManageStorage(w http.ResponseWriter, r *http.Request, _ ManageS
 		fail(w, 400)
 		return
 	}
+	if observed, ok := w.(*responseStatus); ok {
+		observed.storageAction = c.Action
+	}
 	out, err := s.vault.Change(r.Context(), sessionHash(r), c, expected, r.Header.Get("Idempotency-Key"), w.Header().Get("X-Request-ID"))
 	workResponse(w, 200, out, err)
 }

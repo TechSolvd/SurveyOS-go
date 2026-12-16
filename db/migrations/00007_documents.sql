@@ -32,6 +32,9 @@ CREATE TABLE document_versions (
     created_by uuid NOT NULL REFERENCES staff (id),
     created_at timestamptz NOT NULL DEFAULT statement_timestamp(),
     state text NOT NULL DEFAULT 'quarantine' CHECK (state IN ('quarantine','ready','rejected')),
+    check_after timestamptz NOT NULL DEFAULT statement_timestamp(),
+    check_lease uuid,
+    integrity text NOT NULL DEFAULT 'unchecked' CHECK (integrity IN ('unchecked','verified','unavailable','corrupt')),
     scan_attempts integer NOT NULL DEFAULT 0 CHECK (scan_attempts >= 0),
     scan_after timestamptz NOT NULL DEFAULT statement_timestamp(),
     scanned_at timestamptz CHECK (isfinite(scanned_at)),
@@ -42,6 +45,9 @@ CREATE TABLE document_versions (
     UNIQUE (document_id,id,available)
 );
 CREATE INDEX versions_backend ON document_versions (backend_id,id);
+CREATE INDEX document_check_queue ON document_versions(check_after,id);
+CREATE INDEX ready_documents ON document_versions(document_id,number DESC) WHERE available;
+CREATE INDEX orphan_inventory ON storage_orphans(backend_id);
 CREATE INDEX pending_scans ON document_versions (scan_after,id)
     WHERE state='quarantine' AND retired_at IS NULL;
 
@@ -97,6 +103,7 @@ SELECT id,document_id,number,backend_id,object_key,sha256,size,scan_attempts,sca
 FROM document_versions WHERE state='quarantine' AND retired_at IS NULL;
 
 -- +goose Down
+DROP INDEX orphan_inventory;
 DROP VIEW pending_document_scans;
 DROP TABLE document_evidence, document_versions, documents, document_uploads;
 DROP FUNCTION guard_document_history();

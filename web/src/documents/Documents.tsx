@@ -228,7 +228,11 @@ function History({
                     <li className="version" key={item.id}>
                       <div>
                         <span className="badge">
-                          {item.state === "quarantine" ? "Pending review" : item.state}
+                          {item.state === "quarantine"
+                            ? "Pending review"
+                            : item.state === "ready" && item.currentReady
+                              ? "Current ready version"
+                              : item.state}
                         </span>{" "}
                         v{item.number} · {item.filename}
                         <p>

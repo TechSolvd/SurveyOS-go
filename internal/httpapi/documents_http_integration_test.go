@@ -182,6 +182,12 @@ func TestDocumentHTTP(t *testing.T) {
 		}
 		return w
 	}
+	send(request("GET", "/api/v1/storage", nil), 403)
+	denied := request("POST", "/api/v1/storage", bytes.NewBufferString(`{"action":"rotate","id":"9a8ef9b0-3a9d-48aa-bfc0-248ba61b76a2","accessKey":"synthetic","secretKey":"rotation-canary"}`))
+	denied.Header.Set("Content-Type", "application/json")
+	t.Setenv("SURVEYOS_STORAGE_KEY", base64.StdEncoding.EncodeToString(make([]byte, 32)))
+	send(denied, 403)
+	check("SELECT count(*)=1 FROM audit_events a WHERE action='storage.rotate' AND outcome='denied' AND row_to_json(a)::text NOT LIKE '%rotation-canary%'")
 	valid := func() *http.Request { return upload(filename, data.Bytes(), "") }
 	r := valid()
 	r.Header.Del("Cookie")

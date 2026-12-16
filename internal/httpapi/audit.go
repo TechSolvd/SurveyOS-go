@@ -19,7 +19,8 @@ type Audit interface {
 
 type responseStatus struct {
 	http.ResponseWriter
-	status int
+	status        int
+	storageAction string
 }
 
 func (w *responseStatus) Unwrap() http.ResponseWriter { return w.ResponseWriter }
@@ -57,6 +58,9 @@ func (s *server) observe(r *http.Request, w *responseStatus) {
 		f.Action = "session.read"
 	case "/api/v1/storage":
 		f.Action = "storage.access"
+		if w.storageAction != "" {
+			f.Action = "storage." + w.storageAction
+		}
 	case "/api/v1/clients":
 		f.Action = "clients.read"
 	case "/api/v1/workers":

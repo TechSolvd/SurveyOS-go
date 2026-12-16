@@ -260,3 +260,21 @@ func TestOrphanGraceAndReconciliation(t *testing.T) {
 	f.check("SELECT count(*)=1 AND bool_and(object_key='expired') FROM storage_orphans")
 	f.check("SELECT count(*)=1 FROM audit_events WHERE action='storage.reconcile'")
 }
+
+func TestVaultInspect(t *testing.T) {
+	f := newVaultFixture(t)
+	id := f.local("inspection")
+	f.seedVersion(id)
+	inspect := func() vault.Backend {
+		f.exec("UPDATE document_versions SET check_after=now()")
+		require.NoError(t, f.service.Inspect(t.Context()))
+		return f.status().Backends[0]
+	}
+	require.EqualValues(t, 1, inspect().Unavailable)
+	path := filepath.Join(os.Getenv("SURVEYOS_STORAGE_ROOT"), "inspection", "object")
+	require.NoError(t, os.WriteFile(path, []byte("damaged"), 0600))
+	require.EqualValues(t, 1, inspect().Corrupt)
+	require.NoError(t, os.WriteFile(path, []byte("private"), 0600))
+	require.EqualValues(t, 1, inspect().Verified)
+	f.check("SELECT count(*)=3 FROM audit_events WHERE action='storage.inspect'")
+}

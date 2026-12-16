@@ -58,6 +58,12 @@ function BackendEditor({
       }}
     >
       <h3>{backend ? "Rotate credentials for " + backend.name : "Add a storage backend"}</h3>
+      {backend && (
+        <p>
+          SurveyOS checks the replacement credentials before saving. A failed check leaves the
+          current credentials in place.
+        </p>
+      )}
       {!backend && (
         <>
           <div className="fields">
@@ -183,6 +189,43 @@ function Migrate({
   );
 }
 
+function retirementBlockers(backend: StorageBackend, busy: boolean) {
+  const reasons: string[] = [];
+  if (backend.primary) reasons.push("Switch the primary or stop uploads.");
+  if (backend.enabled) reasons.push("Disable the backend.");
+  if (busy) reasons.push("Finish the migration.");
+  if (backend.references === undefined || backend.pendingUploads === undefined)
+    reasons.push("Refresh to verify the inventory.");
+  if (backend.references) reasons.push("Migrate all referenced versions.");
+  if (backend.pendingUploads) reasons.push("Wait for pending uploads to finish.");
+  return reasons;
+}
+
+function Inventory({ backend: b, blockers }: { backend: StorageBackend; blockers: string[] }) {
+  return (
+    <>
+      <p>
+        {b.references ?? "—"} referenced versions · {b.pendingUploads ?? "—"} pending uploads
+      </p>
+      <p>
+        Reconciliation · {b.verified ?? "—"} verified · {b.unavailable ?? "—"} unavailable ·{" "}
+        {b.corrupt ?? "—"} corrupt · {b.orphans ?? "—"} orphan objects
+      </p>
+      {(!!b.corrupt || !!b.unavailable) && (
+        <p className="notice">Review integrity failures with the recovery operator.</p>
+      )}
+      {!!b.orphans && (
+        <p>Keep orphan objects until retention and hold requirements are reviewed.</p>
+      )}
+      {blockers.length ? (
+        <p>Retirement blocked. {blockers.join(" ")}</p>
+      ) : (
+        <p>Eligible for retirement.</p>
+      )}
+    </>
+  );
+}
+
 function Backend({
   backend: b,
   status,
@@ -209,8 +252,11 @@ function Backend({
       destination.health === "healthy" &&
       !busy(destination.id),
   );
+  const blockers = retirementBlockers(b, busy(b.id));
+  const migrationCandidate = !b.primary && !busy(b.id) && !!b.references && b.pendingUploads === 0;
+  const canMigrate = migrationCandidate && destinations.length > 0;
   return (
-    <Card>
+    <Card role="group" aria-label={b.name}>
       <CardHeader>
         <CardTitle>{b.name}</CardTitle>
         <span className="badge">{b.primary ? "Primary" : b.enabled ? "Enabled" : "Disabled"}</span>
@@ -227,10 +273,29 @@ function Backend({
             : "Local filesystem"}{" "}
           · {b.bucket}
         </p>
+        <Inventory backend={b} blockers={blockers} />
+        {b.health === "failed" && (
+          <p className="notice" role="alert">
+            The last connection or permission check failed.
+          </p>
+        )}
+        {b.health !== "healthy" && (
+          <p>
+            Check the connection and storage permissions before enabling or choosing this backend as
+            primary.
+          </p>
+        )}
+        {isSource && (
+          <p>Finish the migration before enabling or choosing this source as primary.</p>
+        )}
+        {isDestination && <p>Finish the migration before disabling this destination.</p>}
+        {migrationCandidate && !canMigrate && (
+          <p>Enable a healthy destination with no unfinished migrations to move these files.</p>
+        )}
       </CardContent>
       {editor === "rotate" ? (
         <BackendEditor version={status.version} backend={b} submit={save} close={close} />
-      ) : editor === "migrate" ? (
+      ) : editor === "migrate" && canMigrate ? (
         <Migrate
           version={status.version}
           source={b}
@@ -283,12 +348,12 @@ function Backend({
               Enable
             </button>
           )}
-          {!b.primary && !busy(b.id) && destinations.length > 0 && (
+          {canMigrate && (
             <button className="button" onClick={() => edit("migrate")}>
               Migrate documents
             </button>
           )}
-          {!b.enabled && !busy(b.id) && (
+          {blockers.length === 0 && (
             <button
               className="link"
               onClick={() => {

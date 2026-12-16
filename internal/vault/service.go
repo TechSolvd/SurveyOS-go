@@ -17,9 +17,26 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-type Service struct{ Pool *pgxpool.Pool }
+type Service struct {
+	Pool    *pgxpool.Pool
+	Adapter func(storage.Config) (storage.Store, error)
+}
+
+func (s *Service) adapter(c storage.Config) (storage.Store, error) {
+	if s.Adapter != nil {
+		return s.Adapter(c)
+	}
+	return storage.Open(c)
+}
 
 type Backend struct {
+	References  int64 `json:"references"`
+	Pending     int64 `json:"pendingUploads"`
+	Orphans     int64 `json:"orphans"`
+	Unavailable int64 `json:"unavailable"`
+	Corrupt     int64 `json:"corrupt"`
+	Verified    int64 `json:"verified"`
+
 	ID        string `json:"id"`
 	Name      string `json:"name"`
 	Kind      string `json:"kind"`
@@ -61,7 +78,15 @@ func (s *Service) Status(ctx context.Context, h [32]byte) (Status, error) {
 		if err := tx.QueryRow(ctx, "SELECT version FROM storage_settings").Scan(&out.Version); err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, "SELECT id::text,name,kind,endpoint,region,bucket,path_style,enabled,is_primary,health FROM storage_backends WHERE retired_at IS NULL ORDER BY name,id")
+		rows, err := tx.Query(ctx, `SELECT stats.n,
+ (SELECT count(*) FROM document_uploads WHERE backend_id=b.id),
+ (SELECT count(*) FROM storage_orphans WHERE backend_id=b.id),
+ stats.unavailable,stats.corrupt,stats.verified,b.id::text,name,kind,endpoint,region,bucket,path_style,enabled,is_primary,health
+ FROM storage_backends b CROSS JOIN LATERAL (
+ SELECT count(*) AS n,count(*) FILTER(WHERE integrity='unavailable') AS unavailable,
+ count(*) FILTER(WHERE integrity='corrupt') AS corrupt,count(*) FILTER(WHERE integrity='verified') AS verified
+ FROM document_versions WHERE backend_id=b.id) stats
+ WHERE b.retired_at IS NULL ORDER BY b.name,b.id`)
 		if err != nil {
 			return err
 		}
@@ -155,5 +180,5 @@ func (s *Service) Open(ctx context.Context, id string) (storage.Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	return storage.Open(c)
+	return s.adapter(c)
 }

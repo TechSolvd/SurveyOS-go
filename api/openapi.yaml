@@ -471,6 +471,12 @@ components:
       additionalProperties: false
       required: [id, name, kind, endpoint, region, bucket, pathStyle, enabled, primary, health]
       properties:
+        references: {type: integer, format: int64}
+        pendingUploads: {type: integer, format: int64}
+        orphans: {type: integer, format: int64}
+        unavailable: {type: integer, format: int64}
+        corrupt: {type: integer, format: int64}
+        verified: {type: integer, format: int64}
         id: {type: string}
         name: {type: string}
         kind: {type: string}
@@ -523,6 +529,7 @@ components:
       additionalProperties: false
       required: [id, documentId, title, filename, category, state, number, size, createdAt, retired]
       properties:
+        currentReady: {type: boolean}
         id: {type: string}
         documentId: {type: string}
         title: {type: string}

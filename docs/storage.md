@@ -104,3 +104,41 @@ Quarantine unmatched inventory for operator review after the grace period.
 No automatic purge is authorized. Require approved retention, legal-hold,
 backup and destruction rules before removing any copy or decommissioning a
 bucket. Rehearse coordinated PostgreSQL, key and object restore in isolation.
+
+## Offline recovery exercise and incident response
+
+Run `just test-integration` after `just build`. TestPrivateStorageRecovery
+uses disposable PostgreSQL and private directories. It switches the primary
+during an upload and races two replacements, then performs the following
+exercise with synthetic data.
+
+1. Quiesce writers and workers. Capture a coordinated pg_dump archive and
+   the inventory and bytes of both locations, including reservations.
+2. Restore into an isolated empty database and separate private root. Revoke
+   restored sessions before permitting new authentication. Verify runtime
+   privileges and reapply any revocations made after the backup cutoff.
+3. Read each recorded location. Compare byte counts and SHA-256 with
+   PostgreSQL, check project history against audit, and verify version order.
+   Confirm that the old session fails, a fresh login still lacks revoked
+   system access, pending bytes remain inaccessible and the prior ready
+   download matches. Reconcile unbound copies before resuming workers.
+
+The background inspector leases one due object every ten seconds per process.
+Successful checks are due again in 24 hours, failures in 15 minutes. Monitor
+queue age against inventory size. The admin view shows last known results.
+Unavailable includes missing, inaccessible or oversized objects. Corrupt
+indicates a successful read with a size or digest mismatch. Orphan counts
+represent expired reservations, which may never have produced bytes. Audit
+records identify affected versions without object names. On a discrepancy,
+pause related migration work, restrict affected access, preserve evidence
+and escalate to the storage owner. Compare independent backups before
+recovery. Do not mark bytes clean manually.
+
+For a failed cutover, pause migration and keep both locations accessible.
+If a primary switch alone needs reversal, select the previously validated
+backend again. A migration source stays ineligible while a job is unfinished.
+Repair and finish the job before switching back and migrating in reverse.
+Existing retained objects must verify before reuse. Never revert PostgreSQL
+references independently of verified object copies. Record recovery evidence
+for #28 and #29. Live provider validation and release ownership are tracked
+separately in #42.

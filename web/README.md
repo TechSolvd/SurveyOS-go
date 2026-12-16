@@ -66,3 +66,9 @@ during a submission or retry and excludes them from browser storage, query
 keys and mutation variables. Close settings to discard an unsent draft.
 The UI polls running migrations and pending scans every five seconds while
 the view is active. **Refresh** requests the latest authorized state.
+
+Each backend shows version references, pending uploads, recent integrity
+results and orphan counts. Check the list of blockers before retirement.
+A disabled backend can retire once it has no remaining references, uploads
+or unfinished migrations. Retirement leaves objects in place. Follow the
+storage runbook for discrepancies and retention review.
