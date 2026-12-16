@@ -22,7 +22,16 @@ export interface Employee {
   offices: Office[];
 }
 
+export interface LeadReminder {
+  id: string;
+  prospectName: string;
+  service: string;
+  priority: string;
+  nextFollowupAt: string;
+}
+
 export interface Job {
+  leadId?: string;
   id: string;
   jobNumber: string;
   name: string;
@@ -47,6 +56,8 @@ export interface Job {
 }
 
 export interface Dashboard {
+  dueLeadCount?: number;
+  leadReminders?: LeadReminder[];
   asOf: string;
   officeId: string;
   rows: Job[];
@@ -156,6 +167,19 @@ export interface Assignment {
 }
 
 export interface WorkInput {
+  prospectName?: string;
+  company?: string;
+  source?: string;
+  ownerId?: string;
+  priority?: string;
+  estimatedFee?: string;
+  notes?: string;
+  nextFollowupAt?: string;
+  channel?: string;
+  happenedAt?: string;
+  outcome?: string;
+  note?: string;
+  clientName?: string;
   kind?: string;
   name?: string;
   billingAddress?: string;
@@ -183,6 +207,74 @@ export interface WorkCommand {
   id?: string;
   childId?: string;
   input: WorkInput;
+}
+
+export interface ConversionInput {
+  name: string;
+  proposal: boolean;
+  clientId?: string;
+  clientName?: string;
+  kind?: string;
+  billingAddress?: string;
+}
+
+export interface Inquiry {
+  prospectName: string;
+  service: string;
+  company?: string;
+  email?: string;
+  phone?: string;
+  siteAddress?: string;
+  county?: string;
+  source?: string;
+  ownerId?: string;
+  estimatedFee?: string;
+  notes?: string;
+  nextFollowupAt?: string;
+  priority?: string;
+}
+
+export interface Followup {
+  id: string;
+  staffId: string;
+  displayName: string;
+  channel: string;
+  outcome: string;
+  happenedAt: string;
+  note?: string;
+  nextFollowupAt?: string;
+}
+
+export interface Lead {
+  id: string;
+  version: number;
+  createdAt: string;
+  status: string;
+  priority: string;
+  prospectName: string;
+  service: string;
+  originalInquiry: Inquiry;
+  followups: Followup[];
+  company?: string;
+  email?: string;
+  phone?: string;
+  siteAddress?: string;
+  county?: string;
+  source?: string;
+  ownerId?: string;
+  estimatedFee?: string;
+  notes?: string;
+  nextFollowupAt?: string;
+  ownerName?: string;
+  projectId?: string;
+  archivedAt?: string;
+}
+
+export interface LeadPage {
+  asOf: string;
+  rows: Lead[];
+  total: number;
+  nextCursor?: string;
 }
 
 export interface WorkResult {
@@ -251,6 +343,37 @@ export type ListWorkersParams = {
 
 export type GetProjectParams = {
   officeId: OfficeFilterParameter;
+};
+
+export type ListLeadsParams = {
+  officeId: OfficeFilterParameter;
+  queue?: ListLeadsQueue;
+  cursor?: string;
+};
+
+export type ListLeadsQueue = (typeof ListLeadsQueue)[keyof typeof ListLeadsQueue];
+
+export const ListLeadsQueue = {
+  open: "open",
+  due: "due",
+  terminal: "terminal",
+  archived: "archived",
+} as const;
+
+export type ConvertLeadParams = {
+  officeId: OfficeFilterParameter;
+};
+
+export type ConvertLeadHeaders = {
+  /** @pattern ^"[1-9][0-9]*"$ */
+  "If-Match": string;
+  /** @pattern ^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$ */
+  "Idempotency-Key": string;
+  "X-CSRF-Token": string;
+};
+
+export type ConvertLeadBody = {
+  input: ConversionInput;
 };
 
 export type RunCommandHeaders = {
@@ -801,6 +924,115 @@ export const getProject = async (
   return { data, status: res.status, headers: res.headers } as getProjectResponse;
 };
 
+export type listLeadsResponse200 = {
+  data: LeadPage;
+  status: 200;
+};
+
+export type listLeadsResponseDefault = {
+  data: FailureResponse;
+  status: Exclude<HTTPStatusCodes, 200>;
+};
+
+export type listLeadsResponseSuccess = listLeadsResponse200 & {
+  headers: Headers;
+};
+export type listLeadsResponseError = listLeadsResponseDefault & {
+  headers: Headers;
+};
+
+export type listLeadsResponse = listLeadsResponseSuccess | listLeadsResponseError;
+
+export const getListLeadsUrl = (params: ListLeadsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/leads?${stringifiedParams}` : `/api/v1/leads`;
+};
+
+/**
+ * @summary Coordinator follow-up queue and inquiry history
+ */
+export const listLeads = async (
+  params: ListLeadsParams,
+  options?: RequestInit,
+): Promise<listLeadsResponse> => {
+  const res = await fetch(getListLeadsUrl(params), {
+    ...options,
+    method: "GET",
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: listLeadsResponse["data"] = body ? JSON.parse(body) : {};
+  return { data, status: res.status, headers: res.headers } as listLeadsResponse;
+};
+
+export type convertLeadResponse201 = {
+  data: WorkResult;
+  status: 201;
+};
+
+export type convertLeadResponseDefault = {
+  data: FailureResponse;
+  status: Exclude<HTTPStatusCodes, 201>;
+};
+
+export type convertLeadResponseSuccess = convertLeadResponse201 & {
+  headers: Headers;
+};
+export type convertLeadResponseError = convertLeadResponseDefault & {
+  headers: Headers;
+};
+
+export type convertLeadResponse = convertLeadResponseSuccess | convertLeadResponseError;
+
+export const getConvertLeadUrl = (id: string, params: ConvertLeadParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/leads/${id}/conversion?${stringifiedParams}`
+    : `/api/v1/leads/${id}/conversion`;
+};
+
+/**
+ * @summary Convert one qualified lead to a quote project
+ */
+export const convertLead = async (
+  id: string,
+  convertLeadBody: ConvertLeadBody,
+  params: ConvertLeadParams,
+  headers: ConvertLeadHeaders,
+  options?: RequestInit,
+): Promise<convertLeadResponse> => {
+  const res = await fetch(getConvertLeadUrl(id, params), {
+    ...options,
+    method: "POST",
+    headers: getHeaders({ "Content-Type": "application/json" }, headers, options?.headers),
+    body: JSON.stringify(convertLeadBody),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: convertLeadResponse["data"] = body ? JSON.parse(body) : {};
+  return { data, status: res.status, headers: res.headers } as convertLeadResponse;
+};
+
 export type runCommandResponse200 = {
   data: WorkResult;
   status: 200;
@@ -831,10 +1063,10 @@ export const getRunCommandUrl = (officeId: string, action: string) => {
 
 /**
  * Browser sends the configured Origin. Use the parent version for all
- * changes except client.create, project.create and project.view.
+ * changes except client.create, lead.create, project.create and project.view.
  * Return the original aggregate reference on a matching 24-hour retry.
  * See docs/technical.md for the action-specific field allowlists.
- * @summary Execute one authorized directory or project command
+ * @summary Execute one authorized directory, lead or project command
  */
 export const runCommand = async (
   officeId: string,

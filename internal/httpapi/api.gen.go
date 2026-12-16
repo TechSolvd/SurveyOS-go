@@ -14,6 +14,30 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for ListLeadsParamsQueue.
+const (
+	Archived ListLeadsParamsQueue = "archived"
+	Due      ListLeadsParamsQueue = "due"
+	Open     ListLeadsParamsQueue = "open"
+	Terminal ListLeadsParamsQueue = "terminal"
+)
+
+// Valid indicates whether the value is a known member of the ListLeadsParamsQueue enum.
+func (e ListLeadsParamsQueue) Valid() bool {
+	switch e {
+	case Archived:
+		return true
+	case Due:
+		return true
+	case Open:
+		return true
+	case Terminal:
+		return true
+	default:
+		return false
+	}
+}
+
 // Assigned defines model for Assigned.
 type Assigned struct {
 	DisplayName string             `json:"displayName"`
@@ -62,17 +86,29 @@ type Contact struct {
 	Retired bool               `json:"retired"`
 }
 
+// ConversionInput defines model for ConversionInput.
+type ConversionInput struct {
+	BillingAddress *string             `json:"billingAddress,omitempty"`
+	ClientId       *openapi_types.UUID `json:"clientId,omitempty"`
+	ClientName     *string             `json:"clientName,omitempty"`
+	Kind           *string             `json:"kind,omitempty"`
+	Name           string              `json:"name"`
+	Proposal       bool                `json:"proposal"`
+}
+
 // Dashboard defines model for Dashboard.
 type Dashboard struct {
-	AsOf       time.Time          `json:"asOf"`
-	DueNow     *int               `json:"dueNow,omitempty"`
-	NextCursor *string            `json:"nextCursor,omitempty"`
-	OfficeId   openapi_types.UUID `json:"officeId"`
-	Overdue    *int               `json:"overdue,omitempty"`
-	Recent     *[]Job             `json:"recent,omitempty"`
-	Rows       []Job              `json:"rows"`
-	Total      int                `json:"total"`
-	Upcoming   *int               `json:"upcoming,omitempty"`
+	AsOf          time.Time          `json:"asOf"`
+	DueLeadCount  *int               `json:"dueLeadCount,omitempty"`
+	DueNow        *int               `json:"dueNow,omitempty"`
+	LeadReminders *[]LeadReminder    `json:"leadReminders,omitempty"`
+	NextCursor    *string            `json:"nextCursor,omitempty"`
+	OfficeId      openapi_types.UUID `json:"officeId"`
+	Overdue       *int               `json:"overdue,omitempty"`
+	Recent        *[]Job             `json:"recent,omitempty"`
+	Rows          []Job              `json:"rows"`
+	Total         int                `json:"total"`
+	Upcoming      *int               `json:"upcoming,omitempty"`
 }
 
 // Employee defines model for Employee.
@@ -90,25 +126,98 @@ type Failure struct {
 	RequestId string `json:"requestId"`
 }
 
+// Followup defines model for Followup.
+type Followup struct {
+	Channel        string             `json:"channel"`
+	DisplayName    string             `json:"displayName"`
+	HappenedAt     time.Time          `json:"happenedAt"`
+	Id             openapi_types.UUID `json:"id"`
+	NextFollowupAt *time.Time         `json:"nextFollowupAt,omitempty"`
+	Note           *string            `json:"note,omitempty"`
+	Outcome        string             `json:"outcome"`
+	StaffId        openapi_types.UUID `json:"staffId"`
+}
+
+// Inquiry defines model for Inquiry.
+type Inquiry struct {
+	Company        *string             `json:"company,omitempty"`
+	County         *string             `json:"county,omitempty"`
+	Email          *string             `json:"email,omitempty"`
+	EstimatedFee   *string             `json:"estimatedFee,omitempty"`
+	NextFollowupAt *time.Time          `json:"nextFollowupAt,omitempty"`
+	Notes          *string             `json:"notes,omitempty"`
+	OwnerId        *openapi_types.UUID `json:"ownerId,omitempty"`
+	Phone          *string             `json:"phone,omitempty"`
+	Priority       *string             `json:"priority,omitempty"`
+	ProspectName   string              `json:"prospectName"`
+	Service        string              `json:"service"`
+	SiteAddress    *string             `json:"siteAddress,omitempty"`
+	Source         *string             `json:"source,omitempty"`
+}
+
 // Job defines model for Job.
 type Job struct {
-	ClientName            string             `json:"clientName"`
-	County                *string            `json:"county,omitempty"`
-	CreatedAt             time.Time          `json:"createdAt"`
-	EstimatedFieldMinutes *int               `json:"estimatedFieldMinutes,omitempty"`
-	EstimatedPoints       *int               `json:"estimatedPoints,omitempty"`
-	Held                  bool               `json:"held"`
-	Id                    openapi_types.UUID `json:"id"`
-	JobNumber             string             `json:"jobNumber"`
-	Name                  string             `json:"name"`
-	NextDueAt             *time.Time         `json:"nextDueAt,omitempty"`
-	OpenTasks             int                `json:"openTasks"`
-	Service               string             `json:"service"`
-	SiteAddress           string             `json:"siteAddress"`
-	Stage                 string             `json:"stage"`
-	StageEnteredAt        time.Time          `json:"stageEnteredAt"`
-	TargetDate            *string            `json:"targetDate,omitempty"`
-	Version               int64              `json:"version"`
+	ClientName            string              `json:"clientName"`
+	County                *string             `json:"county,omitempty"`
+	CreatedAt             time.Time           `json:"createdAt"`
+	EstimatedFieldMinutes *int                `json:"estimatedFieldMinutes,omitempty"`
+	EstimatedPoints       *int                `json:"estimatedPoints,omitempty"`
+	Held                  bool                `json:"held"`
+	Id                    openapi_types.UUID  `json:"id"`
+	JobNumber             string              `json:"jobNumber"`
+	LeadId                *openapi_types.UUID `json:"leadId,omitempty"`
+	Name                  string              `json:"name"`
+	NextDueAt             *time.Time          `json:"nextDueAt,omitempty"`
+	OpenTasks             int                 `json:"openTasks"`
+	Service               string              `json:"service"`
+	SiteAddress           string              `json:"siteAddress"`
+	Stage                 string              `json:"stage"`
+	StageEnteredAt        time.Time           `json:"stageEnteredAt"`
+	TargetDate            *string             `json:"targetDate,omitempty"`
+	Version               int64               `json:"version"`
+}
+
+// Lead defines model for Lead.
+type Lead struct {
+	ArchivedAt      *time.Time          `json:"archivedAt,omitempty"`
+	Company         *string             `json:"company,omitempty"`
+	County          *string             `json:"county,omitempty"`
+	CreatedAt       time.Time           `json:"createdAt"`
+	Email           *string             `json:"email,omitempty"`
+	EstimatedFee    *string             `json:"estimatedFee,omitempty"`
+	Followups       []Followup          `json:"followups"`
+	Id              openapi_types.UUID  `json:"id"`
+	NextFollowupAt  *time.Time          `json:"nextFollowupAt,omitempty"`
+	Notes           *string             `json:"notes,omitempty"`
+	OriginalInquiry Inquiry             `json:"originalInquiry"`
+	OwnerId         *openapi_types.UUID `json:"ownerId,omitempty"`
+	OwnerName       *string             `json:"ownerName,omitempty"`
+	Phone           *string             `json:"phone,omitempty"`
+	Priority        string              `json:"priority"`
+	ProjectId       *openapi_types.UUID `json:"projectId,omitempty"`
+	ProspectName    string              `json:"prospectName"`
+	Service         string              `json:"service"`
+	SiteAddress     *string             `json:"siteAddress,omitempty"`
+	Source          *string             `json:"source,omitempty"`
+	Status          string              `json:"status"`
+	Version         int64               `json:"version"`
+}
+
+// LeadPage defines model for LeadPage.
+type LeadPage struct {
+	AsOf       time.Time `json:"asOf"`
+	NextCursor *string   `json:"nextCursor,omitempty"`
+	Rows       []Lead    `json:"rows"`
+	Total      int       `json:"total"`
+}
+
+// LeadReminder defines model for LeadReminder.
+type LeadReminder struct {
+	Id             openapi_types.UUID `json:"id"`
+	NextFollowupAt time.Time          `json:"nextFollowupAt"`
+	Priority       string             `json:"priority"`
+	ProspectName   string             `json:"prospectName"`
+	Service        string             `json:"service"`
 }
 
 // Member defines model for Member.
@@ -169,19 +278,32 @@ type WorkInput struct {
 	AssigneeId            *openapi_types.UUID `json:"assigneeId,omitempty"`
 	Assignments           *[]Assignment       `json:"assignments,omitempty"`
 	BillingAddress        *string             `json:"billingAddress,omitempty"`
+	Channel               *string             `json:"channel,omitempty"`
 	ClientId              *openapi_types.UUID `json:"clientId,omitempty"`
+	ClientName            *string             `json:"clientName,omitempty"`
+	Company               *string             `json:"company,omitempty"`
 	County                *string             `json:"county,omitempty"`
 	DueAt                 *time.Time          `json:"dueAt,omitempty"`
 	Email                 *string             `json:"email,omitempty"`
+	EstimatedFee          *string             `json:"estimatedFee,omitempty"`
 	EstimatedFieldMinutes *int                `json:"estimatedFieldMinutes,omitempty"`
 	EstimatedPoints       *int                `json:"estimatedPoints,omitempty"`
+	HappenedAt            *time.Time          `json:"happenedAt,omitempty"`
 	Kind                  *string             `json:"kind,omitempty"`
 	Name                  *string             `json:"name,omitempty"`
+	NextFollowupAt        *time.Time          `json:"nextFollowupAt,omitempty"`
+	Note                  *string             `json:"note,omitempty"`
+	Notes                 *string             `json:"notes,omitempty"`
+	Outcome               *string             `json:"outcome,omitempty"`
+	OwnerId               *openapi_types.UUID `json:"ownerId,omitempty"`
 	Phone                 *string             `json:"phone,omitempty"`
 	Primary               *bool               `json:"primary,omitempty"`
+	Priority              *string             `json:"priority,omitempty"`
 	Proposal              *bool               `json:"proposal,omitempty"`
+	ProspectName          *string             `json:"prospectName,omitempty"`
 	Service               *string             `json:"service,omitempty"`
 	SiteAddress           *string             `json:"siteAddress,omitempty"`
+	Source                *string             `json:"source,omitempty"`
 	Status                *string             `json:"status,omitempty"`
 	TargetDate            *string             `json:"targetDate,omitempty"`
 	Title                 *string             `json:"title,omitempty"`
@@ -236,6 +358,29 @@ type GetDashboardParams struct {
 	Cursor   *string            `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
+// ListLeadsParams defines parameters for ListLeads.
+type ListLeadsParams struct {
+	OfficeId OfficeFilter          `form:"officeId" json:"officeId"`
+	Queue    *ListLeadsParamsQueue `form:"queue,omitempty" json:"queue,omitempty"`
+	Cursor   *string               `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// ListLeadsParamsQueue defines parameters for ListLeads.
+type ListLeadsParamsQueue string
+
+// ConvertLeadJSONBody defines body for ConvertLead for application/json ContentType.
+type ConvertLeadJSONBody struct {
+	Input ConversionInput `json:"input"`
+}
+
+// ConvertLeadParams defines parameters for ConvertLead.
+type ConvertLeadParams struct {
+	OfficeId       OfficeFilter       `form:"officeId" json:"officeId"`
+	IfMatch        string             `json:"If-Match"`
+	IdempotencyKey openapi_types.UUID `json:"Idempotency-Key"`
+	XCSRFToken     string             `json:"X-CSRF-Token"`
+}
+
 // LogoutParams defines parameters for Logout.
 type LogoutParams struct {
 	XCSRFToken string `json:"X-CSRF-Token"`
@@ -272,6 +417,9 @@ type ListWorkersParams struct {
 	OfficeId OfficeFilter `form:"officeId" json:"officeId"`
 }
 
+// ConvertLeadJSONRequestBody defines body for ConvertLead for application/json ContentType.
+type ConvertLeadJSONRequestBody ConvertLeadJSONBody
+
 // RunCommandJSONRequestBody defines body for RunCommand for application/json ContentType.
 type RunCommandJSONRequestBody = WorkCommand
 
@@ -289,6 +437,12 @@ type ServerInterface interface {
 	// GetDashboard Read work in a permitted office
 	// (GET /api/v1/dashboard)
 	GetDashboard(w http.ResponseWriter, r *http.Request, params GetDashboardParams)
+	// ListLeads Coordinator follow-up queue and inquiry history
+	// (GET /api/v1/leads)
+	ListLeads(w http.ResponseWriter, r *http.Request, params ListLeadsParams)
+	// ConvertLead Convert one qualified lead to a quote project
+	// (POST /api/v1/leads/{id}/conversion)
+	ConvertLead(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params ConvertLeadParams)
 	// Logout Revoke the current session
 	// (POST /api/v1/logout)
 	Logout(w http.ResponseWriter, r *http.Request, params LogoutParams)
@@ -298,7 +452,7 @@ type ServerInterface interface {
 	// ListMembers List current and ended memberships in an office with grants.manage
 	// (GET /api/v1/members)
 	ListMembers(w http.ResponseWriter, r *http.Request, params ListMembersParams)
-	// RunCommand Execute one authorized directory or project command
+	// RunCommand Execute one authorized directory, lead or project command
 	// (POST /api/v1/offices/{officeId}/commands/{action})
 	RunCommand(w http.ResponseWriter, r *http.Request, officeId openapi_types.UUID, action string, params RunCommandParams)
 	// ChangeRoles Replace the roles of an existing member in this office
@@ -333,6 +487,18 @@ func (_ Unimplemented) GetDashboard(w http.ResponseWriter, r *http.Request, para
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ListLeads Coordinator follow-up queue and inquiry history
+// (GET /api/v1/leads)
+func (_ Unimplemented) ListLeads(w http.ResponseWriter, r *http.Request, params ListLeadsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ConvertLead Convert one qualified lead to a quote project
+// (POST /api/v1/leads/{id}/conversion)
+func (_ Unimplemented) ConvertLead(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params ConvertLeadParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // Logout Revoke the current session
 // (POST /api/v1/logout)
 func (_ Unimplemented) Logout(w http.ResponseWriter, r *http.Request, params LogoutParams) {
@@ -351,7 +517,7 @@ func (_ Unimplemented) ListMembers(w http.ResponseWriter, r *http.Request, param
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// RunCommand Execute one authorized directory or project command
+// RunCommand Execute one authorized directory, lead or project command
 // (POST /api/v1/offices/{officeId}/commands/{action})
 func (_ Unimplemented) RunCommand(w http.ResponseWriter, r *http.Request, officeId openapi_types.UUID, action string, params RunCommandParams) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -604,6 +770,178 @@ func (siw *ServerInterfaceWrapper) GetDashboard(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetDashboard(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListLeads operation middleware
+func (siw *ServerInterfaceWrapper) ListLeads(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListLeadsParams
+
+	// ------------- Required query parameter "officeId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "officeId", r.URL.Query(), &params.OfficeId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "officeId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "officeId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "queue" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "queue", r.URL.Query(), &params.Queue, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "queue"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "queue", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListLeads(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ConvertLead operation middleware
+func (siw *ServerInterfaceWrapper) ConvertLead(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ConvertLeadParams
+
+	// ------------- Required query parameter "officeId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "officeId", r.URL.Query(), &params.OfficeId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "officeId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "officeId", Err: err})
+		}
+		return
+	}
+
+	headers := r.Header
+
+	// ------------- Required header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch string
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = IfMatch
+
+	} else {
+		err := fmt.Errorf("Header parameter If-Match is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "If-Match", Err: err})
+		return
+	}
+
+	// ------------- Required header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey openapi_types.UUID
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: "uuid"})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = IdempotencyKey
+
+	} else {
+		err := fmt.Errorf("Header parameter Idempotency-Key is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Idempotency-Key", Err: err})
+		return
+	}
+
+	// ------------- Required header parameter "X-CSRF-Token" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-CSRF-Token")]; found {
+		var XCSRFToken string
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-CSRF-Token", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-CSRF-Token", valueList[0], &XCSRFToken, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-CSRF-Token", Err: err})
+			return
+		}
+
+		params.XCSRFToken = XCSRFToken
+
+	} else {
+		err := fmt.Errorf("Header parameter X-CSRF-Token is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "X-CSRF-Token", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ConvertLead(w, r, id, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1134,6 +1472,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/projects/{projectId}", wrapper.GetProject)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/leads", wrapper.ListLeads)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/leads/{id}/conversion", wrapper.ConvertLead)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/offices/{officeId}/commands/{action}", wrapper.RunCommand)
