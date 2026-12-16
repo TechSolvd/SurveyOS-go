@@ -51,8 +51,11 @@ detail and recent views. The explicit view command belongs to Work.
 
 Lead intake uses the same coordinator-only office scope as the directory.
 The dashboard preview and due queue share the reminder predicate, ordering
-and database clock. A conversion orchestrates directory and project writes
-on the caller's transaction. It creates no nested command receipts. The
+and database clock. The office command opens a transaction and locks the
+selected client and qualified lead. `internal/command.Convert` coordinates
+audited operations through its Conversion interface. `internal/directory`
+owns all client and contact writes. Work creates the quote and records the
+lead transition. Each step uses the caller's transaction. It creates no nested command receipts. The
 client, project and lead audit records share a request ID. A successful
 retry returns only the previously committed project reference.
 
@@ -62,7 +65,7 @@ retry returns only the previously committed project reference.
 | --- | --- | --- |
 | Access | Local users, external identities, staff relationships, offices, permissions, grants and sessions | Audit |
 | Directory | Clients and contacts | Access |
-| Work | Leads, conversion, projects, duties, lifecycle, tasks and per-viewer recents | Directory, Access |
+| Work | Leads, projects, duties, lifecycle, tasks and per-viewer recents | Directory, Access |
 | Proposals | Revisions, terms and recorded decisions | Work, Documents |
 | Planning | Visits and assigned employees | Work, Access |
 | Time | Effort recorded against work | Work, Access |

@@ -5,6 +5,7 @@ import (
 	"regexp"
 
 	"github.com/TechSolvd/SurveyOS-go/internal/access"
+	"github.com/TechSolvd/SurveyOS-go/internal/command"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -121,7 +122,7 @@ func (w *writer) changeLead(ctx context.Context) (Result, error) {
 		if lead.status != "qualified" {
 			return Result{}, access.ErrConflict
 		}
-		return w.convertLead(ctx, lead)
+		return command.Convert(ctx, w.Input.ClientID, conversion{w, lead})
 	case "lead.status":
 		if lead.status == w.Input.Status || w.Input.Status == "qualified" && lead.site == "" {
 			return Result{}, access.ErrConflict
@@ -155,23 +156,26 @@ func (w *writer) updateLead(ctx context.Context, status string) (Result, error) 
 	return r, err
 }
 
-// The existing client, if any, was locked before the lead. New rows are
-// private to this transaction and can wait until after the lead checks.
-func (w *writer) convertLead(ctx context.Context, lead leadState) (Result, error) {
-	clientID := w.Input.ClientID
-	child := *w
-	if clientID == "" {
-		child.Action, child.Input = "client.create", w.Input.clientInput()
-		child.facts = map[string]any{"leadId": w.ID}
-		client, err := child.changeClient(ctx)
-		if err != nil {
-			return Result{}, err
-		}
-		if err = child.audit(ctx, "client", client); err != nil {
-			return Result{}, err
-		}
-		clientID = client.ID
+// The owner adapters share the outer writer's transaction, actor and request.
+type conversion struct {
+	*writer
+	lead leadState
+}
+
+func (w conversion) CreateClient(ctx context.Context) (Result, error) {
+	child := *w.writer
+	child.Action, child.Input = "client.create", w.Input.clientInput()
+	child.facts = map[string]any{"leadId": w.ID}
+	client, err := child.changeClient(ctx)
+	if err != nil {
+		return Result{}, err
 	}
+	return client, child.audit(ctx, "client", client)
+}
+
+func (w conversion) CreateQuote(ctx context.Context, clientID string) (Result, error) {
+	child := *w.writer
+	lead := w.lead
 	child.Action = "project.create"
 	child.Input = Input{Name: w.Input.Name, Proposal: w.Input.Proposal, ClientID: clientID,
 		Service: lead.service, SiteAddress: lead.site, County: lead.county}
@@ -180,13 +184,14 @@ func (w *writer) convertLead(ctx context.Context, lead leadState) (Result, error
 	if err != nil {
 		return Result{}, err
 	}
-	if err = child.audit(ctx, "project", project); err != nil {
-		return Result{}, err
-	}
-	w.facts["projectId"], w.facts["clientId"] = project.ID, clientID
+	return project, child.audit(ctx, "project", project)
+}
+
+func (w conversion) MarkConverted(ctx context.Context, clientID, projectID string) error {
+	w.facts["projectId"], w.facts["clientId"] = projectID, clientID
 	converted, err := w.updateLead(ctx, "converted")
 	if err != nil {
-		return Result{}, err
+		return err
 	}
-	return project, w.audit(ctx, "lead", converted)
+	return w.audit(ctx, "lead", converted)
 }

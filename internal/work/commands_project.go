@@ -7,19 +7,6 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-func (w *writer) lockClient(ctx context.Context, id string) error {
-	tag, err := w.tx.Exec(ctx, `SELECT 1 FROM clients WHERE office_id=$1 AND id=$2
-		AND archived_at IS NULL FOR SHARE`, w.OfficeID, id)
-	if err != nil {
-		return err
-	}
-	if tag.RowsAffected() != 1 {
-		return access.ErrNotFound
-	}
-
-	return nil
-}
-
 // The active client has already been locked or created in this transaction.
 func (w *writer) createProject(ctx context.Context, leadID string) (Result, error) {
 	in := w.Input
