@@ -53,3 +53,9 @@ func TestLeadInputs(t *testing.T) {
 		}
 	}
 }
+
+func TestLeadRejectsWhitespaceInEmail(t *testing.T) {
+	if validIntake(Input{ProspectName: "Example", Email: "a\u2003b@example.com", Service: "Survey"}) {
+		t.Fatal("accepted Unicode whitespace in email")
+	}
+}

@@ -29,7 +29,7 @@ function OfficeTime({
           step={1}
           name={name}
           required={name === "happenedAt"}
-          value={value}
+          defaultValue={value}
           onChange={(e) => setValue(e.target.value)}
         />
       </label>

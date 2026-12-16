@@ -449,6 +449,12 @@ it("records a chosen occurrence of a repeated office hour", async () => {
   await click(/^record attempt$/i);
   fireEvent.change(screen.getByLabelText("Channel"), { target: { value: "Phone" } });
   fireEvent.change(screen.getByLabelText("Outcome"), { target: { value: "Called" } });
+  for (const year of ["0002", "0020", "0202"]) {
+    fireEvent.change(screen.getByLabelText(/attempt time/i), {
+      target: { value: year + "-11-01T01:30" },
+    });
+    expect(screen.getByDisplayValue("Called")).toBeTruthy();
+  }
   fireEvent.change(screen.getByLabelText(/attempt time/i), {
     target: { value: "2026-11-01T01:30" },
   });
