@@ -11,17 +11,28 @@
 #      UUID, keeps the original P- identifier in the history, and consumes no
 #      value from the shared company sequence.
 #
-# Only contracts that already exist are used: the projects, project_identifiers,
-# job_allocations, annual_job_counters and leads tables, allocate_job_number_at
+# Final scope. Only contracts that already exist are used: the projects,
+# project_identifiers, job_allocations, annual_job_counters and leads tables,
+# the project_initial_stage trigger (migration 00009), allocate_job_number_at
 # and convert_proposal_number(project uuid, expected_version bigint) text, and
 # the command decoder
 #
 #   decodeCommand(action string, body []byte) (work.Command, error)
 #
-# in package httpapi. No stored procedure name for release is assumed. F06 has
-# no proposals table or acceptance command yet, so only its identity-retention
-# part (the conversion primitive and its ledgers) is covered. See the completion
-# report for what remains uncovered.
+# in package httpapi. No stored procedure name for release is assumed.
+#
+# Covered: the initial stage of direct and proposal jobs, the shared annual
+# sequence, identity retention on acceptance (the conversion primitive and its
+# ledgers), permanence of reservations and history, lead conversion, and the
+# decoder's explicit proposal boolean. For lead.convert, the existing-client and
+# new-client bodies are two valid shapes of the same action; mixed or incomplete
+# client shapes are rejected, and only different actions are checked as
+# non-interchangeable.
+#
+# Not covered here: the proposal_revisions table, accept_proposal_number (which
+# requires an accepted, evidenced revision) and the proposal.* commands, nor the
+# service-level acceptance transaction that moves the job from quote to research.
+# See the completion report.
 #
 # Two modes:
 #   release.sh --emit-sql   Print the transactional PostgreSQL cases, and nothing
@@ -33,10 +44,9 @@
 #                           decoder contract in a temporary copy of go.mod, go.sum
 #                           and internal/ with GOPROXY=off. No database, no network.
 #
-# The database cases need the service to choose the stage; they pin only what a
-# row may hold. A direct job may be stored at research and never at quote. A
-# direct job inserted without a stage is either stored at research or refused
-# (not-null or check violation); it is never stored at quote.
+# The database cases follow the final schema: stage has no default, and the
+# trigger stores a direct job at research and a P- job at quote. A direct job is
+# never stored at quote, whether the stage is given or omitted.
 
 set -euo pipefail
 
@@ -188,22 +198,22 @@ BEGIN
         RAISE EXCEPTION 'a refused direct job at quote consumed a number';
     END IF;
 
-    -- No stage chosen: stored at research or refused, never quote.
+    -- No stage chosen: the final schema has no stage default, and the
+    -- project_initial_stage trigger derives it from the allocated number.
     outcome := pg_temp.try_stage(
         pg_temp.project_sql('e5000000-0000-4000-8000-0000000000d8', false, NULL, NULL,
             timestamptz '2043-03-01 12:00:00+00'),
         'e5000000-0000-4000-8000-0000000000d8');
-    IF outcome NOT IN ('research', 'ERR:23502', 'ERR:23514') THEN
-        RAISE EXCEPTION 'a direct job without a chosen stage was stored as %', outcome;
+    IF outcome IS DISTINCT FROM 'research' THEN
+        RAISE EXCEPTION 'a direct job without a chosen stage was stored as %, not research', outcome;
     END IF;
 
-    -- A proposal without a chosen stage is stored at quote or refused.
     outcome := pg_temp.try_stage(
         pg_temp.project_sql('e5000000-0000-4000-8000-0000000000d7', true, NULL, NULL,
             timestamptz '2043-03-01 12:00:00+00'),
         'e5000000-0000-4000-8000-0000000000d7');
-    IF outcome NOT IN ('quote', 'ERR:23502', 'ERR:23514') THEN
-        RAISE EXCEPTION 'a proposal without a chosen stage was stored as %', outcome;
+    IF outcome IS DISTINCT FROM 'quote' THEN
+        RAISE EXCEPTION 'a proposal without a chosen stage was stored as %, not quote', outcome;
     END IF;
     IF pg_temp.ledger() <> before THEN
         RAISE EXCEPTION 'undone probes changed the ledger';
@@ -602,7 +612,7 @@ const (
 	rcClient = "a4b5c6d7-e8f9-4a0b-8c1d-2e3f4a5b6c7d"
 )
 
-// rcShape is one command that chooses between a proposal and a direct job
+// rcShape is one request body that chooses between a proposal and a direct job
 // through the explicit proposal boolean: opening a job, and converting a lead
 // with an existing or a new client.
 type rcShape struct {
@@ -779,13 +789,15 @@ func TestReleaseContractCallerCannotChooseStageOrNumber(t *testing.T) {
 	}
 }
 
-// A command for one path is not valid for another: a lead conversion cannot be
-// replayed as a direct creation, nor the reverse, to change the kind of job.
-func TestReleaseContractPathsDoNotCrossOver(t *testing.T) {
+// A command for one action is not valid for another: a lead conversion cannot
+// be replayed as a direct creation, nor the reverse, to change the kind of job.
+// The existing-client and new-client conversions are two bodies of the SAME
+// lead.convert action, so they are not compared here: each is valid for it.
+func TestReleaseContractActionsDoNotCrossOver(t *testing.T) {
 	shapes := rcShapes()
 	for _, from := range shapes {
 		for _, to := range shapes {
-			if from.name == to.name {
+			if from.action == to.action {
 				continue
 			}
 			for _, v := range []string{`true`, `false`} {
@@ -794,6 +806,71 @@ func TestReleaseContractPathsDoNotCrossOver(t *testing.T) {
 				})
 			}
 		}
+	}
+}
+
+// lead.convert takes exactly one complete client shape: an existing clientId
+// alone, or a complete new client (kind, clientName, billingAddress). The two
+// valid shapes share the action, so each decodes and keeps only its own fields.
+func TestReleaseContractConversionAcceptsEitherClientShape(t *testing.T) {
+	shapes := rcShapes()
+	existing, fresh := shapes[1], shapes[2]
+	if existing.action != "lead.convert" || fresh.action != "lead.convert" {
+		t.Fatal("test bug: expected both client shapes to use lead.convert")
+	}
+	for _, v := range []bool{true, false} {
+		body := fmt.Sprintf(`"proposal":%t`, v)
+		e := rcAccepts(t, existing, existing.body(body))
+		if e.Input.ClientID != rcClient || e.Input.Kind != "" || e.Input.ClientName != "" || e.Input.BillingAddress != "" {
+			t.Fatalf("existing client decoded as %+v", e.Input)
+		}
+		n := rcAccepts(t, fresh, fresh.body(body))
+		if n.Input.ClientID != "" || n.Input.Kind != "person" || n.Input.ClientName != "Pat Prospect" || n.Input.BillingAddress == "" {
+			t.Fatalf("new client decoded as %+v", n.Input)
+		}
+	}
+}
+
+// Mixing the existing-client and new-client shapes in one conversion is
+// rejected, whichever kind of job is requested: any new-client field beside
+// clientId, and any incomplete new client without one.
+func TestReleaseContractConversionRejectsMixedOrIncompleteClient(t *testing.T) {
+	const action = "lead.convert"
+	fresh := []string{
+		`"kind":"person"`, `"clientName":"Pat Prospect"`, `"billingAddress":"1 Fixture Way, Albany, NY"`,
+	}
+	empty := []string{`"kind":""`, `"clientName":""`, `"billingAddress":""`}
+	build := func(proposal string, members ...string) string {
+		all := append([]string{`"name":"Lot 7 Survey"`, `"proposal":` + proposal}, members...)
+		return `{"id":"` + rcLead + `","input":{` + strings.Join(all, ",") + `}}`
+	}
+	existing := `"clientId":"` + rcClient + `"`
+	for _, proposal := range []string{`true`, `false`} {
+		// Sanity: the two valid shapes are accepted by the same builder.
+		for _, ok := range [][]string{{existing}, fresh} {
+			if _, err := decodeCommand(action, []byte(build(proposal, ok...))); err != nil {
+				t.Fatalf("valid client shape rejected: %v", err)
+			}
+		}
+		for mask := 1; mask < 8; mask++ {
+			var subset, blanks []string
+			for i := range fresh {
+				if mask&(1<<i) != 0 {
+					subset = append(subset, fresh[i])
+					blanks = append(blanks, empty[i])
+				}
+			}
+			// An existing client plus any new-client field, real or blank.
+			rcRejects(t, action, build(proposal, append([]string{existing}, subset...)...))
+			rcRejects(t, action, build(proposal, append(subset, existing)...))
+			rcRejects(t, action, build(proposal, append([]string{existing}, blanks...)...))
+			// An incomplete new client has no clientId to complete it.
+			if len(subset) < len(fresh) {
+				rcRejects(t, action, build(proposal, subset...))
+			}
+		}
+		// No client at all.
+		rcRejects(t, action, build(proposal))
 	}
 }
 
