@@ -20,6 +20,12 @@
 - Integrate and verify delegated changes.
 - Investigate review findings and resolve confirmed blockers.
 
+### Project management
+
+Own [post-merge reconciliation](#post-merge-reconciliation) for every
+SurveyOS-Go delivery and follow-up PR without waiting for another maintainer
+prompt. Engineering owns implementation and supplies verification evidence.
+
 ### Claude
 
 - Develop independent acceptance and contract tests.
@@ -234,6 +240,32 @@ Before reporting any engineering task complete:
    mergeability, reviews and checks on the final head before notifying the
    maintainer. Leave merging to the maintainer. If a prerequisite is missing,
    report the blocker and outstanding work without claiming completion.
+
+## Post-merge reconciliation
+
+1. When a PR is ready, hand its URL, affected issues and verification evidence
+   to the project manager. Include follow-up fixes even when their milestone
+   already has a merged feature PR. Use references that preserve manual
+   acceptance review before issue closure.
+2. On observing a merge into `main`, start reconciliation immediately.
+   At the start of each project-management or engineering session, check for
+   missed merges and outstanding verification, including work merged while
+   agents were offline. Delegate the project-management work when engineering
+   is active. Reuse existing evidence and avoid duplicate updates.
+3. Confirm the merged revision is on `main`. Inspect final reviews, test
+   results and the post-merge Verify run against each issue's criteria.
+   If relying on a later passing run, establish ancestry and check that the
+   relevant scenarios ran. Record earlier failures and their disposition.
+   Keep unverified items open with the missing evidence or regression linked.
+4. Update the [SurveyOS Project](https://github.com/orgs/TechSolvd/projects/1),
+   issue checklists, milestones and roadmap. Link the merged PR, revision
+   and verification run. Close only satisfied issues as completed. Close a
+   milestone once all required work is verified. Preserve historical links
+   and check individual issue states when counters disagree.
+5. Recheck downstream dependencies and decision approvals before marking
+   work ready. Keep production readiness (#42) open for separate maintainer
+   disposition. Verify the resulting GitHub state and report changes and
+   remaining blockers. This duty grants no merge or deployment authority.
 
 ## Definition of Done
 
