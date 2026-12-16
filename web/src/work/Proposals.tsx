@@ -7,6 +7,7 @@ import {
   type ProposalRevision,
   type ProposalTerms,
 } from "../api.gen";
+import { cents } from "./money";
 import { OfficeTime, officeInstant } from "./OfficeTime";
 import { Editor, field, timestamp, useOffice, usePage, useRead } from "./shared";
 
@@ -17,13 +18,6 @@ const paragraphs = [
   ["assumptions", "Assumptions"],
   ["exclusions", "Exclusions"],
 ] as const;
-
-function cents(value: string) {
-  if (!/^[0-9]{1,12}(\.[0-9]{1,2})?$/.test(value))
-    throw Error("Use nonnegative amounts with at most 12 whole digits and two decimal places.");
-  const [whole, fraction = ""] = value.split(".");
-  return Number(whole + fraction.padEnd(2, "0"));
-}
 
 export function readTerms(form: FormData): ProposalTerms {
   const fee = field(form, "fee");

@@ -5,6 +5,7 @@ import { getMe, logout, type Employee } from "./api.gen";
 
 import { endSession, request } from "./session";
 import { Work } from "./work/Work";
+import { Billing } from "./work/Billing";
 import { BillingDocuments } from "./documents/Documents";
 import { PrivateCommands } from "./documents/shared";
 import { Storage } from "./documents/Storage";
@@ -170,8 +171,17 @@ function Workspace({ employee }: { employee: Employee }) {
           <p role="status" className="message">
             Choose an office to view your work.
           </p>
-        ) : (
+        ) : office?.permissions.includes("billing.read") ? null : (
           <Denied />
+        )}
+        {office?.permissions.includes("billing.read") && (
+          <Billing
+            key={office.id}
+            pendingRequests={pendingRequests}
+            scope={scope}
+            employee={employee}
+            office={office}
+          />
         )}
       </section>
       {office?.permissions.includes("billing.read") && (

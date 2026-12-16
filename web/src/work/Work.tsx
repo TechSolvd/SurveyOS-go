@@ -12,8 +12,12 @@ import {
 } from "../api.gen";
 import { Context, duties, useOffice, useRead, usePage, useWrite, timestamp } from "./shared";
 import { Leads, Reminders } from "./Leads";
+import { TimeTotals } from "./Effort";
 import { Directory } from "./Directory";
+import { Support } from "./Support";
 import { Project } from "./Project";
+import { Agenda, VisitSummary } from "./Agenda";
+import { JobArchive } from "./Lifecycle";
 
 type Filters = Omit<GetDashboardParams, "officeId" | "cursor">;
 function choices(office: Office) {
@@ -59,16 +63,21 @@ export function Work({
 }) {
   const [restricted, deny] = useState(false);
   const [project, open] = useState("");
-  const [view, setView] = useState<"Jobs" | "Clients" | "Leads" | "Due">("Jobs");
+  const [view, setView] = useState<
+    "Jobs" | "Clients" | "Leads" | "Due" | "Schedule" | "Job archive" | "Support"
+  >("Jobs");
+  const views = office.coordinator
+    ? (["Jobs", "Schedule", "Clients", "Leads", "Job archive", "Support"] as const)
+    : (["Jobs", "Schedule", "Support"] as const);
   if (restricted) return denied;
   return (
     <Context.Provider
       value={{ employee, office, scope, pendingRequests, deny: () => deny(true), open }}
     >
       <div className="workspace">
-        {!project && office.coordinator && (
+        {!project && (
           <nav aria-label="Workspace" className="line">
-            {(["Jobs", "Clients", "Leads"] as const).map((name) => (
+            {views.map((name) => (
               <button
                 key={name}
                 className="button"
@@ -81,6 +90,9 @@ export function Work({
           </nav>
         )}
         {project && <Project id={project} back={() => open("")} />}
+        {view === "Schedule" && <Agenda hidden={!!project} />}
+        {view === "Job archive" && office.coordinator && !project && <JobArchive />}
+        {view === "Support" && !project && <Support />}
         {view === "Clients" && office.coordinator && <Directory hidden={!!project} />}
         {view === "Jobs" && <Home hidden={!!project} due={() => setView("Due")} />}
         {(view === "Leads" || view === "Due") && office.coordinator && (
@@ -217,13 +229,15 @@ function Results({
         data.dueLeadCount !== undefined && (
           <Reminders count={data.dueLeadCount} items={data.leadReminders ?? []} due={due} />
         )}
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <div className="dashboard-counts">
         {(
           [
             ["Jobs", data.total],
             ["Overdue", data.overdue],
             ["Due now", data.dueNow],
             ["Upcoming", data.upcoming],
+            ["On hold", data.heldCount],
+            ["Open visits", data.openVisits],
           ] as const
         ).map(
           ([name, count]) =>
@@ -235,6 +249,9 @@ function Results({
             ),
         )}
       </div>
+      {office.employee && data.personalEffort && (
+        <TimeTotals title="My time across office assignments" totals={data.personalEffort} />
+      )}
       <p className="text-sm" role="status">
         {filters.queue === "office" || (office.coordinator && !office.employee)
           ? "Office queue"
@@ -243,6 +260,7 @@ function Results({
       </p>
       {write.feedback}
       <fieldset ref={list} tabIndex={-1} disabled={write.locked} className="min-w-0 space-y-4">
+        <VisitSummary data={data} view={view} />
         {data.rows.length ? (
           <Jobs rows={data.rows} asOf={data.asOf} view={view} />
         ) : (
@@ -295,7 +313,7 @@ function Jobs({ rows, asOf, view }: { rows: Job[]; asOf: string; view: (id: stri
     <table className="jobs">
       <thead>
         <tr>
-          {["Job", "Client & site", "Progress", "Tasks"].map((name) => (
+          {["Job", "Client & site", "Progress", "Tasks & visits"].map((name) => (
             <th key={name} scope="col">
               {name}
             </th>
@@ -328,7 +346,13 @@ function Jobs({ rows, asOf, view }: { rows: Job[]; asOf: string; view: (id: stri
               </p>
             </td>
             <td>
-              {job.openTasks} open{job.nextDueAt && <p>Next {timestamp(job.nextDueAt, office)}</p>}
+              {job.openTasks} open {job.openTasks === 1 ? "task" : "tasks"}
+              {job.nextDueAt && <p>Next {timestamp(job.nextDueAt, office)}</p>}
+              {job.openVisits !== undefined && (
+                <p>
+                  {job.openVisits} open {job.openVisits === 1 ? "visit" : "visits"}
+                </p>
+              )}
             </td>
           </tr>
         ))}

@@ -10,7 +10,12 @@ import {
 } from "../api.gen";
 import { Editor, duties, field, timestamp, useRead, useOffice, useWrite } from "./shared";
 import { ProposalPanel, TermsFields, readTerms } from "./Proposals";
+import { ProjectVisits } from "./ProjectVisits";
+import { ProjectEffort } from "./Effort";
+import { Production } from "./Production";
 import { StageChange } from "./StageChange";
+import { Lifecycle } from "./Lifecycle";
+import { ProjectSupport } from "./Support";
 import { Documents } from "../documents/Documents";
 import { dueInstant, localInput } from "./time";
 
@@ -299,7 +304,7 @@ function Summary({ job }: { job: Job }) {
         {(
           [
             ["Target", job.targetDate],
-            ["Field minutes", job.estimatedFieldMinutes],
+            ["Estimated field minutes", job.estimatedFieldMinutes],
             ["Estimated points", job.estimatedPoints],
             ["Next task due", job.nextDueAt && timestamp(job.nextDueAt, office)],
           ] as const
@@ -337,10 +342,12 @@ export function Project({ id, back }: { id: string; back: () => void }) {
           <Summary job={data.job} />
           {office.coordinator && (
             <>
+              <Lifecycle job={data.job} back={back} />
               <ProposalPanel project={data} />
               {editable(data.job) && <StageChange job={data.job} />}
             </>
           )}
+          <ProjectVisits project={data} />
           <Documents
             versionCount={data.documentVersionCount}
             office={office}
@@ -386,6 +393,8 @@ export function Project({ id, back }: { id: string; back: () => void }) {
               </ul>
             )}
           </section>
+          <ProjectEffort project={data} editable={editable(data.job)} />
+          <Production project={data} />
           <section>
             <h2>Stage history</h2>
             {data.history.map((event) => (
@@ -394,6 +403,7 @@ export function Project({ id, back }: { id: string; back: () => void }) {
               </p>
             ))}
           </section>
+          <ProjectSupport project={data} />
         </>
       )}
     </>

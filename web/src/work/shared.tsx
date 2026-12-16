@@ -168,14 +168,15 @@ export function useWrite(done: (result: WorkResult) => void) {
         response.status === 404 ||
         (action !== "project.view" && [200, 201, 409, 412].includes(response.status))
       )
-        // Conversion removes the source row. Keep its editor mounted until
-        // the success callback opens the new project. Returning to the queue
-        // fetches a fresh page. If the user already left the editor,
-        // refresh whichever view is now active.
+        // Conversion and archival remove the current resource. Keep its
+        // editor mounted until success navigates to the new view. If
+        // the editor already closed, refresh the active view instead.
         await client.invalidateQueries({
           queryKey: prefix(context),
           refetchType:
-            mounted.current && action === "lead.convert" && response.status === 201
+            mounted.current &&
+            ((action === "lead.convert" && response.status === 201) ||
+              (action === "project.archive" && response.status === 200))
               ? "none"
               : "active",
         });

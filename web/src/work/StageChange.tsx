@@ -56,7 +56,9 @@ export function StageChange({ job }: { job: Job }) {
           ? "The project stage changed. Close this form and review the current stage."
           : closing && job.openTasks > 0
             ? "Complete or cancel all open tasks first."
-            : undefined
+            : closing && (job.openVisits ?? 0) > 0
+              ? "Complete or cancel all open visits first."
+              : undefined
       }
       input={(form) => ({
         stage,

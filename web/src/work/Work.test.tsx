@@ -719,3 +719,76 @@ it("requires a reason for rework and records the review outcome with the stage",
     input: { stage: "drafting", reason: "Revise legend", outcome: "rework" },
   });
 });
+
+it("shows scoped hold and visit counts while keeping lifecycle controls coordinator-only", async () => {
+  const held = { ...job, held: true, openVisits: 1 };
+  start(
+    employee,
+    { ...home, rows: [held], total: 1, heldCount: 1, openVisits: 1 },
+    { id: job.id, version: 3 },
+    { ...detail, job: held },
+  );
+  await screen.findByText("1 open visit");
+  expect(screen.getByText("Open visits").nextElementSibling?.textContent).toBe("1");
+  expect(screen.getByText("On hold").nextElementSibling?.textContent).toBe("1");
+  expect(screen.queryByRole("button", { name: "Job archive" })).toBeNull();
+  await click(/260001/);
+  await screen.findByText("Check plats");
+  expect(
+    screen.queryByRole("button", { name: /resume project|complete|add task|change stage/i }),
+  ).toBeNull();
+});
+
+it("prevents closing a project with an open visit", async () => {
+  const delivered = { ...job, stage: "delivered", openTasks: 0, openVisits: 1 };
+  start(coordinator, home, { id: job.id, version: 3 }, { ...detail, job: delivered, tasks: [] });
+  await click(/260001/);
+  await click(/^change stage$/i);
+  fireEvent.change(screen.getByLabelText("Next stage"), { target: { value: "complete" } });
+  await screen.findByText("Complete or cancel all open visits first.");
+  expect(screen.getByRole("button", { name: "Save stage" }).hasAttribute("disabled")).toBe(true);
+});
+
+it("keeps a blocked archive visible without disclosing financial details", async () => {
+  const closed = { ...detail, job: { ...job, stage: "cancelled", openTasks: 0 }, tasks: [] };
+  const read = start(coordinator, home, { id: job.id, version: 3 }, closed, failure(409), closed);
+  await click(/260001/);
+  await click(/^archive project$/i);
+  await click(/^confirm archive$/i);
+  await screen.findByText(/conflict/i);
+  expect(read.mock.calls[4]?.[0]).toContain("project.archive");
+  expect(screen.getByRole("heading", { name: "Bay" })).toBeDefined();
+  expect(screen.queryByRole("button", { name: "Restore project" })).toBeNull();
+});
+
+it("resets archive paging on search and keeps a restore reason through a stale version", async () => {
+  const archived = { ...job, stage: "complete", openTasks: 0, archivedAt: home.asOf };
+  const first = { ...home, rows: [archived] };
+  const page = { ...first, nextCursor: undefined, rows: [{ ...archived, jobNumber: "260002" }] };
+  const read = start(coordinator, home, first, page, first, failure(412), {
+    ...first,
+    rows: [{ ...archived, version: 4 }],
+  });
+  await click(/^job archive$/i);
+  await screen.findByText("260001 · Bay");
+  await click(/^next$/i);
+  await screen.findByText("260002 · Bay");
+  fireEvent.change(screen.getByLabelText("Search archived jobs"), { target: { value: "Private" } });
+  await click(/^search archive$/i);
+  await screen.findByText("260001 · Bay");
+  expect(read.mock.calls[3]?.[0]).toContain("cursor=second");
+  expect(read.mock.calls[4]?.[0]).toContain("queue=archive");
+  expect(read.mock.calls[4]?.[0]).toContain("q=Private");
+  expect(read.mock.calls[4]?.[0]).not.toContain("cursor=");
+  expect(location.href).not.toContain("Private");
+  await click(/^restore project$/i);
+  fireEvent.change(screen.getByLabelText("Restore reason"), {
+    target: { value: "Find historical survey" },
+  });
+  await click(/^confirm restore$/i);
+  await screen.findByText(/apply my draft to version 4/i);
+  expect(screen.getByDisplayValue("Find historical survey")).toBeDefined();
+  expect(screen.getByRole("button", { name: "Confirm restore" }).hasAttribute("disabled")).toBe(
+    true,
+  );
+});
