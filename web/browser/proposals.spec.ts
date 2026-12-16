@@ -146,10 +146,10 @@ test("a coordinator issues a proposal and accepts it with ready evidence under t
   await button("Mark as sent").click();
   await button("Confirm sent").click();
   await button("Record decision").click();
-  await page.getByLabel("Decision", { exact: true }).selectOption("accepted");
+  await page.getByRole("combobox", { name: "Decision", exact: true }).selectOption("accepted");
   await page.getByLabel("Decision maker").fill(decision.decisionMaker);
   await page.getByLabel(/Decision time/).fill("2026-01-05T10:30");
-  const versions = page.getByLabel("Evidence version");
+  const versions = page.getByRole("combobox", { name: "Evidence version" });
   await expect(versions.locator("option")).toHaveCount(2);
   await versions.selectOption(evidenceVersionId);
   await fit();
