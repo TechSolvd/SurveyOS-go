@@ -11,7 +11,9 @@ access, session state, receipts and audit history. The
 [work migration](../db/migrations/00003_work.sql) adds the company number
 ledger, client directory, project identifiers, assignments, tasks, history
 and recents. The [lead migration](../db/migrations/00008_leads.sql) adds
-the inquiry, attempts and a unique, office-bound project source. F11 and F12 are conditional design sketches.
+the inquiry, attempts and a unique, office-bound project source. [Migration 9](../db/migrations/00009_direct_jobs.sql)
+activates direct jobs and [migration 10](../db/migrations/00010_proposals.sql)
+stores immutable proposal terms and decision evidence links.
 
 ## E1 · Employee access in PostgreSQL
 

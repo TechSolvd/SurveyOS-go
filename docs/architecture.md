@@ -72,8 +72,8 @@ retry returns only the previously committed project reference.
 | Time | Effort recorded against work | Work, Access |
 | Documents | Private file metadata, versions and availability | Work, Access |
 | Billing | Invoice records and balances | Work, Directory, Time |
-| Production (conditional F11) | Project research, records, field observations and production details | Work, Documents |
-| Support (conditional F12) | Issue reports and resolution | Access, Work |
+| Production (F11) | Project research, records, field observations and production details | Work, Documents |
+| Support (F12) | Issue reports and resolution | Access, Work |
 | Dashboard | Filtered read queries only | Scope and permitted projections from each owner |
 | Audit | Append and restricted inspection of events | Actor context supplied by caller |
 

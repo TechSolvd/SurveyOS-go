@@ -1,18 +1,21 @@
 -- +goose Up
 -- Allocation determines the initial stage for every writer, including lead conversion.
+ALTER TABLE projects ALTER COLUMN stage DROP DEFAULT;
 -- +goose StatementBegin
 CREATE FUNCTION initialize_project_stage() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
-    IF NEW.stage='quote' AND NEW.job_number NOT LIKE 'P-%' THEN
-        NEW.stage := 'research';
+    IF TG_OP='INSERT' AND NEW.stage IS NULL THEN
+        NEW.stage := CASE WHEN NEW.job_number LIKE 'P-%' THEN 'quote' ELSE 'research' END;
+    ELSIF NEW.stage='quote' AND NEW.job_number NOT LIKE 'P-%' THEN
+        RAISE EXCEPTION 'Only proposals can enter quote' USING ERRCODE='23514';
     END IF;
     RETURN NEW;
 END;
 $$;
 -- +goose StatementEnd
 REVOKE ALL ON FUNCTION initialize_project_stage() FROM PUBLIC;
-CREATE TRIGGER project_initial_stage BEFORE INSERT ON projects
+CREATE TRIGGER project_initial_stage BEFORE INSERT OR UPDATE OF stage ON projects
 FOR EACH ROW EXECUTE FUNCTION initialize_project_stage();
 
 -- Preserve existing numbers, holds, private documents and immutable history.
@@ -37,3 +40,4 @@ FROM activated a JOIN events e ON e.target_id=a.id;
 -- Do not rewind active work or erase its audit history.
 DROP TRIGGER project_initial_stage ON projects;
 DROP FUNCTION initialize_project_stage();
+ALTER TABLE projects ALTER COLUMN stage SET DEFAULT 'quote';

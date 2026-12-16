@@ -1,7 +1,7 @@
 # Employee application technical specification
 
 A1, A2, A3 and A4 govern Phase 1. The [implemented API](../api/openapi.yaml) covers
-employee sessions, directory, lead intake, follow-up, conversion, projects,
+employee sessions, directory, lead intake, follow-up, conversion, projects, stages, proposal revisions and decisions,
 tasks, dashboard, office roles, audit events, private documents and storage administration.
 The remaining [F01–F12](functional.md) operations are planned. Apply
 [approval dependencies](decisions.md) before implementation.
@@ -62,7 +62,7 @@ scope, price total or access flag supplied by the caller.
 | Billing | Minimum project and bill-to details, billable effort, invoices, receipts, financial reports | Billing files only, including retirement. No lifecycle or time edits |
 | Auditor | Filtered audit history | No business writes, raw file or session access |
 
-For conditional F11, allow coordinators to maintain production records and
+For F11, allow coordinators to maintain production records and
 assigned employees to read them. For F12 allow employees to file and view
 their own office reports, requiring assignment when linked to a project.
 Default deny for every other action. An office administrator cannot change
@@ -100,8 +100,8 @@ All paths require an employee session. Auth initiation and callback are separate
 | GET /dashboard | Office, permitted filters, cursor, limit | 200 with as-of instant, scoped counts and work rows |
 | GET /projects/{id} | Project UUID | 200 with role-specific detail and strong ETag |
 | POST /leads/{id}/conversion | Office, client selection, job name, proposal choice and lead version. Read site and service under lock | 201 with project reference and Location |
-| POST /projects/{id}/transitions | Action, reason where required | 200 with new stage, flags and ETag |
-| POST /proposals/{id}/decisions | Decision, decision maker, ready proposal file version ID and decision time | 200 with updated proposal revision and ETag |
+| POST /offices/{officeId}/commands/project.stage | Project, destination, reason and review outcome where required | 200 with project ID and version |
+| POST /offices/{officeId}/commands/proposal.decide | Project and revision IDs, decision, decision maker, ready proposal evidence version and decision time | 200 with project ID and version |
 | POST /projects/{id}/visits | Title, kind, interval, assigned staff and state | 201 with visit reference |
 | POST /projects/{id}/time-entries | Start, end or duration, activity and billable flag | 201 with effort reference |
 | POST /offices/{officeId}/projects/{projectId}/documents/{category} | Title, bounded multipart file and category | 202 with quarantine status and version ID |
@@ -148,7 +148,11 @@ parent UUID and version. Root creation returns 201. Other commands return 200.
 | client.archive | Empty object |
 | contact.create, contact.edit | name, phone or email, optional primary |
 | contact.primary, contact.retire | Empty object |
-| project.create | clientId, name, service, siteAddress, explicit proposal boolean, optional county, targetDate, estimatedFieldMinutes, estimatedPoints, assignments |
+| project.create | clientId, name, service, siteAddress, explicit proposal boolean, optional county, targetDate, estimatedFieldMinutes, estimatedPoints, assignments and initial terms for proposals |
+| proposal.draft | terms with recipient, scope, deliverables, timeline, fee, deposit, validUntil and optional assumptions and exclusions |
+| proposal.send | Empty input, childId names the draft |
+| proposal.decide | outcome (accepted or rejected), decisionMaker, decidedAt, evidenceVersionId. Use the sent revision as childId |
+| project.stage | stage, reason for skip, cancellation or rework, outcome (approved or rework) on leaving review |
 | project.assign | Complete assignments list of staffId and duty, including empty for removal |
 | task.create, task.edit | title, optional assigneeId and dueAt with UTC offset up to ±14:00 and microsecond precision |
 | task.status | status |
