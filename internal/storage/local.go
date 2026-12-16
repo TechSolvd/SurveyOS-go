@@ -7,18 +7,39 @@ import (
 	"os"
 )
 
-type local struct{ root, bucket string }
+type local struct {
+	root, bucket string
+	syncDir      func(*os.Root) error
+}
+
+func syncDirectory(dir *os.Root) error {
+	f, err := dir.Open(".")
+	if err != nil {
+		return errStorage
+	}
+	err = f.Sync()
+	if closeErr := f.Close(); err != nil || closeErr != nil {
+		return errStorage
+	}
+	return nil
+}
 
 // The operator owns the root. Bucket directories and files are private even
 // when the process umask allows shared access.
-func (l local) directory() (*os.Root, error) {
+func (l local) directory(write bool) (*os.Root, error) {
 	root, err := os.OpenRoot(l.root)
 	if err != nil {
 		return nil, errStorage
 	}
 	defer root.Close()
-	if err = root.Mkdir(l.bucket, 0700); err != nil && !errors.Is(err, os.ErrExist) {
-		return nil, errStorage
+	if write {
+		if err = root.Mkdir(l.bucket, 0700); err != nil && !errors.Is(err, os.ErrExist) {
+			return nil, errStorage
+		}
+		// A concurrent creator may not have synced this bucket's name yet.
+		if l.syncDir(root) != nil {
+			return nil, errStorage
+		}
 	}
 	fi, err := root.Lstat(l.bucket)
 	if err != nil || !fi.IsDir() || fi.Mode().Perm()&0077 != 0 {
@@ -35,15 +56,15 @@ func (l local) Put(ctx context.Context, key string, data []byte) error {
 	if !validKey(key) || ctx.Err() != nil {
 		return errStorage
 	}
-	dir, err := l.directory()
+	dir, err := l.directory(true)
 	if err != nil {
 		return err
 	}
 	defer dir.Close()
-	return writeFile(dir, key, data)
+	return l.writeFile(dir, key, data)
 }
 
-func writeFile(dir *os.Root, key string, data []byte) error {
+func (l local) writeFile(dir *os.Root, key string, data []byte) error {
 	// Publish a complete file exclusively. A crash before Link leaves a
 	// private staging file, never a partial destination blocking migration retry.
 	temp := ".pending-" + rand.Text()
@@ -58,7 +79,7 @@ func writeFile(dir *os.Root, key string, data []byte) error {
 	if closeErr := f.Close(); err != nil || closeErr != nil {
 		return errStorage
 	}
-	if err = dir.Link(temp, key); err != nil {
+	if err = dir.Link(temp, key); err != nil || l.syncDir(dir) != nil {
 		return errStorage
 	}
 	return nil
@@ -68,7 +89,7 @@ func (l local) Get(ctx context.Context, key string, limit int64) ([]byte, error)
 	if !validKey(key) || ctx.Err() != nil {
 		return nil, errStorage
 	}
-	dir, err := l.directory()
+	dir, err := l.directory(false)
 	if err != nil {
 		return nil, err
 	}
@@ -92,13 +113,13 @@ func (l local) Probe(ctx context.Context) error {
 	if ctx.Err() != nil {
 		return errStorage
 	}
-	dir, err := l.directory()
+	dir, err := l.directory(true)
 	if err != nil {
 		return err
 	}
 	defer dir.Close()
 	key, data := probeData()
-	if err = writeFile(dir, key, data); err != nil {
+	if err = l.writeFile(dir, key, data); err != nil {
 		return err
 	}
 	got, err := readFile(dir, key, int64(len(data)))

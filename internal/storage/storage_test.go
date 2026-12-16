@@ -254,3 +254,31 @@ func TestPrivateObjectContract(t *testing.T) {
 		})
 	}
 }
+
+func TestLocalPublicationSync(t *testing.T) {
+	for _, failAt := range []int{1, 2, 0} {
+		root := t.TempDir()
+		calls := 0
+		s := local{root, "records", func(dir *os.Root) error {
+			calls++
+			if calls == 1 {
+				require.DirExists(t, filepath.Join(root, "records"))
+				require.NoFileExists(t, filepath.Join(root, "records", "item"))
+			} else {
+				require.FileExists(t, filepath.Join(root, "records", "item"))
+			}
+			if calls == failAt {
+				return os.ErrPermission
+			}
+			return syncDirectory(dir)
+		}}
+		err := s.Put(t.Context(), "item", []byte("record"))
+		if failAt == 0 {
+			require.NoError(t, err)
+			require.Equal(t, 2, calls)
+		} else {
+			require.ErrorIs(t, err, errStorage)
+			require.Equal(t, failAt, calls)
+		}
+	}
+}

@@ -54,7 +54,7 @@ func Open(c Config) (Store, error) {
 		if !filepath.IsAbs(root) || c.Endpoint != "" || c.Region != "" || c.AccessKey != "" || c.SecretKey != "" {
 			return nil, errConfig
 		}
-		return local{root, c.Bucket}, nil
+		return local{root, c.Bucket, syncDirectory}, nil
 	case "s3":
 		return openS3(c)
 	default:
