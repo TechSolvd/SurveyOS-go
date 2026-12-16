@@ -215,7 +215,7 @@ func (s *server) DownloadDocument(w http.ResponseWriter, r *http.Request, office
 		return
 	}
 	w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": f.Filename}))
-	w.Header().Set("Content-Type", f.MIME)
+	w.Header().Set("Content-Type", "application/octet-stream")
 	w.Header().Set("Content-Length", strconv.Itoa(len(f.Data)))
 	w.WriteHeader(200)
 	n, err := w.Write(f.Data)

@@ -258,6 +258,7 @@ func TestDocumentHTTP(t *testing.T) {
 	require.Equal(t, "attachment", kind)
 	require.Equal(t, filename, params["filename"])
 	require.Equal(t, "nosniff", w.Header().Get("X-Content-Type-Options"))
+	require.Equal(t, "application/octet-stream", w.Header().Get("Content-Type"))
 	check("SELECT count(*)=1 FROM audit_events WHERE action='document.delivery' AND outcome='complete'")
 	check("SELECT count(*)=2 FROM audit_events WHERE action='document.authorize' AND outcome='success'")
 	exec("ALTER TABLE audit_events ADD CONSTRAINT fail_auth CHECK(action<>'document.authorize') NOT VALID")
