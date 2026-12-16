@@ -1,8 +1,10 @@
 # Employee delivery backlog
 
-E0 landed in PR #2. E1 landed in PR #3. E2 landed in PR #32. E3 landed in PR #33. PR #43 delivered private documents. Track remaining
-[E4 work](https://github.com/TechSolvd/SurveyOS-go/milestone/5) and acceptance in [#41](https://github.com/TechSolvd/SurveyOS-go/issues/41)
-and separate deployment evidence in [#42](https://github.com/TechSolvd/SurveyOS-go/issues/42).
+E0 landed in PR #2. E1 landed in PR #3. E2 landed in PR #32. E3 landed in PR #33.
+E4 passed [final acceptance](https://github.com/TechSolvd/SurveyOS-go/issues/41)
+after PRs #43 and #44. Keep [production readiness](https://github.com/TechSolvd/SurveyOS-go/issues/42)
+separate. The [private feedback follow-up](https://github.com/TechSolvd/SurveyOS-go/issues/46)
+can proceed while the maintainer reviews [B2](b2-proposal-release.md) for E5.
 Project management [reconciles merged work](../AGENTS.md#post-merge-reconciliation)
 against the [live roadmap](https://github.com/orgs/TechSolvd/projects/1/views/4).
 IDs identify dependencies, not sprint dates.
