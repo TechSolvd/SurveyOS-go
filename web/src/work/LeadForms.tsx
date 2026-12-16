@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { listClients, listWorkers, type ClientPage, type Lead, type Worker } from "../api.gen";
 import { Editor, field, useOffice, useRead, usePage } from "./shared";
-import { dueInstant, localInput } from "./time";
+import { dueInstant, localInput, possibleInstants } from "./time";
 import { JobFields } from "./Project";
 
 type Props = { lead: Lead; close: () => void };
@@ -153,7 +153,9 @@ export function Intake({ lead, close }: { lead?: Lead; close: () => void }) {
 export function Attempt({ lead, close }: Props) {
   const { office } = useOffice();
   const zone = office.timeZone ?? "America/New_York";
-  const [now] = useState(() => localInput(new Date().toISOString(), zone));
+  const [now] = useState(() => new Date(Math.floor(Date.now() / 1000) * 1000).toISOString());
+  const [attempt, setAttempt] = useState(() => localInput(now, zone));
+  const occurrences = possibleInstants(attempt, zone);
   return (
     <Editor
       action="lead.followup"
@@ -165,7 +167,7 @@ export function Attempt({ lead, close }: Props) {
         channel: field(form, "channel"),
         outcome: field(form, "outcome"),
         note: field(form, "note") || undefined,
-        happenedAt: dueInstant(field(form, "happenedAt"), zone),
+        happenedAt: dueInstant(field(form, "happenedAt"), zone, field(form, "occurrence") || now),
         nextFollowupAt: dueInstant(field(form, "next"), zone),
       })}
     >
@@ -182,8 +184,39 @@ export function Attempt({ lead, close }: Props) {
         </label>
         <label className="field">
           Attempt time ({zone})
-          <input type="datetime-local" required step={1} name="happenedAt" defaultValue={now} />
+          <input
+            type="datetime-local"
+            required
+            step={1}
+            name="happenedAt"
+            value={attempt}
+            onChange={(e) => setAttempt(e.target.value)}
+          />
         </label>
+        {occurrences.length > 1 && (
+          <label className="field">
+            Which occurrence?
+            <select
+              key={attempt}
+              name="occurrence"
+              required
+              defaultValue={occurrences.includes(now) ? now : ""}
+            >
+              <option value="" disabled>
+                Choose the time offset
+              </option>
+              {occurrences.map((iso, i) => (
+                <option key={iso} value={iso}>
+                  {i === 0 ? "First" : "Second"} ·{" "}
+                  {new Date(iso).toLocaleTimeString("en-US", {
+                    timeZone: zone,
+                    timeZoneName: "shortOffset",
+                  })}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <Reminder zone={zone} />
       </div>
       <label className="field">

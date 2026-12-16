@@ -84,7 +84,7 @@ export function Work({
         {view === "Clients" && office.coordinator && <Directory hidden={!!project} />}
         {view === "Jobs" && <Home hidden={!!project} due={() => setView("Due")} />}
         {(view === "Leads" || view === "Due") && office.coordinator && (
-          <Leads hidden={!!project} initial={view === "Due" ? "due" : "open"} />
+          <Leads key={view} hidden={!!project} initial={view === "Due" ? "due" : "open"} />
         )}
       </div>
     </Context.Provider>

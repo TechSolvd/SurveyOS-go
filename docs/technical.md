@@ -1,7 +1,8 @@
 # Employee application technical specification
 
 A1, A2 and A3 govern Phase 1. The [implemented API](../api/openapi.yaml) covers
-employee sessions, directory, projects, tasks, dashboard, office roles and audit events.
+employee sessions, directory, lead intake, follow-up, conversion, projects,
+tasks, dashboard, office roles and audit events.
 The remaining [F01–F12](functional.md) operations are planned. Apply
 [approval dependencies](decisions.md) before implementation.
 

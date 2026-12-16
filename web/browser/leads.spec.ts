@@ -148,6 +148,7 @@ test("a coordinator records an inquiry, qualifies it and converts with a new cli
   await button("Create quote").press("Enter");
   await expect(page.getByRole("heading", { name: "Survey Lot A" })).toBeVisible();
   await page.getByRole("button", { name: /Back to results/ }).click();
+  await expect(page.getByText("No leads on this page.")).toBeVisible();
   await button("Terminal").click();
   await expect(button("Open linked project")).toBeVisible();
   await expect(button("Convert lead")).toHaveCount(0);

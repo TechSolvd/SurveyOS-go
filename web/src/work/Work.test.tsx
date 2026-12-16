@@ -433,3 +433,31 @@ it("resets lead pagination across queues and never archives an open lead", async
   expect(read.mock.calls[4]?.[0]).toContain("queue=archived");
   expect(read.mock.calls[4]?.[0]).not.toContain("cursor=");
 });
+
+it("opens the standard queue from the dashboard due shortcut", async () => {
+  const read = start(coordinator, reminderHome, queue, { ...queue, total: 0, rows: [] });
+  await click(/^view due leads$/i);
+  await screen.findByText(/1 due/);
+  await click(/^leads$/i);
+  await screen.findByText(/0 open/);
+  expect(read.mock.calls[3]?.[0]).toContain("queue=open");
+});
+
+it("records a chosen occurrence of a repeated office hour", async () => {
+  const read = start(coordinator, home, queue, failure(401));
+  await click(/^leads$/i);
+  await click(/^record attempt$/i);
+  fireEvent.change(screen.getByLabelText("Channel"), { target: { value: "Phone" } });
+  fireEvent.change(screen.getByLabelText("Outcome"), { target: { value: "Called" } });
+  fireEvent.change(screen.getByLabelText(/attempt time/i), {
+    target: { value: "2026-11-01T01:30" },
+  });
+  fireEvent.change(screen.getByLabelText(/which occurrence/i), {
+    target: { value: "2026-11-01T06:30:00.000Z" },
+  });
+  await click(/^save attempt$/i);
+  await screen.findByText("Welcome back");
+  expect(JSON.parse(read.mock.calls[3]?.[1]?.body as string).input.happenedAt).toBe(
+    "2026-11-01T06:30:00.000Z",
+  );
+});
