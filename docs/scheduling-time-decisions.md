@@ -33,9 +33,11 @@ Keep the [original dashboard fixture](fixtures.md) unchanged.
   2026. Reject March 8 at 02:30. Distinguish November 1 at 01:30 with
   offsets −04:00 and −05:00. Include visits crossing the search boundary
   and traverse all pages. Exclude completed and cancelled visits from next.
-- Apply [F01C](database.md#f01c--revocation-and-re-entry) when the last
-  duty ends. Remove that worker from all planned and confirmed visits,
-  return affected confirmations to planned and retain the other bookings.
+- Apply [F01C](database.md#f01c--revocation-and-re-entry) when the worker’s
+  last duty on one job ends. Remove that worker from that job’s planned
+  and confirmed visits. Return affected confirmations to planned. Keep
+  the rest of the crew booked. Verify that the worker’s booking on the
+  other office’s job survives.
   Queue unstaffed visits for review. They cannot be confirmed or completed.
   Preserve history. Restoring the role alone restores neither bookings nor access.
 
@@ -47,6 +49,11 @@ Keep the [original dashboard fixture](fixtures.md) unchanged.
 | Travel and rounding | Record actual travel explicitly with its billable flag. Sum integer minutes before displaying hours. | Scheduled travel and route estimates add zero. Keep minutes authoritative and avoid per-entry rounding. |
 | Corrections | Permit only the original employee with current access and assignment to void and replace an entry with a reason. | After reassignment, deny correction and replay without authorization. Preserve the original. Escalate unresolved corrections for review without giving coordinators edit rights. |
 | Review and locking | Keep E7 operational. Allow scoped coordinator review and limit billing visibility to permitted billable effort. | Introduce no approval state or period lock in E7. Decide approval authority, lock dates and reopening rules before relying on these records for payroll or invoicing. |
+
+If the maintainer adopts the operational scope above, project management
+should retain the unresolved approval and locking questions under B5.
+Before any proposal to use time for invoicing, surface those questions
+for the maintainer alongside B6. This leaves manual billing scope unchanged.
 
 ### Proposed checks for [#18](https://github.com/TechSolvd/SurveyOS-go/issues/18) and [#19](https://github.com/TechSolvd/SurveyOS-go/issues/19)
 
