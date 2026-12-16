@@ -45,4 +45,17 @@ type Input struct {
 	EstimatedFieldMinutes *int32       `json:"estimatedFieldMinutes"`
 	EstimatedPoints       *int32       `json:"estimatedPoints"`
 	Assignments           []Assignment `json:"assignments"`
+	ProspectName          string       `json:"prospectName,omitempty"`
+	Company               string       `json:"company,omitempty"`
+	Source                string       `json:"source,omitempty"`
+	OwnerID               string       `json:"ownerId,omitempty"`
+	Priority              string       `json:"priority,omitempty"`
+	EstimatedFee          string       `json:"estimatedFee,omitempty"`
+	Notes                 string       `json:"notes,omitempty"`
+	NextFollowupAt        string       `json:"nextFollowupAt,omitempty"`
+	Channel               string       `json:"channel,omitempty"`
+	HappenedAt            string       `json:"happenedAt,omitempty"`
+	Outcome               string       `json:"outcome,omitempty"`
+	Note                  string       `json:"note,omitempty"`
+	ClientName            string       `json:"clientName,omitempty"`
 }

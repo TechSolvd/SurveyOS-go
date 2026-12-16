@@ -42,10 +42,23 @@ func commandDatabase(t *testing.T) *pgxpool.Pool {
 	return pool
 }
 
-func TestWorkCommands(t *testing.T) {
+type commandFixture struct {
+	ctx                                                   context.Context
+	store                                                 Store
+	north, south, coordinator, worker, colleague, foreign string
+	manager, employee, second, outsider                   [32]byte
+	run                                                   func([32]byte, Command, error) Result
+	do                                                    func(string, Result, string, Input) Result
+	exec                                                  func(string, ...any)
+	query                                                 func(string, ...any) string
+	check                                                 func(string, ...any)
+}
+
+func setupCommands(t *testing.T) commandFixture {
+	t.Helper()
 	db := commandDatabase(t)
 	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
-	defer cancel()
+	t.Cleanup(cancel)
 	exec := func(query string, args ...any) {
 		t.Helper()
 		if _, err := db.Exec(ctx, query, args...); err != nil {
@@ -99,6 +112,16 @@ func TestWorkCommands(t *testing.T) {
 			t.Fatal(sql)
 		}
 	}
+	return commandFixture{ctx: ctx, store: store, north: north, south: south, coordinator: coordinator, worker: worker, colleague: colleague, foreign: foreign,
+		manager: manager, employee: employee, second: second, outsider: outsider, run: run, do: do, exec: exec, query: query, check: check}
+}
+
+func TestWorkCommands(t *testing.T) {
+	f := setupCommands(t)
+	ctx, store := f.ctx, f.store
+	north, coordinator, worker, colleague, foreign := f.north, f.coordinator, f.worker, f.colleague, f.foreign
+	manager, employee, second, outsider := f.manager, f.employee, f.second, f.outsider
+	run, do, exec, query, check := f.run, f.do, f.exec, f.query, f.check
 	create := workCommand(north, "client.create", Result{}, "", Input{Kind: "organization", Name: "Synthetic", BillingAddress: "123 Example"})
 	run(employee, create, access.ErrForbidden)
 	run(outsider, create, access.ErrForbidden)

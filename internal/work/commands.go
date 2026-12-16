@@ -97,6 +97,9 @@ func (w *writer) lock(ctx context.Context, hash [32]byte) error {
 		return err
 	}
 	staff := []string{actor}
+	if w.Input.OwnerID != "" {
+		staff = append(staff, w.Input.OwnerID)
+	}
 	if w.Input.AssigneeID != "" {
 		staff = append(staff, w.Input.AssigneeID)
 	}
@@ -168,9 +171,15 @@ func (w *writer) execute(ctx context.Context, hash, digest [32]byte) (Result, er
 		if replay {
 			return r, nil
 		}
-		if w.Action == "project.create" {
-			r, err = w.createProject(ctx)
-		} else {
+		switch w.Action {
+		case "project.create":
+			if err = w.lockClient(ctx, w.Input.ClientID); err != nil {
+				return Result{}, err
+			}
+			r, err = w.createProject(ctx, "")
+		case "lead.create", "lead.edit", "lead.followup", "lead.status", "lead.archive", "lead.convert":
+			r, err = w.changeLead(ctx)
+		default:
 			r, err = w.changeClient(ctx)
 		}
 	}
@@ -185,7 +194,27 @@ func (w *writer) record(ctx context.Context, r Result, digest [32]byte) error {
 	switch w.Action {
 	case "client.create", "client.edit", "client.archive", "contact.create", "contact.edit", "contact.primary", "contact.retire":
 		kind = "client"
+	case "lead.create", "lead.edit", "lead.followup", "lead.status", "lead.archive", "lead.convert":
+		kind = "lead"
 	}
+	// Conversion has already audited each root. Only the owning command
+	// receives a receipt, referring to the resulting project.
+	if w.Action != "lead.convert" {
+		if err := w.audit(ctx, kind, r); err != nil {
+			return err
+		}
+	}
+	status := 200
+	switch w.Action {
+	case "client.create", "project.create", "lead.create", "lead.convert":
+		status = 201
+	}
+	_, err := w.tx.Exec(ctx, `INSERT INTO command_receipts(staff_id,operation,request_key,request_hash,resource_id,result_version,status_code)
+		VALUES($1,$2,$3,$4,$5,$6,$7)`, w.actor, w.Action, w.Key, digest[:], r.ID, r.Version, status)
+	return err
+}
+
+func (w *writer) audit(ctx context.Context, kind string, r Result) error {
 	facts, err := json.Marshal(w.facts)
 	if err != nil {
 		return err
@@ -208,11 +237,5 @@ func (w *writer) record(ctx context.Context, r Result, digest [32]byte) error {
 			return errors.New("missing project version for history")
 		}
 	}
-	status := 200
-	if w.Action == "client.create" || w.Action == "project.create" {
-		status = 201
-	}
-	_, err = w.tx.Exec(ctx, `INSERT INTO command_receipts(staff_id,operation,request_key,request_hash,resource_id,result_version,status_code)
-		VALUES($1,$2,$3,$4,$5,$6,$7)`, w.actor, w.Action, w.Key, digest[:], r.ID, r.Version, status)
-	return err
+	return nil
 }

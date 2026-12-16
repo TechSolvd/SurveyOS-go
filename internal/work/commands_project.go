@@ -7,23 +7,28 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-func (w *writer) createProject(ctx context.Context) (Result, error) {
-	in := w.Input
+func (w *writer) lockClient(ctx context.Context, id string) error {
 	tag, err := w.tx.Exec(ctx, `SELECT 1 FROM clients WHERE office_id=$1 AND id=$2
-		AND archived_at IS NULL FOR SHARE`, w.OfficeID, in.ClientID)
+		AND archived_at IS NULL FOR SHARE`, w.OfficeID, id)
 	if err != nil {
-		return Result{}, err
+		return err
 	}
 	if tag.RowsAffected() != 1 {
-		return Result{}, access.ErrNotFound
+		return access.ErrNotFound
 	}
 
+	return nil
+}
+
+// The active client has already been locked or created in this transaction.
+func (w *writer) createProject(ctx context.Context, leadID string) (Result, error) {
+	in := w.Input
 	var r Result
-	err = w.tx.QueryRow(ctx, `INSERT INTO projects
-		(office_id,client_id,job_number,name,service,site_address,county,target_date,estimated_field_minutes,estimated_points)
-		VALUES($1,$2,allocate_job_number($3),$4,$5,$6,NULLIF($7,''),NULLIF($8,'')::date,$9,$10)
+	err := w.tx.QueryRow(ctx, `INSERT INTO projects
+		(office_id,client_id,job_number,name,service,site_address,county,target_date,estimated_field_minutes,estimated_points,lead_id)
+		VALUES($1,$2,allocate_job_number($3),$4,$5,$6,NULLIF($7,''),NULLIF($8,'')::date,$9,$10,NULLIF($11,'')::uuid)
 		RETURNING id::text,version`, w.OfficeID, in.ClientID, in.Proposal, in.Name, in.Service,
-		in.SiteAddress, in.County, in.TargetDate, in.EstimatedFieldMinutes, in.EstimatedPoints).Scan(&r.ID, &r.Version)
+		in.SiteAddress, in.County, in.TargetDate, in.EstimatedFieldMinutes, in.EstimatedPoints, leadID).Scan(&r.ID, &r.Version)
 	if err != nil {
 		return Result{}, err
 	}
