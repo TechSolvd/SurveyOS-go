@@ -3,6 +3,12 @@
 [ADR 0005](adr/0005-documents.md) covers Phase 1 employee documents. There are
 no browser storage credentials, bucket links, presigned URLs or customer routes.
 
+History presents a scanned version with a missing or corrupt object as
+`unavailable`. It remains visible for investigation. Only usable versions
+appear in evidence selection or receive the current ready label. A successful
+integrity recheck restores eligibility without changing the original scan
+or version identity. The server rechecks eligibility on attachment.
+
 ## Deployment
 
 1. Apply Goose migrations in order. Apply `db/runtime.sql` and `db/scanner.sql`

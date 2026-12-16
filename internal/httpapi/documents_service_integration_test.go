@@ -164,6 +164,21 @@ func TestPrivateDocumentCommands(t *testing.T) {
 	require.True(t, next.Versions[0].CurrentReady)
 	require.False(t, page.Versions[0].CurrentReady)
 	require.Empty(t, next.NextCursor)
+	// A scan result does not override later storage reconciliation.
+	for _, integrity := range []string{"corrupt", "unavailable", "verified"} {
+		exec("UPDATE document_versions SET integrity=$1 WHERE id=$2", integrity, first.ID)
+		history, err := service.History(ctx, worker, q, 1, page.NextCursor)
+		require.NoError(t, err)
+		require.Len(t, history.Versions, 1)
+		item := history.Versions[0]
+		require.Equal(t, first.ID, item.ID)
+		require.Equal(t, integrity == "verified", item.CurrentReady)
+		if integrity == "verified" {
+			require.Equal(t, "ready", item.State)
+		} else {
+			require.Equal(t, "unavailable", item.State)
+		}
+	}
 	_, err = service.History(ctx, admin, q, 1, page.NextCursor)
 	require.ErrorIs(t, err, access.ErrInvalid)
 	// The source can retire after the first lookup but before opening it.
