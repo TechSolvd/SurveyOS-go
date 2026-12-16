@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/TechSolvd/SurveyOS-go/internal/work"
 	"github.com/google/uuid"
@@ -78,7 +79,7 @@ func TestLeadJourney(t *testing.T) {
 		t.Fatal(contacted)
 	}
 	row := contacted.Rows[0]
-	if row.Status != "contacted" || row.OwnerName == nil || *row.OwnerName != "Pat Test" || row.EstimatedFee == nil || *row.EstimatedFee != "25.40" || len(row.Followups) != 1 || row.Followups[0].HappenedAt.UTC().Year() != 1800 || row.Followups[0].StaffId.String() != actor || row.Followups[0].NextFollowupAt == nil {
+	if row.Status != "contacted" || row.OwnerName == nil || *row.OwnerName != "Pat Test" || row.EstimatedFee == nil || *row.EstimatedFee != "25.40" || len(row.Followups) != 1 || !row.Followups[0].HappenedAt.Equal(time.Date(1800, 1, 2, 10, 0, 0, 0, time.UTC)) || row.Followups[0].StaffId.String() != actor || row.Followups[0].NextFollowupAt == nil {
 		t.Fatal(row)
 	}
 	if _, err := owner.Exec(t.Context(), "DELETE FROM role_grants WHERE staff_id=$1 AND role_code='employee'", worker); err != nil {
@@ -242,13 +243,14 @@ func TestLeadQueue(t *testing.T) {
 	}
 
 	// Null reminders follow all timed leads in their priority group.
-	if _, err := owner.Exec(t.Context(), "UPDATE leads SET next_followup_at=NULL, priority='normal' WHERE status='new'"); err != nil {
+	if _, err := owner.Exec(t.Context(), "UPDATE leads SET next_followup_at=CASE WHEN prospect_name IN ('High early','High late') THEN next_followup_at END, priority='normal' WHERE status='new'"); err != nil {
 		t.Fatal(err)
 	}
 	var open, rest LeadPage
 	b.get(t, u, 200, &open)
-	if open.NextCursor == nil {
-		t.Fatal("missing open cursor")
+	if open.NextCursor == nil || len(open.Rows) != 25 || open.Rows[0].ProspectName != "High early" ||
+		open.Rows[1].ProspectName != "High late" || open.Rows[2].NextFollowupAt != nil || open.Rows[24].NextFollowupAt != nil {
+		t.Fatal("expected timed reminders followed by undated leads and an open cursor")
 	}
 	b.get(t, u+"&cursor="+*open.NextCursor, 200, &rest)
 	if len(rest.Rows) != 5 || rest.NextCursor != nil || rest.Rows[0].Id.String() <= open.Rows[24].Id.String() {

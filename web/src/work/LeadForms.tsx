@@ -253,14 +253,16 @@ export function Attempt({ lead, close, blocked }: Props) {
   );
 }
 
+const searchByteLimit = 200;
+
 export function Convert({ lead, close, blocked }: Props) {
   const { office, open } = useOffice();
   const [q, set] = useState(() => {
     const name = lead.company ?? lead.prospectName;
-    // Directory search is limited to 200 UTF-8 bytes.
-    const { read } = new TextEncoder().encodeInto(name, new Uint8Array(200));
+    const { read } = new TextEncoder().encodeInto(name, new Uint8Array(searchByteLimit));
     return name.slice(0, read);
   });
+  const [tooLong, setTooLong] = useState(false);
   const [choice, choose] = useState("");
   const page = usePage();
   const params = { officeId: office.id, q: q || undefined, cursor: page.cursor };
@@ -279,7 +281,11 @@ export function Convert({ lead, close, blocked }: Props) {
         className="line items-end"
         onSubmit={(event) => {
           event.preventDefault();
-          set(field(new FormData(event.currentTarget), "q"));
+          const query = field(new FormData(event.currentTarget), "q");
+          const exceedsLimit = new TextEncoder().encode(query).length > searchByteLimit;
+          setTooLong(exceedsLimit);
+          if (exceedsLimit) return;
+          set(query);
           page.reset();
           choose("");
         }}
@@ -290,6 +296,7 @@ export function Convert({ lead, close, blocked }: Props) {
         </label>
         <button className="button">Search</button>
       </form>
+      {tooLong && <p role="alert">Search clients with at most {searchByteLimit} UTF-8 bytes.</p>}
       {notice}
       {data && page.controls(data.nextCursor)}
       <Editor

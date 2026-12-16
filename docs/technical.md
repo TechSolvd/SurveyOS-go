@@ -305,7 +305,9 @@ due time with nulls last, then UUID. Use the E2 scope signature and continue aft
 priority, time and UUID so removals cannot skip untouched rows. A due cursor
 binds the first page's cutoff to avoid shifting rows as time advances.
 A fresh queue refreshes that cutoff. Each page checks live permissions and
-record state. Each row includes
+record state. Reprioritizing or rescheduling a lead can move that edited
+lead across the cursor, so refresh from page one to see the new order.
+Each row includes
 its original inquiry, attempts and any project link. The coordinator dashboard
 shows the count and first five due reminders with access to the full queue.
 

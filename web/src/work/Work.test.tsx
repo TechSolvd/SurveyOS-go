@@ -346,6 +346,25 @@ it("bounds the initial client search without splitting a UTF-8 character", async
   expect(screen.getByDisplayValue("界".repeat(66))).toBeTruthy();
 });
 
+it("rejects oversized manual client searches and accepts 200 UTF-8 bytes", async () => {
+  const read = start(coordinator, home, queue, { rows: [] }, { rows: [record] });
+  await click(/^leads$/i);
+  await click(/^convert lead$/i);
+  const input = await screen.findByLabelText("Search clients");
+  const query = "界".repeat(66) + "ab";
+  fireEvent.change(input, { target: { value: query + "c" } });
+  await click(/^search$/i);
+  await screen.findByText(/200 UTF-8 bytes/);
+  expect(read.mock.calls.filter(([path]) => path.includes("/clients?"))).toHaveLength(1);
+  fireEvent.change(input, { target: { value: query } });
+  await click(/^search$/i);
+  await screen.findByLabelText(/Marker/);
+  expect(screen.queryByText(/200 UTF-8 bytes/)).toBeNull();
+  expect(new URL(read.mock.calls.at(-1)![0], "https://example.invalid").searchParams.get("q")).toBe(
+    query,
+  );
+});
+
 it("converts a qualified lead once and opens the returned quote after a retry", async () => {
   const read = start(
     coordinator,
@@ -448,6 +467,9 @@ it("blocks conversion after a stale record loses qualification and allows a fres
   await click(/^create quote$/i);
   await screen.findByText(/no longer qualified/i);
   expect(screen.getByDisplayValue("Project draft")).toBeDefined();
+  const submit = screen.getByRole("button", { name: "Create quote" });
+  expect(submit.matches(":disabled")).toBe(true);
+  fireEvent.submit(submit.closest("form")!);
   await click(/^cancel$/i);
   await click(/^edit lead$/i);
   await screen.findByLabelText("Prospect name");
