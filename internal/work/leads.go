@@ -135,6 +135,11 @@ func (s *Store) Leads(ctx context.Context, hash [32]byte, f Filter) (LeadPage, e
 			return err
 		}
 		args["pageSize"], args["offset"] = pageSize, int64(offset)
+		// JSON timestamps use the session zone. Historical offsets can include
+		// seconds, which RFC3339 cannot represent. Scope UTC to this read.
+		if _, err := sc.tx.Exec(ctx, "SET LOCAL TIME ZONE 'UTC'"); err != nil {
+			return err
+		}
 		page.Rows, err = collect[Lead](ctx, sc.tx, `SELECT l.id::text,l.version,l.created_at,l.status,
  l.prospect_name,l.service,l.priority,l.company,l.email,l.phone,l.site_address,l.county,l.source,
  l.owner_id::text,l.estimated_fee::text,l.notes,l.next_followup_at,o.display_name,p.id::text,l.archived_at,l.original_inquiry,

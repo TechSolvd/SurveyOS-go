@@ -10,12 +10,21 @@ import (
 
 	"github.com/TechSolvd/SurveyOS-go/internal/work"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 // Use the same TLS transport and restricted database role as the employee
 // service. The named resource and generic command must share one receipt.
 func TestLeadJourney(t *testing.T) {
-	owner, pool := runtimeDatabase(t)
+	owner, runtime := runtimeDatabase(t)
+	// Historical offsets with seconds cannot be decoded as RFC3339.
+	cfg := runtime.Config()
+	cfg.ConnConfig.RuntimeParams["timezone"] = "America/New_York"
+	pool, err := pgxpool.NewWithConfig(t.Context(), cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
 	seed := runtimeFixtures(t, owner)
 	actor := seed("Cal Test", "coordinator")
 	worker := seed("Ada Test", "employee")
@@ -61,14 +70,14 @@ func TestLeadJourney(t *testing.T) {
 	id := `{"id":"` + l.ID + `","input":`
 	post(cal, command+"lead.archive", id+`{}}`, uuid.NewString(), cal.token, l.Version, 409)
 	post(cal, command+"lead.status", id+`{"status":"qualified"}}`, uuid.NewString(), cal.token, l.Version, 409)
-	l = cal.command(t, "lead.followup", id+`{"channel":"phone","happenedAt":"2020-01-02T10:00:00Z","outcome":"called","nextFollowupAt":"2020-01-03T10:00:00Z"}}`, l.Version, 200)
+	l = cal.command(t, "lead.followup", id+`{"channel":"phone","happenedAt":"1800-01-02T10:00:00Z","outcome":"called","nextFollowupAt":"2020-01-03T10:00:00Z"}}`, l.Version, 200)
 	var contacted LeadPage
 	cal.get(t, queue, 200, &contacted)
 	if contacted.Total != 1 || len(contacted.Rows) != 1 {
 		t.Fatal(contacted)
 	}
 	row := contacted.Rows[0]
-	if row.Status != "contacted" || row.OwnerName == nil || *row.OwnerName != "Ada Test" || row.EstimatedFee == nil || *row.EstimatedFee != "25.40" || len(row.Followups) != 1 || row.Followups[0].StaffId.String() != actor || row.Followups[0].NextFollowupAt == nil {
+	if row.Status != "contacted" || row.OwnerName == nil || *row.OwnerName != "Ada Test" || row.EstimatedFee == nil || *row.EstimatedFee != "25.40" || len(row.Followups) != 1 || row.Followups[0].HappenedAt.UTC().Year() != 1800 || row.Followups[0].StaffId.String() != actor || row.Followups[0].NextFollowupAt == nil {
 		t.Fatal(row)
 	}
 	l = cal.command(t, "lead.status", id+`{"status":"needs_details"}}`, l.Version, 200)
