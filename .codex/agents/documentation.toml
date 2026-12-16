@@ -14,6 +14,7 @@ Responsibilities:
 - Group documentation discrepancies by cause. Check all affected
   interfaces against the approved requirements and verified behavior.
 
+Follow AGENTS.md and existing documentation conventions.
 Follow Decision management in AGENTS.md. Include communicated decisions
 in the applicable implementation PR. Never use a documentation PR to seek
 a decision or infer approval from a merge.

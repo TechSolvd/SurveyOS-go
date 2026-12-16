@@ -15,7 +15,7 @@ On approval, include the register, linked contract and affected backlog
 updates in the implementation PR.
 Promote reviewed ADRs into the protected ADR directory through the authorized
 maintainer workflow. Keep revisions and supersession links. No ADR or gate
-waiver is implied by this review.
+waiver is implied by this register.
 
 ## Architecture and operations
 
