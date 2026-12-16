@@ -36,6 +36,27 @@ func TestProposalJourney(t *testing.T) {
 		return d
 	}
 
+	const terms = `"terms":{"recipient":"Taylor","scope":"Boundary","deliverables":"Plat","timeline":"2 weeks","fee":"125.00","deposit":"25.00","validUntil":"2099-12-31"}`
+	draft := create + `true,"assignments":[{"staffId":"` + worker + `","duty":"crew"}],` + terms + `}}`
+	// Reject a deposit above fee before writing, then force a domain failure
+	// after allocation by supplying an already expired draft.
+	for _, tc := range []struct {
+		bad    string
+		status int
+	}{
+		{strings.Replace(draft, `"deposit":"25.00"`, `"deposit":"125.01"`, 1), 422},
+		{strings.Replace(draft, "2099-12-31", "2001-12-31", 1), 409},
+	} {
+		cal.command(t, "project.create", tc.bad, 0, tc.status)
+		var clean bool
+		require.NoError(t, owner.QueryRow(t.Context(), `SELECT NOT EXISTS(SELECT FROM projects)
+    AND NOT EXISTS(SELECT FROM project_assignments) AND NOT EXISTS(SELECT FROM proposal_revisions)
+    AND NOT EXISTS(SELECT FROM annual_job_counters) AND NOT EXISTS(SELECT FROM job_allocations)
+    AND NOT EXISTS(SELECT FROM project_identifiers) AND NOT EXISTS(SELECT FROM project_history)
+    AND NOT EXISTS(SELECT FROM command_receipts WHERE operation='project.create')
+    AND NOT EXISTS(SELECT FROM audit_events WHERE action='project.create' AND outcome='success')`).Scan(&clean))
+		require.True(t, clean)
+	}
 	direct := cal.command(t, "project.create", create+`false}}`, 0, 201)
 	active := detail(cal, direct.ID)
 	require.Equal(t, "research", active.Job.Stage)
@@ -47,8 +68,7 @@ func TestProposalJourney(t *testing.T) {
 	cal.command(t, "project.stage", step, direct.Version, 200)
 	require.Equal(t, "field", detail(cal, direct.ID).Job.Stage)
 
-	const terms = `"terms":{"recipient":"Taylor","scope":"Boundary","deliverables":"Plat","timeline":"2 weeks","fee":"125.00","deposit":"25.00","validUntil":"2099-12-31"}`
-	project := cal.command(t, "project.create", create+`true,"assignments":[{"staffId":"`+worker+`","duty":"crew"}],`+terms+`}}`, 0, 201)
+	project := cal.command(t, "project.create", draft, 0, 201)
 	quote := detail(cal, project.ID)
 	require.Equal(t, "quote", quote.Job.Stage)
 	require.Regexp(t, `^P-[0-9]{6}$`, quote.Job.JobNumber)

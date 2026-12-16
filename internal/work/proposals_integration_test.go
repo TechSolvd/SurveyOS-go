@@ -221,3 +221,33 @@ func TestProposalOfficeMidnight(t *testing.T) {
 		})
 	}
 }
+
+func TestDecisionEvidenceScope(t *testing.T) {
+	f := sentProposal(t)
+	for _, tc := range []struct {
+		office, category string
+		differentJob     bool
+	}{
+		{f.north, "operational", false}, {f.north, "billing", false}, {f.north, "proposal", true}, {f.south, "proposal", true},
+	} {
+		project := f.project.ID
+		if tc.differentJob {
+			client := uuid.NewString()
+			f.exec("INSERT INTO clients(id,office_id,kind,name) VALUES($1,$2,'person','Other')", client, tc.office)
+			project = uuid.NewString()
+			f.exec(`INSERT INTO projects(id,office_id,client_id,job_number,name,service,site_address)
+    VALUES($1,$2,$3,allocate_job_number(true),'Other','Survey','Site')`, project, tc.office, client)
+		}
+		document, version := uuid.NewString(), uuid.NewString()
+		f.exec("INSERT INTO documents(id,office_id,project_id,category,title) VALUES($1,$2,$3,$4,'Evidence')", document, tc.office, project, tc.category)
+		f.exec(`INSERT INTO document_versions(id,document_id,number,filename,mime,backend_id,object_key,sha256,size,created_by,state,scanned_at)
+ SELECT $1,$2,1,'other.pdf','application/pdf',id,$3,decode(repeat('00',32),'hex'),1,$4,'ready',now() FROM storage_backends`, version, document, uuid.NewString(), f.coordinator)
+		in := f.decision
+		in.EvidenceVersionID = version
+		for _, in.Outcome = range []string{"accepted", "rejected"} {
+			f.run(f.manager, workCommand(f.north, "proposal.decide", f.project, f.offer.ID, in), access.ErrConflict)
+		}
+	}
+	f.check("NOT EXISTS (SELECT FROM document_evidence) AND (SELECT status='sent' FROM proposal_revisions)")
+	f.do("proposal.decide", f.project, f.offer.ID, f.decision)
+}
