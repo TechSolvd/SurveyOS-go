@@ -46,6 +46,8 @@ func TestLeadIntake(t *testing.T) {
 	f.run(f.manager, follow, access.ErrStale)
 	edit := Input{ProspectName: "Corrected", Service: "Boundary", Phone: "555", SiteAddress: "Site", Priority: "high", NextFollowupAt: attempt.NextFollowupAt}
 	lead = f.do("lead.edit", lead, "", edit)
+	f.check(`SELECT change_facts @> '{"previousStatus":"needs_details","status":"needs_details"}'
+ FROM audit_events WHERE action='lead.edit' AND target_id=$1`, lead.ID)
 	f.check(`SELECT prospect_name='Corrected' AND priority='high' AND email IS NULL AND owner_id IS NULL
  AND original_inquiry=$1::jsonb FROM leads`, map[string]string{"prospectName": "Inquiry", "service": "Survey", "email": "a@example.invalid",
 		"ownerId": f.worker, "estimatedFee": "000123.40", "nextFollowupAt": "2031-05-01T10:00:00-04:00"})

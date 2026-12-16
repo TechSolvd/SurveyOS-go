@@ -27,7 +27,8 @@ func TestLeadJourney(t *testing.T) {
 	t.Cleanup(pool.Close)
 	seed := runtimeFixtures(t, owner)
 	actor := seed("Cal Test", "coordinator")
-	worker := seed("Ada Test", "employee")
+	seed("Ada Test", "employee")
+	worker := seed("Pat Test", "employee")
 	cal := loginRuntime(t, pool, "Cal Test")
 	ada := loginRuntime(t, pool, "Ada Test")
 	const officeQuery = "?officeId=" + office
@@ -77,8 +78,16 @@ func TestLeadJourney(t *testing.T) {
 		t.Fatal(contacted)
 	}
 	row := contacted.Rows[0]
-	if row.Status != "contacted" || row.OwnerName == nil || *row.OwnerName != "Ada Test" || row.EstimatedFee == nil || *row.EstimatedFee != "25.40" || len(row.Followups) != 1 || row.Followups[0].HappenedAt.UTC().Year() != 1800 || row.Followups[0].StaffId.String() != actor || row.Followups[0].NextFollowupAt == nil {
+	if row.Status != "contacted" || row.OwnerName == nil || *row.OwnerName != "Pat Test" || row.EstimatedFee == nil || *row.EstimatedFee != "25.40" || len(row.Followups) != 1 || row.Followups[0].HappenedAt.UTC().Year() != 1800 || row.Followups[0].StaffId.String() != actor || row.Followups[0].NextFollowupAt == nil {
 		t.Fatal(row)
+	}
+	if _, err := owner.Exec(t.Context(), "DELETE FROM role_grants WHERE staff_id=$1 AND role_code='employee'", worker); err != nil {
+		t.Fatal(err)
+	}
+	var revoked LeadPage
+	cal.get(t, queue, 200, &revoked)
+	if len(revoked.Rows) != 1 || revoked.Rows[0].OwnerId == nil || revoked.Rows[0].OwnerId.String() != worker || revoked.Rows[0].OwnerName != nil {
+		t.Fatal("former owner must retain the link without appearing eligible", revoked)
 	}
 	l = cal.command(t, "lead.status", id+`{"status":"needs_details"}}`, l.Version, 200)
 	l = cal.command(t, "lead.edit", id+`{"prospectName":"Corrected","service":"Topo","phone":"555","county":"North","siteAddress":"Lot 1","nextFollowupAt":"2020-01-03T10:00:00Z"}}`, l.Version, 200)

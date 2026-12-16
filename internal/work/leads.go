@@ -180,6 +180,8 @@ func (s *Store) Leads(ctx context.Context, hash [32]byte, f Filter) (LeadPage, e
  ORDER BY a.happened_at DESC,a.id) FROM followups a JOIN staff actor ON actor.id=a.staff_id
  WHERE a.lead_id=l.id),'[]'::jsonb)
  FROM leads l LEFT JOIN staff o ON o.id=l.owner_id
+ AND EXISTS (SELECT FROM employee_scope e WHERE e.office_id=l.office_id AND e.staff_id=l.owner_id
+ AND e.role_code='employee' AND e.permission_code='dashboard.read')
  LEFT JOIN projects p ON p.office_id=l.office_id AND p.lead_id=l.id`+where+leadOrder+" LIMIT @pageSize", args)
 		if err != nil {
 			return err

@@ -116,6 +116,7 @@ func (w *writer) changeLead(ctx context.Context) (Result, error) {
 	w.facts["previousStatus"] = lead.status
 	switch w.Action {
 	case "lead.edit":
+		w.facts["status"] = lead.status
 		if lead.status == "qualified" && w.Input.SiteAddress == "" {
 			return Result{}, access.ErrConflict
 		}
