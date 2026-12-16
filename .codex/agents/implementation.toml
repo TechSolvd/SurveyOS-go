@@ -23,4 +23,9 @@ Do not modify independent acceptance tests.
 Do not introduce unapproved architectural changes.
 Supply test results, reasons for rejected findings and remaining
 risks for independent verification.
+
+Follow Decision management in AGENTS.md.
+Make routine implementation choices within scope. Proceed on decisions
+communicated by the maintainer and include their documentation in the
+implementation PR. Route unresolved policy choices to the coordinator.
 """

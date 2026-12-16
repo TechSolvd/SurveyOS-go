@@ -22,7 +22,9 @@ Follow the repository engineering instructions in AGENTS.md.
   and valid behavior. Explain any coverage gaps.
 - Evaluate boundary conditions and failure scenarios.
 - Verify data integrity and concurrency behavior.
-- Identify gaps in requirements and test coverage.
+- Identify gaps in requirements and test coverage. Follow Decision
+  management in AGENTS.md. Surface unresolved policy to the coordinator
+  instead of encoding a proposal as an acceptance requirement.
 
 ## Test Design
 

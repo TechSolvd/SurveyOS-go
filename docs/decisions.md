@@ -1,4 +1,4 @@
-# Consolidated maintainer review
+# Decision register
 
 The assignment directs the stack, modular monolith, employee-first sequence,
 independent tests, review and security boundaries. [ADR 0001](adr/0001-local-development.md)
@@ -7,8 +7,12 @@ A4 was approved by the maintainer on 2026-12-16. Other decisions remain proposed
 The recommendations form a coherent candidate design. A legacy screen or
 an example in a test scenario does not constitute approval.
 
-Record the decision, scope, approver, date and any exception beside each ID.
-On approval, update the linked contracts and affected backlog items together.
+Follow [decision management](../AGENTS.md#decision-management). Resolve
+open business and architecture questions in conversation with the maintainer.
+A PR merge cannot settle an unresolved choice. Once communicated, record
+the decision, scope, approver, date and any exception beside each ID and
+proceed with implementation. Include the documentation and affected
+contract updates in that implementation PR. Keep the backlog aligned.
 Promote reviewed ADRs into the protected ADR directory through the authorized
 maintainer workflow. Keep revisions and supersession links. No ADR or gate
 waiver is implied by this review.

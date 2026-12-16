@@ -1,9 +1,9 @@
 # B2 · Proposal decisions and release to research
 
-**Proposed for maintainer review.** E5 remains pending until the maintainer
-approves B2. Record the decision, approver, date and exceptions in the
-[decision register](decisions.md) and synchronize the affected contracts
-and issues before implementation.
+**Unresolved.** This document preserves the earlier proposal. Its merge
+did not approve B2. Follow [decision management](../AGENTS.md#decision-management)
+and record the maintainer’s conversational decision in the
+[decision register](decisions.md) with the applicable E5 implementation.
 
 ## Choices for the maintainer
 
