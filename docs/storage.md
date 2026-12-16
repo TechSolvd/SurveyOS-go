@@ -38,7 +38,7 @@ no browser storage credentials, bucket links, presigned URLs or customer routes.
    limited to 16 megapixels. `SURVEYOS_UPLOAD_MAX_BYTES` accepts 1 through
    26214400, default 26214400. Invalid configuration closes intake. Size
    the TLS edge for the file plus 32 KiB of multipart overhead. Allow for
-   four concurrent bounded in-memory transfers per process and worker buffers.
+   four concurrent bounded in-memory transfers per process, at most two per staff member, and worker buffers.
    Do not proxy-cache attachments. Keep the local development root private
    and outside web/dist. Set `SURVEYOS_STORAGE_ROOT` to its existing absolute
    directory only for development or testing.

@@ -34,7 +34,7 @@ CREATE TABLE storage_backends (
     CHECK (kind <> 's3' OR retired_at IS NOT NULL OR credentials IS NOT NULL)
 );
 CREATE UNIQUE INDEX primary_backend ON storage_backends(is_primary) WHERE is_primary;
-CREATE UNIQUE INDEX backend_location ON storage_backends(lower(rtrim(endpoint,'/')),bucket) WHERE retired_at IS NULL;
+CREATE UNIQUE INDEX backend_location ON storage_backends(regexp_replace(lower(rtrim(endpoint,'/')),':0*443$',''),bucket) WHERE retired_at IS NULL;
 
 CREATE TABLE storage_jobs (
     id uuid PRIMARY KEY,

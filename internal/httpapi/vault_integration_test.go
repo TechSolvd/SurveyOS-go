@@ -111,6 +111,9 @@ func TestVaultAdministration(t *testing.T) {
 	require.ErrorIs(t, err, access.ErrConflict)
 	state := f.status()
 	require.Len(t, state.Backends, 1)
+	duplicate := c
+	duplicate.Endpoint += ":443/"
+	f.conflict(duplicate)
 	wire, err := json.Marshal(state)
 	require.NoError(t, err)
 	require.NotContains(t, string(wire), "fixture-")

@@ -25,7 +25,7 @@ import (
 func (s *server) UseDocuments(pool *pgxpool.Pool) {
 	s.vault = &vault.Service{Pool: pool}
 	s.files = &documents.Store{Pool: pool, Open: s.vault.Open}
-	s.transfers = make(chan struct{}, 4)
+	s.transfers = make(map[string]int)
 }
 
 func (s *server) fileRequest(w http.ResponseWriter, r *http.Request) bool {
@@ -93,14 +93,37 @@ func (s *server) ListDocuments(w http.ResponseWriter, r *http.Request, office, p
 	workResponse(w, 200, page, err)
 }
 
-func (s *server) acquireTransfer(w http.ResponseWriter) bool {
-	select {
-	case s.transfers <- struct{}{}:
-		return true
-	default:
+func (s *server) acquireTransfer(w http.ResponseWriter, r *http.Request, q documents.Query) func() {
+	actor, err := s.files.TransferActor(r.Context(), sessionHash(r), q)
+	if err != nil {
+		workResponse(w, 200, nil, err)
+		return nil
+	}
+	release := s.reserveSlot(actor)
+	if release == nil {
 		w.Header().Set("Retry-After", "1")
 		fail(w, 429)
-		return false
+	}
+	return release
+}
+func (s *server) reserveSlot(actor string) func() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	total := 0
+	for _, n := range s.transfers {
+		total += n
+	}
+	if total >= 4 || s.transfers[actor] >= 2 {
+		return nil
+	}
+	s.transfers[actor]++
+	return func() {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		s.transfers[actor]--
+		if s.transfers[actor] == 0 {
+			delete(s.transfers, actor)
+		}
 	}
 }
 
@@ -170,11 +193,15 @@ func readUpload(r *http.Request, q *documents.Query) ([]byte, int) {
 
 func (s *server) UploadDocument(w http.ResponseWriter, r *http.Request, office, project uuid.UUID, category string, _ UploadDocumentParams) {
 	expected, ok := s.fileWrite(w, r)
-	if !ok || !s.acquireTransfer(w) {
+	if !ok {
 		return
 	}
-	defer func() { <-s.transfers }()
 	q := documentQuery(w, r, office, project, category)
+	release := s.acquireTransfer(w, r, q)
+	if release == nil {
+		return
+	}
+	defer release()
 	q.Expected = expected
 	// Extend the transport deadlines only for authenticated, bounded uploads.
 	controller := http.NewResponseController(w)
@@ -212,11 +239,15 @@ func (s *server) RetireDocument(w http.ResponseWriter, r *http.Request, office, 
 	workResponse(w, 200, out, err)
 }
 func (s *server) DownloadDocument(w http.ResponseWriter, r *http.Request, office, project uuid.UUID, category string, doc, version uuid.UUID) {
-	if !s.fileRequest(w, r) || !s.acquireTransfer(w) {
+	if !s.fileRequest(w, r) {
 		return
 	}
-	defer func() { <-s.transfers }()
 	q := documentQuery(w, r, office, project, category)
+	release := s.acquireTransfer(w, r, q)
+	if release == nil {
+		return
+	}
+	defer release()
 	q.DocumentID = doc.String()
 	q.VersionID = version.String()
 	f, err := s.files.Download(r.Context(), sessionHash(r), q)
@@ -313,5 +344,9 @@ func (s *server) ManageStorage(w http.ResponseWriter, r *http.Request, _ ManageS
 		observed.storageAction = c.Action
 	}
 	out, err := s.vault.Change(r.Context(), sessionHash(r), c, expected, r.Header.Get("Idempotency-Key"), w.Header().Get("X-Request-ID"))
+	if errors.Is(err, vault.ErrReplacementProbe) {
+		fail(w, 422)
+		return
+	}
 	workResponse(w, 200, out, err)
 }

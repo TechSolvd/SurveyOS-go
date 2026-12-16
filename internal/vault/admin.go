@@ -8,6 +8,7 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 	"unicode/utf8"
 
@@ -18,6 +19,9 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 )
+
+// ErrReplacementProbe means validation failed before credentials changed.
+var ErrReplacementProbe = fmt.Errorf("replacement probe failed: %w", access.ErrUnavailable)
 
 type Command struct {
 	Action, ID, Destination, Name, Kind, Endpoint, Region, Bucket, AccessKey, SecretKey string
@@ -86,7 +90,7 @@ func (s *Service) prepare(ctx context.Context, c Command, id string) (prepared, 
 		p.health = "healthy"
 		if adapter.Probe(ctx) != nil {
 			if c.Action == "rotate" {
-				return p, access.ErrUnavailable
+				return p, ErrReplacementProbe
 			}
 			p.health = "failed"
 		}
@@ -98,6 +102,9 @@ func (s *Service) prepare(ctx context.Context, c Command, id string) (prepared, 
 // authorization checks, outside locks. Replays never depend on remote I/O.
 func (s *Service) Change(ctx context.Context, h [32]byte, c Command, expected int64, key, request string) (Result, error) {
 	var out Result
+	if _, err := sqlcgen.New(s.Pool).StorageAdministrator(ctx, h[:]); err != nil {
+		return out, denied(err)
+	}
 	digest, err := c.digest(expected)
 	if err != nil {
 		return out, err

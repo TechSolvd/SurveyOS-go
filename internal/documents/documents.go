@@ -171,3 +171,11 @@ func LockVersion(ctx context.Context, tx pgx.Tx, versionID string) error {
 	return tx.QueryRow(ctx, `SELECT d.id::text FROM documents d JOIN pending_document_scans v ON d.id=v.document_id
  WHERE v.id=$1 FOR UPDATE OF d`, versionID).Scan(&id)
 }
+
+// TransferActor checks the current grant and assignment before allocating
+// buffers. The actual command and delivery authorization recheck this scope.
+func (s *Store) TransferActor(ctx context.Context, hash [32]byte, q Query) (string, error) {
+	var actor string
+	err := s.scoped(ctx, hash, q, "", func(sc scope) error { actor = sc.actor; return nil })
+	return actor, err
+}

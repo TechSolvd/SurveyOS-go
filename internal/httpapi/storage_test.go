@@ -27,3 +27,19 @@ func TestStorageCommandAllowlist(t *testing.T) {
 		require.False(t, ok)
 	}
 }
+
+func TestTransferFairness(t *testing.T) {
+	s := &server{transfers: make(map[string]int)}
+	a, b := s.reserveSlot("a"), s.reserveSlot("a")
+	require.Nil(t, s.reserveSlot("a"))
+	c, d := s.reserveSlot("b"), s.reserveSlot("c")
+	require.Nil(t, s.reserveSlot("d"))
+	a()
+	e := s.reserveSlot("d")
+	require.NotNil(t, e)
+	b()
+	c()
+	d()
+	e()
+	require.Empty(t, s.transfers)
+}

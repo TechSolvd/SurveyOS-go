@@ -42,7 +42,7 @@ type Sessions interface {
 type server struct {
 	files     *documents.Store
 	vault     *vault.Service
-	transfers chan struct{}
+	transfers map[string]int
 	work      Workspace
 	origin    string
 	provider  access.Provider

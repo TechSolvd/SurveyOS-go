@@ -26,6 +26,7 @@ import (
 
 	"github.com/TechSolvd/SurveyOS-go/internal/access/authtest"
 	"github.com/TechSolvd/SurveyOS-go/internal/access/postgres"
+	"github.com/TechSolvd/SurveyOS-go/internal/storage"
 	"github.com/TechSolvd/SurveyOS-go/internal/vault"
 	"github.com/TechSolvd/SurveyOS-go/internal/work"
 	"github.com/google/uuid"
@@ -193,6 +194,24 @@ func TestDocumentHTTP(t *testing.T) {
 	large.Header.Set("Content-Type", "application/json")
 	send(large, 413)
 	check("SELECT count(*)=1 FROM audit_events a WHERE action='storage.rotate' AND outcome='denied' AND row_to_json(a)::text NOT LIKE '%rotation-canary%'")
+	// A rejected credential probe definitely precedes commit. The browser
+	// can correct the draft without retrying an ambiguous write.
+	exec("INSERT INTO storage_administrators VALUES ($1)", staff)
+	exec("INSERT INTO role_grants VALUES ($1,$2,'administrator')", office, staff)
+	h.vault.Adapter = func(storage.Config) (storage.Store, error) { return rotationStore{generation: "denied"}, nil }
+	create := request("POST", "/api/v1/storage", bytes.NewBufferString(`{"action":"create","kind":"s3","name":"Test","bucket":"office","region":"auto","endpoint":"https://test.invalid","accessKey":"id","secretKey":"initial-canary"}`))
+	create.Header.Set("Content-Type", "application/json")
+	var created DocumentResult
+	require.NoError(t, json.Unmarshal(send(create, 200).Body.Bytes(), &created))
+	attempt := request("POST", "/api/v1/storage", bytes.NewBufferString(`{"action":"rotate","id":"`+created.Id+`","accessKey":"bad","secretKey":"rotation-canary"}`))
+	attempt.Header.Set("If-Match", `"2"`)
+	attempt.Header.Set("Content-Type", "application/json")
+	require.NotContains(t, send(attempt, 422).Body.String(), "canary")
+	require.NotContains(t, send(request("GET", "/api/v1/storage", nil), 200).Body.String(), "canary")
+	check("SELECT count(*)=1 FROM audit_events a WHERE action='storage.rotate' AND outcome='failed' AND row_to_json(a)::text NOT LIKE '%rotation-canary%'")
+	exec("DELETE FROM storage_administrators")
+	send(request("GET", "/api/v1/storage", nil), 403)
+	h.vault.Adapter = nil
 	valid := func() *http.Request { return upload(filename, data.Bytes(), "") }
 	r := valid()
 	r.Header.Del("Cookie")
