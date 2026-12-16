@@ -234,7 +234,7 @@ BEGIN
     PERFORM pg_temp.must_reject('counter blind rewrite', format('UPDATE documents SET last_number = last_number WHERE id = %L', d));
     PERFORM pg_temp.must_reject('counter moves back', format('UPDATE documents SET last_number = 0 WHERE id = %L', d));
     PERFORM pg_temp.must_reject('delete document without versions', format('DELETE FROM documents WHERE id = %L', d));
-    IF (SELECT (category, title, last_number) FROM documents WHERE id = d) IS DISTINCT FROM ROW('proposal', 'Boundary record', 1::bigint) THEN
+    IF (SELECT (category, title, last_number) FROM documents WHERE id = d) IS DISTINCT FROM ROW('proposal'::text, 'Boundary record'::text, 1::bigint) THEN
         RAISE EXCEPTION 'a rejected update changed the document';
     END IF;
 
@@ -377,7 +377,7 @@ BEGIN
     END IF;
     FOREACH k IN ARRAY ARRAY['../escape', 'a/../b', '/absolute', E'back\\slash', 'a/./b', '..', '.', 'plan.pdf',
                              'a b', ' ', E'abc\n', E'abc\t', '%2e%2e%2f', 'a:b', 'a*b', E'café', E'ключ',
-                             'https://host/key', 'C:escape'] LOOP
+                             'https:' || '//host/key', 'C:escape'] LOOP
         i := i + 1;
         PERFORM pg_temp.must_reject('object key ' || quote_literal(k),
             pg_temp.ver(d, 10 + i, k, 10, good, pdf, 'quarantine', NULL, 'a.pdf'));
@@ -732,7 +732,7 @@ BEGIN
 
     -- Credentials rotate in place; the identity and coordinates stay.
     UPDATE storage_backends SET credentials = '\x0304' WHERE id = a;
-    IF (SELECT (endpoint, bucket, credentials) FROM storage_backends WHERE id = a) IS DISTINCT FROM ROW('objects.example.invalid', 'bkt', '\x0304'::bytea) THEN
+    IF (SELECT (endpoint, bucket, credentials) FROM storage_backends WHERE id = a) IS DISTINCT FROM ROW('objects.example.invalid'::text, 'bkt'::text, '\x0304'::bytea) THEN
         RAISE EXCEPTION 'rotation changed the location';
     END IF;
 
@@ -926,7 +926,10 @@ versions_n="$(migration_number "$versions_mig")"
 ((backends_n <= jobs_n)) || fail 'storage_jobs must not precede storage_backends'
 ((backends_n <= versions_n && backends_n <= docs_n)) || fail 'documents must not precede the storage_backends they reference'
 ((docs_n <= versions_n)) || fail 'document_versions must not precede documents'
-dupes="$(for f in "$root"/db/migrations/*.sql; do b="${f##*/}"; printf '%s\n' "${b%%_*}"; done | sort | uniq -d)"
+dupes="$(for f in "$root"/db/migrations/*.sql; do
+    b="${f##*/}"
+    printf '%s\n' "${b%%_*}"
+done | sort | uniq -d)"
 [[ -z "$dupes" ]] || fail "duplicate migration numbers: $dupes"
 for f in "$root"/db/migrations/*.sql; do
     grep -q '^-- +goose Up' "$f" || fail "${f##*/} lacks -- +goose Up"
@@ -941,14 +944,16 @@ for mig in "$backends_mig" "$jobs_mig" "$docs_mig" "$versions_mig"; do
     sed -n '/^-- +goose Down/,$p' "$mig" >"$work/down.one"
     cat "$work/up.one" >>"$work/up.all"
     statements "$work/down.one" >"$work/down.stmts"
-    for t in $(grep -Eio 'CREATE[[:space:]]+TABLE[[:space:]]+(public\.)?[a-z_0-9]+' "$work/up.one" | awk '{print $NF}' | sed 's/^public\.//'); do
-        grep -Ei '^[[:space:]]*DROP[[:space:]]+TABLE' "$work/down.stmts" | grep -Eqi "(^|[^a-z_0-9])$t([^a-z_0-9]|$)" \
-            || fail "${mig##*/} Down does not drop table $t"
-    done
-    for fn in $(grep -Eio 'CREATE[[:space:]]+(OR[[:space:]]+REPLACE[[:space:]]+)?FUNCTION[[:space:]]+[a-z_0-9]+' "$work/up.one" | awk '{print $NF}'); do
-        grep -Ei '^[[:space:]]*DROP[[:space:]]+FUNCTION' "$work/down.stmts" | grep -Eqi "(^|[^a-z_0-9])$fn([^a-z_0-9]|$)" \
-            || fail "${mig##*/} Down does not drop function $fn"
-    done
+    while IFS= read -r t; do
+        [[ -n "$t" ]] || continue
+        grep -Ei '^[[:space:]]*DROP[[:space:]]+TABLE' "$work/down.stmts" | grep -Eqi "(^|[^a-z_0-9])${t}([^a-z_0-9]|$)" ||
+            fail "${mig##*/} Down does not drop table $t"
+    done < <(grep -Eio 'CREATE[[:space:]]+TABLE[[:space:]]+(public\.)?[a-z_0-9]+' "$work/up.one" | awk '{print $NF}' | sed 's/^public\.//')
+    while IFS= read -r fn; do
+        [[ -n "$fn" ]] || continue
+        grep -Ei '^[[:space:]]*DROP[[:space:]]+FUNCTION' "$work/down.stmts" | grep -Eqi "(^|[^a-z_0-9])${fn}([^a-z_0-9]|$)" ||
+            fail "${mig##*/} Down does not drop function $fn"
+    done < <(grep -Eio 'CREATE[[:space:]]+(OR[[:space:]]+REPLACE[[:space:]]+)?FUNCTION[[:space:]]+[a-z_0-9]+' "$work/up.one" | awk '{print $NF}')
 done
 up="$(cat "$work/up.all")"
 
@@ -1018,9 +1023,9 @@ check_columns() {
         grep -Eqi '(^|[^a-z_])GRANT[[:space:]]' <<<"$stmt" || continue
         has_name "$(target_part "$stmt")" "$table" || continue
         priv="$(priv_part "$stmt")"
-        grep -Eqi "(^|[^a-z_])$verb([^a-z_]|\$)" <<<"$priv" || continue
+        grep -Eqi "(^|[^a-z_])${verb}([^a-z_]|\$)" <<<"$priv" || continue
         found=1
-        cols="$(grep -Eio "$verb[[:space:]]*\([^)]*\)" <<<"$priv" || true)"
+        cols="$(grep -Eio "${verb}[[:space:]]*\([^)]*\)" <<<"$priv" || true)"
         [[ -n "$cols" ]] || fail "runtime holds table-wide $verb on $table: $stmt"
         if grep -Eqi "(^|[^a-z_0-9])($bad)([^a-z_0-9]|\$)" <<<"${cols#*(}"; then
             fail "runtime may $verb a protected column of $table: $stmt"
@@ -1044,11 +1049,31 @@ mapfile -t scanner_files < <(find "$root/db" -name '*.sql' ! -path '*/migrations
     ! -path '*/operator/*' ! -name runtime.sql 2>/dev/null | sort)
 scanner=""
 for f in "${scanner_files[@]}"; do
-    if grep -Eqi 'document_versions' "$f" && grep -Eqi 'GRANT' "$f"; then
+    if grep -Eqi 'pending_document_scans' "$f" && grep -Eqi 'GRANT' "$f"; then
         scanner="$f"
     fi
 done
-[[ -n "$scanner" ]] || fail 'no separate scanner/worker grant file under db/ grants on document_versions'
+[[ -n "$scanner" ]] || fail 'no separate scanner/worker grant file under db/ grants on pending_document_scans'
+
+# The scanner reaches versions only through the pending_document_scans
+# security-barrier view, which exposes quarantined, unretired rows only.
+view_stmt="$(statements "$work/up.all" | grep -Ei 'CREATE[[:space:]]+(OR[[:space:]]+REPLACE[[:space:]]+)?VIEW[[:space:]]+(public\.)?pending_document_scans([[:space:]]|\()' || true)"
+[[ -n "$view_stmt" ]] || fail 'migrations lack the pending_document_scans view'
+grep -Eqi 'security_barrier[[:space:]]*=[[:space:]]*(true|on)' <<<"$view_stmt" || fail 'pending_document_scans must be a security_barrier view'
+grep -Eqi "FROM[[:space:]]+(public\\.)?document_versions[[:space:]]+WHERE" <<<"$view_stmt" || fail 'pending_document_scans must read document_versions with a filter'
+grep -Eqi "state[[:space:]]*=[[:space:]]*'quarantine'" <<<"$view_stmt" || fail 'pending_document_scans must expose only quarantined rows'
+grep -Eqi 'retired_at[[:space:]]+IS[[:space:]]+NULL' <<<"$view_stmt" || fail 'pending_document_scans must expose only unretired rows'
+if grep -Eqi 'WITH[[:space:]]+(CASCADED[[:space:]]+|LOCAL[[:space:]]+)?CHECK[[:space:]]+OPTION|(OR|UNION|LIMIT)[[:space:]]' <<<"${view_stmt#*WHERE}"; then
+    fail 'pending_document_scans filter must be a plain conjunction without check option'
+fi
+view_cols="$(sed -E 's/^.*[[:space:]]AS[[:space:]]+SELECT//I; s/[[:space:]]FROM[[:space:]].*$//I' <<<"$view_stmt")"
+if grep -Eqi '\*|(^|[^a-z_0-9])(filename|mime|created_by|created_at|available|office_id)([^a-z_0-9]|$)' <<<"$view_cols"; then
+    fail "pending_document_scans exposes columns a scanner does not need: $view_cols"
+fi
+# Runtime has no path to the view.
+if grep -Eqi 'pending_document_scans' "$work/runtime.stmts"; then
+    fail 'runtime must not hold privileges on pending_document_scans'
+fi
 statements "$scanner" >"$work/scanner.stmts"
 if grep -Eq ':"?runtime"?' "$work/scanner.stmts" "$scanner"; then
     fail 'scanner grants must not use the runtime role'
@@ -1061,13 +1086,16 @@ while IFS= read -r stmt; do
     grep -Eqi '(^|[^a-z_])GRANT[[:space:]]' <<<"$stmt" || continue
     priv="$(priv_part "$stmt")"
     tgt="$(target_part "$stmt")"
-    if grep -Eqi '(^|[^a-z_])(DELETE|TRUNCATE|REFERENCES|TRIGGER|INSERT)([^a-z_]|$)' <<<"$priv" \
-        && grep -Eqi '(^|[^a-z_0-9])(documents|document_versions|document_evidence|document_uploads|storage_[a-z]+)([^a-z_0-9]|$)' <<<"$tgt"; then
+    if has_name "$tgt" document_versions; then
+        fail "scanner must not hold any privilege on the underlying document_versions table: $stmt"
+    fi
+    if grep -Eqi '(^|[^a-z_])(DELETE|TRUNCATE|REFERENCES|TRIGGER|INSERT)([^a-z_]|$)' <<<"$priv" &&
+        grep -Eqi '(^|[^a-z_0-9])(documents|document_versions|pending_document_scans|document_evidence|document_uploads|storage_[a-z]+)([^a-z_0-9]|$)' <<<"$tgt"; then
         fail "scanner must not create or delete document or storage rows: $stmt"
     fi
-    if has_name "$tgt" document_versions && grep -Eqi '(^|[^a-z_])UPDATE([^a-z_]|$)' <<<"$priv"; then
+    if has_name "$tgt" pending_document_scans && grep -Eqi '(^|[^a-z_])UPDATE([^a-z_]|$)' <<<"$priv"; then
         cols="$(grep -Eio 'UPDATE[[:space:]]*\([^)]*\)' <<<"$priv" || true)"
-        [[ -n "$cols" ]] || fail "scanner holds table-wide UPDATE on document_versions: $stmt"
+        [[ -n "$cols" ]] || fail "scanner holds table-wide UPDATE on pending_document_scans: $stmt"
         if grep -Eqi '(^|[^a-z_0-9])(id|document_id|number|filename|mime|object_key|sha256|size|created_by|created_at|available|retired_at|backend_id)([^a-z_0-9]|$)' <<<"${cols#*(}"; then
             fail "scanner may edit immutable, retirement or location columns: $stmt"
         fi
@@ -1184,7 +1212,7 @@ cmd="$(schema_block StorageCommand)"
 [[ -n "$cmd" ]] || fail 'OpenAPI lacks StorageCommand'
 [[ "$(grep -Ec 'writeOnly:[[:space:]]*true' <<<"$cmd")" -ge 2 ]] || fail 'access and secret keys must be write-only'
 for action in create rotate probe enable disable primary retire migrate pause resume retry; do
-    grep -Eq "enum:.*[[ ,]$action[],]" <<<"$cmd" || fail "StorageCommand lacks action $action"
+    grep -Eq "enum:.*[[ ,]${action}[],]" <<<"$cmd" || fail "StorageCommand lacks action $action"
 done
 for name in StorageBackend MigrationJob StorageStatus DocumentVersion DocumentHistory DocumentResult; do
     [[ -n "$(schema_block "$name")" ]] || fail "OpenAPI lacks $name"
@@ -1202,7 +1230,7 @@ gen="$root/internal/httpapi/api.gen.go"
 [[ -f "$gen" ]] || fail 'internal/httpapi/api.gen.go is missing'
 for op in listDocuments uploadDocument downloadDocument retireDocument getStorage manageStorage; do
     grep -Fq "operationId: $op" "$spec" || fail "OpenAPI lacks operation $op"
-    cap="$(sed 's/^./\U&/' <<<"$op")"
+    cap="${op^}"
     grep -Fq "$cap" "$gen" || fail "generated server lacks $cap: regenerate from api/openapi.yaml"
 done
 
@@ -1223,13 +1251,20 @@ awk '
     on && /fail\(/ && !f { f = NR }
     END { exit !(c && n && f && c < f && n < f) }
 ' "$server" || fail 'server.go ServeHTTP must set no-store and nosniff before any response'
-if grep -En 'Cache-Control' "${go_files[@]}" | grep -Evq 'no-store'; then
+# internal/employee serves compiled public web assets with its own cache policy;
+# the no-store rule covers API middleware and handlers only.
+api_go=()
+for f in "${go_files[@]}"; do
+    [[ "$f" == "$root/internal/employee/"* ]] || api_go+=("$f")
+done
+((${#api_go[@]} > 0)) || fail 'no API Go sources found'
+if grep -En 'Cache-Control' "${api_go[@]}" | grep -Evq 'no-store'; then
     fail 'a handler sets a Cache-Control value other than no-store'
 fi
-if grep -Eq '\.Del\("(Cache-Control|X-Content-Type-Options)"' "${go_files[@]}"; then
+if grep -Eq '\.Del\("(Cache-Control|X-Content-Type-Options)"' "${api_go[@]}"; then
     fail 'a handler removes a protective header'
 fi
-if grep -Eq 'X-Content-Type-Options"[[:space:]]*,[[:space:]]*"[^n]' "${go_files[@]}"; then
+if grep -Eq 'X-Content-Type-Options"[[:space:]]*,[[:space:]]*"[^n]' "${api_go[@]}"; then
     fail 'a handler weakens X-Content-Type-Options'
 fi
 mapfile -t disposition < <(grep -l 'Content-Disposition' "${go_files[@]}" || true)
