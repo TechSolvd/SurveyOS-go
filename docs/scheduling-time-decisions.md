@@ -18,7 +18,8 @@ implementation issues.
 
 ### Proposed checks for [#16](https://github.com/TechSolvd/SurveyOS-go/issues/16) and [#17](https://github.com/TechSolvd/SurveyOS-go/issues/17)
 
-Use a separate synthetic worker eligible and assigned in both offices.
+Use a separate synthetic fixture with one America/New_York office and one
+America/Chicago office. Assign an eligible worker to a job in each office.
 Keep the [original dashboard fixture](fixtures.md) unchanged.
 
 - On January 15, 2026, reserve 09:00–10:00 in New York. A Chicago
@@ -50,6 +51,10 @@ Keep the [original dashboard fixture](fixtures.md) unchanged.
 | Corrections | Permit only the original employee with current access and assignment to void and replace an entry with a reason. | After reassignment, deny correction and replay without authorization. Preserve the original. Escalate unresolved corrections for review without giving coordinators edit rights. |
 | Review and locking | Keep E7 operational. Allow scoped coordinator review and limit billing visibility to permitted billable effort. | Introduce no approval state or period lock in E7. Decide approval authority, lock dates and reopening rules before relying on these records for payroll or invoicing. |
 
+One B5 question remains for the maintainer. May an authorized employee
+record or correct actual work completed before a project went on hold
+while that hold is active? B3 still blocks new production activity.
+
 If the maintainer adopts the operational scope above, project management
 should retain the unresolved approval and locking questions under B5.
 Before any proposal to use time for invoicing, surface those questions
@@ -61,8 +66,10 @@ for the maintainer alongside B6. This leaves manual billing scope unchanged.
   entry at 10:45. Reject one at 10:44 even in another office, without
   disclosing the other record. On the repeated November hour above,
   01:30 −04:00 through 01:30 −05:00 is 60 elapsed minutes.
-- Race a correction with an overlapping new entry. At most one conflicting
-  write commits. A failed replacement leaves the original active. Replay
+- Race two individually valid commands for one employee across offices.
+  Extend a 10:00–10:30 entry to 10:45 while adding an entry for
+  10:30–11:00 on the same date in the same time zone. Exactly one write
+  commits. A failed replacement leaves the original active. Replay
   a successful correction once and verify one linked replacement. Changing
   billability alone preserves total effort.
 - Use 60 billable field minutes, 30 nonbillable field minutes, 20 billable
