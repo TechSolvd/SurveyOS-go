@@ -289,8 +289,8 @@ func (s *server) runWork(w http.ResponseWriter, r *http.Request, office uuid.UUI
 	}
 	key := p.IdempotencyKey
 	if pathLead != "" {
-		q := r.URL.Query()
-		if len(q) != 1 || len(q["officeId"]) != 1 {
+		q, err := url.ParseQuery(r.URL.RawQuery)
+		if err != nil || len(q) != 1 || len(q["officeId"]) != 1 {
 			fail(w, 400)
 			return
 		}

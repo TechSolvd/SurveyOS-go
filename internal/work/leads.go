@@ -2,7 +2,9 @@ package work
 
 import (
 	"context"
-	"strconv"
+	"crypto/hmac"
+	"encoding/base64"
+	"encoding/json"
 	"strings"
 	"time"
 
@@ -70,10 +72,13 @@ type LeadReminder struct {
 // SQL fragments are constants only. The dashboard and full queue use
 // identical predicates, priority ranks, and the database snapshot clock.
 const (
-	openLeads = "l.archived_at IS NULL AND l.status NOT IN ('lost','converted')"
-	clock     = "coalesce(@cutoff::timestamptz,transaction_timestamp())"
-	dueLeads  = openLeads + " AND l.next_followup_at IS NOT NULL AND l.next_followup_at<=" + clock
-	leadOrder = " ORDER BY CASE l.priority WHEN 'high' THEN 1 WHEN 'normal' THEN 2 ELSE 3 END,l.next_followup_at NULLS LAST,l.id"
+	openLeads     = "l.archived_at IS NULL AND l.status NOT IN ('lost','converted')"
+	clock         = "coalesce(@cutoff::timestamptz,transaction_timestamp())"
+	dueLeads      = openLeads + " AND l.next_followup_at IS NOT NULL AND l.next_followup_at<=" + clock
+	priorityOrder = "ARRAY['high','normal','low']::text[]"
+	leadKeys      = "array_position(" + priorityOrder + ", l.priority),coalesce(l.next_followup_at,'infinity'::timestamptz),l.id"
+	leadOrder     = " ORDER BY " + leadKeys
+	leadAfter     = " AND (" + leadKeys + ") > (array_position(" + priorityOrder + ", @priority::text),coalesce(@due::timestamptz,'infinity'::timestamptz),@id::uuid)"
 )
 
 func (sc scope) leadPreview(ctx context.Context, d *Dashboard) error {
@@ -87,6 +92,40 @@ func (sc scope) leadPreview(ctx context.Context, d *Dashboard) error {
 	var err error
 	d.LeadReminders, err = collect[LeadReminder](ctx, sc.tx, "SELECT l.id::text,l.prospect_name,l.service,l.priority,l.next_followup_at"+from+leadOrder+" LIMIT 5", args)
 	return err
+}
+
+// Bind the last sort key to the E2 scope MAC. The row may have left the
+// queue by the next request, so resuming must not require looking it up.
+type leadCursor struct {
+	Cutoff   *time.Time
+	Priority string
+	Due      *time.Time
+	ID       string
+}
+
+func (c leadCursor) token(f Filter, staff string) (string, error) {
+	data, err := json.Marshal(c)
+	if err != nil {
+		return "", err
+	}
+	payload := base64.RawURLEncoding.EncodeToString(data)
+	return payload + "." + pageToken(f, staff, "leads:"+payload, 0), nil
+}
+
+func parseLeadCursor(f Filter, staff string) (leadCursor, error) {
+	var c leadCursor
+	if f.Cursor == "" {
+		return c, nil
+	}
+	payload, mac, ok := strings.Cut(f.Cursor, ".")
+	if !ok || len(payload) > 512 || !hmac.Equal([]byte(mac), []byte(pageToken(f, staff, "leads:"+payload, 0))) {
+		return c, access.ErrInvalid
+	}
+	data, err := base64.RawURLEncoding.Strict().DecodeString(payload)
+	if err != nil || json.Unmarshal(data, &c) != nil {
+		return c, access.ErrInvalid
+	}
+	return c, nil
 }
 
 func (s *Store) Leads(ctx context.Context, hash [32]byte, f Filter) (LeadPage, error) {
@@ -108,33 +147,22 @@ func (s *Store) Leads(ctx context.Context, hash [32]byte, f Filter) (LeadPage, e
 		return page, access.ErrInvalid
 	}
 	err := s.read(ctx, hash, f.OfficeID, true, func(sc scope) error {
-		// Retain the first page's due cutoff. Reauthorize and reread live
-		// lead state on every request. The MAC also binds the cutoff.
-		resource := "leads"
-		var cutoff *time.Time
-		if f.Queue == "due" && f.Cursor != "" {
-			stamp, token, ok := strings.Cut(f.Cursor, ".")
-			micros, err := strconv.ParseInt(stamp, 10, 64)
-			if !ok || token == "" || err != nil {
-				return access.ErrInvalid
-			}
-			f.Cursor = token
-			resource += ":" + stamp
-			instant := time.UnixMicro(micros).UTC()
-			cutoff = &instant
-		}
-		offset, err := pageOffset(f, sc.staff, resource)
+		cursor, err := parseLeadCursor(f, sc.staff)
 		if err != nil {
 			return err
 		}
 		where := " WHERE l.office_id=@office AND " + predicate
-		args := pgx.NamedArgs{"office": sc.office, "cutoff": cutoff}
+		args := pgx.NamedArgs{"office": sc.office, "cutoff": cursor.Cutoff}
 		// The first page uses the transaction clock for both the count
 		// and row queries. Later due pages supply the signed instant.
 		if err := sc.tx.QueryRow(ctx, "SELECT "+clock+",count(*) FROM leads l"+where, args).Scan(&page.AsOf, &page.Total); err != nil {
 			return err
 		}
-		args["pageSize"], args["offset"] = pageSize, int64(offset)
+		args["pageSize"] = pageSize + 1
+		if f.Cursor != "" {
+			where += leadAfter
+			args["priority"], args["due"], args["id"] = cursor.Priority, cursor.Due, cursor.ID
+		}
 		// JSON timestamps use the session zone. Historical offsets can include
 		// seconds, which RFC3339 cannot represent. Scope UTC to this read.
 		if _, err := sc.tx.Exec(ctx, "SET LOCAL TIME ZONE 'UTC'"); err != nil {
@@ -148,15 +176,15 @@ func (s *Store) Leads(ctx context.Context, hash [32]byte, f Filter) (LeadPage, e
  ORDER BY a.happened_at DESC,a.id) FROM followups a JOIN staff actor ON actor.id=a.staff_id
  WHERE a.lead_id=l.id),'[]'::jsonb)
  FROM leads l LEFT JOIN staff o ON o.id=l.owner_id
- LEFT JOIN projects p ON p.office_id=l.office_id AND p.lead_id=l.id`+where+leadOrder+" LIMIT @pageSize OFFSET @offset", args)
-		if err == nil && int(offset)+len(page.Rows) < page.Total {
-			prefix := ""
+ LEFT JOIN projects p ON p.office_id=l.office_id AND p.lead_id=l.id`+where+leadOrder+" LIMIT @pageSize", args)
+		if err == nil && len(page.Rows) > pageSize {
+			page.Rows = page.Rows[:pageSize]
+			last := page.Rows[pageSize-1]
+			next := leadCursor{ID: last.ID, Priority: last.Priority, Due: last.NextFollowupAt}
 			if f.Queue == "due" {
-				stamp := strconv.FormatInt(page.AsOf.UnixMicro(), 10)
-				prefix = stamp + "."
-				resource = "leads:" + stamp
+				next.Cutoff = &page.AsOf
 			}
-			page.NextCursor = prefix + pageToken(f, sc.staff, resource, offset+pageSize)
+			page.NextCursor, err = next.token(f, sc.staff)
 		}
 		return err
 	})

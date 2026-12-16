@@ -96,6 +96,7 @@ func TestLeadJourney(t *testing.T) {
 	post(cal, path, conversion, key, cal.token, 0, 428)
 	post(cal, path, id+input+"}", key, cal.token, l.Version, 400)
 	post(cal, path+"&officeId="+office, conversion, key, cal.token, l.Version, 400)
+	post(cal, path+"&officeId=%zz", conversion, key, cal.token, l.Version, 400)
 	post(ada, path, conversion, key, ada.token, l.Version, 403)
 	p, headers := post(cal, path, conversion, key, cal.token, l.Version, 201)
 	loc := "/api/v1/projects/" + p.ID + officeQuery
@@ -205,5 +206,34 @@ func TestLeadQueue(t *testing.T) {
 		if r.Id != refreshed.Rows[i].Id {
 			t.Fatal("inconsistent preview")
 		}
+	}
+
+	// Removing the page boundary itself must not hide the next tied lead.
+	if _, err := owner.Exec(t.Context(), "UPDATE leads SET next_followup_at=NULL WHERE id=$1", first.Rows[24].Id); err != nil {
+		t.Fatal(err)
+	}
+	var after LeadPage
+	b.get(t, u+"&queue=due"+cursor, 200, &after)
+	if after.Total != 27 || len(after.Rows) != len(second.Rows) {
+		t.Fatal("unseen reminder skipped", after.Total, len(after.Rows))
+	}
+	for i, row := range after.Rows {
+		if row.Id != second.Rows[i].Id {
+			t.Fatal("continuation shifted")
+		}
+	}
+
+	// Null reminders follow all timed leads in their priority group.
+	if _, err := owner.Exec(t.Context(), "UPDATE leads SET next_followup_at=NULL, priority='normal' WHERE status='new'"); err != nil {
+		t.Fatal(err)
+	}
+	var open, rest LeadPage
+	b.get(t, u, 200, &open)
+	if open.NextCursor == nil {
+		t.Fatal("missing open cursor")
+	}
+	b.get(t, u+"&cursor="+*open.NextCursor, 200, &rest)
+	if len(rest.Rows) != 5 || rest.NextCursor != nil || rest.Rows[0].Id.String() <= open.Rows[24].Id.String() {
+		t.Fatal("invalid continuation across null dates")
 	}
 }
