@@ -92,6 +92,7 @@ SELECT 1 AS unused_review WHERE NOT EXISTS (
     UPDATE users SET disabled_at = COALESCE(disabled_at, statement_timestamp()) WHERE id = :'user_id';
     UPDATE external_identities SET revoked_at = statement_timestamp()
     WHERE user_id = :'user_id' AND revoked_at IS NULL;
+    SELECT revoke_work_access(:'staff_id', NULL, NULL, :'request_id', true);
     DELETE FROM role_grants WHERE staff_id = :'staff_id';
     WITH ended AS (
         UPDATE memberships SET ended_at = statement_timestamp()

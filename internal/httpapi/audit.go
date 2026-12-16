@@ -53,6 +53,10 @@ func (s *server) observe(r *http.Request, w *responseStatus) {
 			return
 		}
 		f.Action = "session.read"
+	case "/api/v1/clients":
+		f.Action = "clients.read"
+	case "/api/v1/workers":
+		f.Action = "workers.read"
 	case "/api/v1/dashboard":
 		f.Action = "dashboard.read"
 	case "/api/v1/members":
@@ -61,6 +65,18 @@ func (s *server) observe(r *http.Request, w *responseStatus) {
 		f.Action = "audit.read"
 	default:
 		parts := strings.Split(r.URL.Path, "/")
+		if len(parts) == 5 && strings.HasPrefix(r.URL.Path, "/api/v1/projects/") {
+			f.Action = "project.read"
+			break
+		}
+		if len(parts) == 7 && strings.HasPrefix(r.URL.Path, "/api/v1/offices/") && parts[5] == "commands" {
+			if _, ok := shapes[parts[6]]; !ok {
+				return
+			}
+			f.Action = parts[6]
+			f.OfficeID = localID(parts[4])
+			break
+		}
 		if len(parts) != 8 || !strings.HasPrefix(r.URL.Path, "/api/v1/offices/") || parts[5] != "members" || parts[7] != "roles" {
 			return
 		}

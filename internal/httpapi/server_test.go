@@ -13,6 +13,7 @@ import (
 
 	"github.com/TechSolvd/SurveyOS-go/internal/access"
 	"github.com/TechSolvd/SurveyOS-go/internal/access/authtest"
+	"github.com/TechSolvd/SurveyOS-go/internal/work"
 )
 
 const origin = "https://office.example.invalid"
@@ -52,7 +53,7 @@ func setup(t *testing.T, mfa bool) (*server, *fixture) {
 		Grants: []access.Grant{{OfficeID: office, OfficeName: "North", Role: "employee", Permission: "dashboard.read"}},
 	}}, sessions: make(map[[32]byte]bool)}
 	provider := authtest.Provider{Code: "ok", Identity: access.Identity{Issuer: f.Issuer, Subject: f.Subject, MFA: mfa}}
-	s, err := New(origin, provider, f, f, f, f)
+	s, err := New(origin, provider, f, f, f, f, testWorkspace{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -317,4 +318,10 @@ func TestSafeFailureClassification(t *testing.T) {
 			t.Fatalf("unexpected failure class %q", got)
 		}
 	}
+}
+
+type testWorkspace struct{ Workspace }
+
+func (testWorkspace) Dashboard(_ context.Context, _ [32]byte, f work.Filter) (work.Dashboard, error) {
+	return work.Dashboard{AsOf: time.Now().UTC(), OfficeID: f.OfficeID, Rows: []work.Job{}, Recent: []work.Job{}}, nil
 }

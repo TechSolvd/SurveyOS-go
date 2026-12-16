@@ -3,7 +3,7 @@
 ## Current baseline
 
 The employee workspace, HTTP handlers, Kinde adapter, PostgreSQL views
-and both Goose migrations are available for synthetic testing. Run the
+and the Goose migrations are available for synthetic testing. Run the
 [template host setup](../README.md#install) in a trusted
 standalone checkout. Review scripts before execution. Keep application services
 separate from provider volumes and agent containers.
@@ -33,10 +33,10 @@ lock contention, unavailable dependencies and missed failure audits. Use the
 request ID and server-defined failure class. Redact callback queries.
 The browser can request only a fixed return to the home page.
 
-For a synthetic environment, apply both Goose migrations as the schema
+For a synthetic environment, apply all Goose migrations as the schema
 owner. Create a dedicated non-owner login without inherited roles or elevated
 attributes. Apply `psql -X -v runtime=surveyos_runtime -f db/runtime.sql` as
-owner, substituting the login name. Use the [operator guide](../db/operator/README.md)
+owner, substituting the login name. Reapply these grants after upgrading an E1 database to E2 before serving traffic. Use the [operator guide](../db/operator/README.md)
 for reviewed enrollment and revocation. Keep the operator separate.
 
 Build with `go build ./cmd/surveyos` and `npm --prefix web run build`.
@@ -117,10 +117,12 @@ identify the matching test project with `docker compose ls -a` and stop only tha
 project with `docker compose -f dev/compose.yaml -p PROJECT down` using its actual
 name. Do not attach agent or acceptance containers. The smoke test checks
 database fundamentals. The integration recipe streams the pinned Goose
-binary, migrations, tests and compiled pgx test to the disposable container.
-It exercises fresh installation, two-office access, HTTP reads and revocation,
-then rollback and reinstallation. The fixture writer runs in a transaction
-that is always rolled back. The browser tests use intercepted API responses
+binary, migrations, tests and compiled pgx tests to the disposable container.
+It exercises fresh installation, two-office access, revocation, concurrent
+number allocation and command retries, then rollback and reinstallation.
+The independent numbering SQL runs in a rolled-back transaction. TLS tests
+use temporary database clones and check staff and coordinator sessions,
+task completion, loss of visibility and paging across 151 jobs. The browser tests use intercepted API responses
 in offline Chromium at 360 and 1280 pixels. No test contacts a live tenant.
 
 ## Commit signatures
@@ -174,3 +176,37 @@ Run Claude review and then CodeRabbit with available included reviews. Record
 review dispositions against the exact diff, rerun gates after remediation and
 obtain independent re-review. Commands above describe planned application
 coverage. A passing smoke test cannot satisfy those gates.
+
+## E2 verification notes
+
+- The employee handler supplies the work store to the generated API.
+  TestRuntimeWorkspace signs in through TLS using the test identity adapter
+  and exercises the same store with the restricted PostgreSQL login. The
+  runtime role needs the work grants even if its E1 login already exists.
+- A project may begin without a proposal. E2 has no production release
+  command for either numbering path. A3 applies to all Phase 1 commands.
+  B3 governs the later transitions and B2 is still needed for any direct
+  release exception. See [the E2 boundary](backlog.md#e2-delivery-boundaries).
+- For number allocation, the statement start instant determines the company
+  year. The reservation ledger covers both forms even after conversion.
+  Run the independent SQL and concurrent connections through
+  `just test-integration`. The stress cases exercise racing first inserts.
+  Ordering and uniqueness are enforced by the database under every schedule.
+- The command transaction locks the office and relevant staff before checking
+  the session and assignment eligibility. Duties are distinct by worker and
+  duty. A single employee can have multiple duties. Both task assignee IDs
+  and duty IDs are validated before SQL. Contact edits replace optional
+  values and clear omitted fields. See TestWorkCommands and
+  TestPostgresWorkRevocation for command and revocation coverage.
+- Command digests omit request correlation IDs and replay keys. The receipt
+  lookup uses the staff member, operation and replay key. After an uncertain
+  write, the browser retains the original key and precondition across views
+  within the current login. Identical child creates reuse both even after
+  the parent version advances. The session has an eight-hour upper bound
+  and the browser also stops retrying at eight hours, within the 24-hour
+  receipt window. Reloading the page ends this in-memory protection.
+  Reconcile an uncertain outcome before creating a new request after reload.
+  The server rechecks authority on every replay.
+- The committed web/package-lock.json pins @tanstack/react-form 1.33.6 and
+  @tanstack/react-table 9.3.1 alongside the manifest. Verification uses
+  npm ci from an empty directory and checks generated bindings for drift.

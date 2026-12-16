@@ -1,6 +1,6 @@
 Project SurveyOS {
   database_type: 'PostgreSQL'
-  Note: 'Access schema and proposed business tables. See database.md for PostgreSQL constraints and transaction rules beyond this diagram.'
+  Note: 'Access and project workspace schema, including proposed later features. See database.md for PostgreSQL constraints and transaction rules beyond this diagram.'
 }
 
 // F01. A retained membership anchors assignments even after revocation.
@@ -139,6 +139,7 @@ Table clients {
   }
 }
 
+// At most one primary contact per client among non-retired contacts.
 Table contacts {
   id uuid [pk]
   client_id uuid [not null, ref: > clients.id]
@@ -193,13 +194,34 @@ Table followups {
   }
 }
 
+// B1. The single company time zone determines the full calendar year.
+Table company_numbering_settings {
+  singleton boolean [pk, default: true]
+  time_zone text [not null]
+}
+
+// Year modulo 100 is also unique. Exhaustion and century collisions fail closed.
+Table annual_job_counters {
+  year integer [pk]
+  last_value integer [not null, default: 0]
+}
+
+// Both P-YY#### and YY#### reserve the same six digits permanently.
+// A new project must claim a matching allocation within the same transaction.
+Table job_allocations {
+  digits text [pk]
+  job_number text [not null]
+  year integer [not null, ref: > annual_job_counters.year]
+  allocated_xid xid8 [not null]
+}
+
 // F02, F05. A project is the job, including its quote stage.
 Table projects {
   id uuid [pk]
   office_id uuid [not null, ref: > offices.id]
   client_id uuid [not null]
-  lead_id uuid [unique]
-  job_number text [not null]
+  lead_id uuid [unique, note: 'Future E3 link']
+  job_number text [not null, unique, note: 'The six trailing digits are also unique across offices']
   name text [not null]
   service text [not null]
   site_address text [not null]
@@ -217,13 +239,22 @@ Table projects {
   version bigint [not null, default: 1]
   indexes {
     (office_id, id) [unique]
-    (office_id, job_number) [unique]
     (office_id, client_id, id)
     (office_id, stage, target_date, id)
   }
 }
 Ref: projects.(office_id, client_id) > clients.(office_id, id)
 Ref: projects.(office_id, lead_id) > leads.(office_id, id)
+
+// Append-only. Conversion adds the bare number alongside the original proposal.
+Table project_identifiers {
+  project_id uuid [not null, ref: > projects.id]
+  job_number text [not null, unique]
+  issued_at timestamptz [not null]
+  indexes {
+    (project_id, job_number) [pk]
+  }
+}
 
 Table project_assignments {
   office_id uuid [not null]
@@ -246,6 +277,7 @@ Table project_history {
   held boolean [not null]
   archived boolean [not null]
   reason text
+  occurred_at timestamptz [not null]
   indexes {
     (project_id, version) [pk]
   }
@@ -268,10 +300,11 @@ Table tasks {
 Ref: tasks.(office_id, project_id) > projects.(office_id, id)
 Ref: tasks.(office_id, assignee_id) > memberships.(office_id, staff_id)
 
-// F06. Each row identifies one revision of the project's offer.
+// F06 (future). Revisions retain the same historical P- identifier after acceptance.
 Table proposals {
   id uuid [pk]
   project_id uuid [not null, ref: > projects.id]
+  proposal_number text [not null]
   revision integer [not null]
   recipient text [not null]
   scope text [not null]
@@ -294,6 +327,7 @@ Table proposals {
     (project_id, revision) [unique]
   }
 }
+Ref: proposals.(project_id, proposal_number) > project_identifiers.(project_id, job_number)
 
 // F07
 Table schedule_events {
@@ -560,12 +594,15 @@ Ref: issues.(office_id, project_id) > projects.(office_id, id)
 Ref: issues.(office_id, assignee_id) > memberships.(office_id, staff_id)
 
 // F02. This preference belongs to the viewer.
-Table project_recents {
-  staff_id uuid [not null, ref: > staff.id]
-  project_id uuid [not null, ref: > projects.id]
-  last_viewed_at timestamptz [not null]
+Table recent_projects {
+  office_id uuid [not null]
+  staff_id uuid [not null]
+  project_id uuid [not null]
+  viewed_at timestamptz [not null]
   indexes {
     (staff_id, project_id) [pk]
-    (staff_id, last_viewed_at)
+    (office_id, staff_id, viewed_at, project_id)
   }
 }
+Ref: recent_projects.(office_id, project_id) > projects.(office_id, id)
+Ref: recent_projects.(office_id, staff_id) > memberships.(office_id, staff_id)

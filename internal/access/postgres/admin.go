@@ -202,6 +202,9 @@ func changeRoles(ctx context.Context, tx pgx.Tx, hash [32]byte, cmd access.Chang
 		if err != nil {
 			return 0, err
 		}
+		if err = revokeWork(ctx, tx, actor, cmd, target.Roles); err != nil {
+			return 0, err
+		}
 	}
 	facts, err := json.Marshal(map[string][]string{"before": target.Roles, "after": cmd.Roles})
 	if err != nil {
@@ -261,4 +264,19 @@ func replaceGrants(ctx context.Context, q *sqlcgen.Queries, cmd access.ChangeRol
 		return 0, err
 	}
 	return version, q.RevokeStaffSessions(ctx, cmd.StaffID)
+}
+
+// Compare the previous and final sets so replacing an unrelated role cannot
+// unassign employees who keep their duties.
+func revokeWork(ctx context.Context, tx pgx.Tx, actor string, cmd access.ChangeRoles, before []string) error {
+	lost := func(role string) bool {
+		return slices.Contains(before, role) && !slices.Contains(cmd.Roles, role)
+	}
+	removeDuties := len(cmd.Roles) == 0 || lost("employee")
+	if !removeDuties && !lost("coordinator") {
+		return nil
+	}
+	_, err := tx.Exec(ctx, "SELECT revoke_work_access($1,$2,$3,$4,$5)",
+		cmd.StaffID, cmd.OfficeID, actor, cmd.RequestID, removeDuties)
+	return err
 }

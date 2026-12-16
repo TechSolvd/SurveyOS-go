@@ -7,8 +7,10 @@ file applies DDL. Review with the [workflow scenarios](functional.md),
 [legacy evidence](legacy.md) and [approval register](decisions.md).
 The [access migration](../db/migrations/00001_access.sql) and
 [command migration](../db/migrations/00002_commands.sql) implement employee
-access, session state, receipts and audit history. The remaining diagram describes planned
-slices. F11 and F12 are conditional design sketches.
+access, session state, receipts and audit history. The
+[work migration](../db/migrations/00003_work.sql) adds the company number
+ledger, client directory, project identifiers, assignments, tasks, history
+and recents. Later slices extend these relations. F11 and F12 are conditional design sketches.
 
 ## E1 · Employee access in PostgreSQL
 
@@ -80,7 +82,7 @@ Use synthetic identities only under A7. Never import prior accounts or tokens.
   mandatory text, positive versions and revisions, finite dates, timestamps and
   numerics. Persist canonical uppercase, trimmed job and invoice numbers and
   office codes, with database checks. Never reuse a number after archival.
-  Generate with a sequence if automatic allocation is approved. Allow gaps.
+  Use the [company ledger](adr/0008-numbering.md) for jobs. Invoice rules are separate.
 - Use restrictive foreign keys. Keep historical identities. Retire records
   through audited commands. No cascading business deletes or implicit office
   moves. Limit application privileges to required operations. Separate schema
@@ -177,7 +179,8 @@ finish. Force audit insertion failure separately and verify zero partial writes.
 - Check project stage against the F05 vocabulary. Enforce hold instant and reason
   together, no held terminal job and archive only for terminal jobs. Append
   history with resulting flags and the matching audit event on creation and
-  every transition, including restore. Keep stage entry time stable on normal
+  every project version advance, including assignments, tasks and restore.
+  Stage history displays only changes of stage. Keep stage entry time stable on normal
   edits. Under the same parent lock reject completion before delivery or
   cancellation after delivery. Both require closed tasks and visits.
   Supersede open offers on cancellation. Hold blocks advancement and new
@@ -202,9 +205,20 @@ finish. Force audit insertion failure separately and verify zero partial writes.
   applying current project access again on every read. Return the ten most recent by
   descending view instant and project ID. Compare scoped detail and counts from one statement snapshot.
 
+### B1 · Company allocation and conversion
+
+Store one company time zone, annual counter rows and permanent numeric
+reservations. The numeric part is unique across both public formats. Lock
+the annual counter in the business transaction, reject collisions against
+both kinds, and create a project with its initial identifier history.
+Conversion only adds the unprefixed number for the same project. Its history
+preserves the P- identifier and anchors every revision. No archival operation
+removes a reservation. Runtime has no permission to change the company clock,
+rewrite historical identifiers or invoke the future acceptance primitive.
+
 ### F06 · Proposal revisions
 
-Keep recipient and terms as intentional snapshots. Identify an offer by job
+Keep recipient and terms as intentional snapshots. Identify an offer by its original proposal
 number and positive revision. Use one partial unique index on project ID for
 statuses draft, sent or accepted. Only draft and sent revisions are open.
 Under the project lock, recheck the current revision and status before

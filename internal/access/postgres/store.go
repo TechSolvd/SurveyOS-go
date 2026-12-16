@@ -66,6 +66,7 @@ func principal[T sqlcgen.LookupRow | sqlcgen.CurrentRow](rows []T) (access.Princ
 		p.Grants = append(p.Grants, access.Grant{
 			OfficeID:   row.OfficeID,
 			OfficeName: row.OfficeName,
+			TimeZone:   row.TimeZone,
 			Role:       row.RoleCode,
 			Permission: row.PermissionCode,
 		})

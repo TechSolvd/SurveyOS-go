@@ -11,6 +11,7 @@ import (
 	"github.com/TechSolvd/SurveyOS-go/internal/access/kinde"
 	"github.com/TechSolvd/SurveyOS-go/internal/access/postgres"
 	"github.com/TechSolvd/SurveyOS-go/internal/httpapi"
+	"github.com/TechSolvd/SurveyOS-go/internal/work"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -34,7 +35,7 @@ func New(ctx context.Context, cfg Config, pool *pgxpool.Pool, dist fs.FS) (http.
 	}
 	sessions := postgres.NewSessions(pool)
 	store := postgres.New(pool)
-	api, err := httpapi.New(cfg.Origin, provider, sessions, sessions, store, store)
+	api, err := httpapi.New(cfg.Origin, provider, sessions, sessions, store, store, &work.Store{Pool: pool})
 	if err != nil {
 		return nil, err
 	}

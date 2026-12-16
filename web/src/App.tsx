@@ -1,8 +1,10 @@
-import { useEffect, useState } from "react";
+import type { Submission } from "./work/shared";
+import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { getDashboard, getMe, logout, type Employee, type Office } from "./api.gen";
+import { getMe, logout, type Employee } from "./api.gen";
 
 import { endSession, request } from "./session";
+import { Work } from "./work/Work";
 import { OfficeTools } from "./OfficeTools";
 
 function Brand() {
@@ -91,62 +93,11 @@ function Denied() {
   );
 }
 
-function Work({ employee, office, scope }: { employee: Employee; office: Office; scope: string }) {
-  const client = useQueryClient();
-  const home = useQuery({
-    queryKey: ["dashboard", employee.userId, office.id, scope],
-    gcTime: 0,
-    queryFn: async ({ signal }) => {
-      const response = await getDashboard({ officeId: office.id }, { ...request, signal });
-      if (response.status === 401 || response.status === 403 || response.status === 404)
-        return response.status;
-      if (
-        response.status !== 200 ||
-        response.data.officeId !== office.id ||
-        response.data.total !== 0 ||
-        response.data.rows.length !== 0
-      )
-        throw new Error("Dashboard unavailable");
-      return response.data;
-    },
-  });
-  useEffect(() => {
-    if (home.data === 401) endSession(client, employee);
-  }, [client, employee, home.data]);
-  if (home.isPending || home.data === 401)
-    return (
-      <p role="status" className="message">
-        Checking your assignments…
-      </p>
-    );
-  if (home.isError) return <Retry onRetry={() => void home.refetch()} />;
-  if (home.data === 403 || home.data === 404) return <Denied />;
-  return (
-    <div className="message" role="status">
-      <svg
-        className="text-teal-800"
-        width="54"
-        height="54"
-        viewBox="0 0 54 54"
-        stroke="currentColor"
-        fill="none"
-        strokeWidth="2"
-        strokeLinejoin="round"
-        aria-hidden="true"
-      >
-        <path d="m5 13 14-5 16 5 14-5v32l-14 5-16-5-14 5zm14-5v32m16-27v32" />
-        <path d="m5 33 14-13 16 11 14-14" strokeDasharray="4 3" />
-      </svg>
-      <h2>No assigned work</h2>
-      <p>Jobs and tasks assigned to you in {office.name} will appear here.</p>
-    </div>
-  );
-}
-
 function Workspace({ employee }: { employee: Employee }) {
   const client = useQueryClient();
   // A re-authenticated employee gets a new workspace. Keep secrets out
   // of cache keys and never consume another session's cached responses.
+  const [pendingRequests] = useState(() => new Map<string, Submission>());
   const [scope] = useState(() => crypto.randomUUID());
   const [choice, choose] = useState("");
   const { offices } = employee;
@@ -204,7 +155,14 @@ function Workspace({ employee }: { employee: Employee }) {
           </select>
         </div>
         {office?.permissions.includes("dashboard.read") ? (
-          <Work scope={scope} employee={employee} office={office} />
+          <Work
+            key={[office.id, office.employee, office.coordinator].join("/")}
+            pendingRequests={pendingRequests}
+            denied={<Denied />}
+            scope={scope}
+            employee={employee}
+            office={office}
+          />
         ) : !office && offices.length ? (
           <p role="status" className="message">
             Choose an office to view your work.
@@ -236,7 +194,7 @@ export function App() {
           <Brand />
         </div>
       </header>
-      <main className="mx-auto max-w-4xl px-4 py-10 sm:py-20">
+      <main className="mx-auto max-w-5xl px-4 py-8 sm:py-12">
         {session.isRefetchError && (
           <p role="alert">Refresh failed. Showing the last confirmed session.</p>
         )}

@@ -2,7 +2,7 @@
 
 The assignment directs the stack, modular monolith, employee-first sequence,
 independent tests, review and security boundaries. [ADR 0001](adr/0001-local-development.md)
-records the accepted isolation model. The maintainer approved A1, A2, A3 for E1, A6 and A7 on 2026-12-15.
+records the accepted isolation model. The maintainer approved A1, A2, A3 for Phase 1, A6, A7, revised B1 and B3 on 2026-12-15.
 Other decisions remain proposed.
 The recommendations form a coherent candidate design. A legacy screen or
 an example in a test scenario does not constitute approval.
@@ -19,7 +19,7 @@ waiver is implied by this review.
 | --- | --- | --- | --- |
 | A1 | **Approved.** [0002](adr/0002-modules.md) and [0006](adr/0006-delivery.md). One release, scoped SQL read models, generated and committed API edges | Separate releases need compatibility windows and client support policy. Independent projections need freshness and replay guarantees | First API and UI slice |
 | A2 | **Approved.** Kinde is the sole initial provider. [0003](adr/0003-identity.md). One firm, office-owned clients and jobs, assignment restrictions, workforce OIDC with MFA, local revocation and [N01–N02 grants](technical.md) | Verify tenant MFA and designate recovery operators before rollout. Multi-firm isolation would change keys and every access path | Identity, schema and private data |
-| A3 | **Approved for E1.** [0004](adr/0004-consistency.md). One transaction per business command, optimistic versions, locking, principal-scoped 24-hour receipts for applicable commands and restricted append-only audit | Determine production retention policies before rollout | Production rollout requires retention decisions |
+| A3 | **Approved for every Phase 1 business command.** [0004](adr/0004-consistency.md). One transaction per business command, optimistic versions, locking, principal-scoped 24-hour receipts for applicable commands and restricted append-only audit | Determine production retention policies before rollout | Production rollout requires retention decisions |
 | A4 | [0005](proposals/0005-documents.md). Private immutable objects and fail-closed scanning. Initial PDF, JPEG and PNG limit of 25 MiB per file | Confirm provider, scanner, type exceptions, retention, hold and destruction rules. Database storage changes recovery sizing | Files and proposal evidence |
 | A5 | [N07](technical.md) performance and recovery targets, encrypted backup and coordinated restore | Confirm expected scale, hosting and recovery owner. Tighter objectives change cost and architecture | Release readiness |
 | A6 | **Approved by the maintainer on 2026-12-15** for the full GitHub CI pipeline on PR #2. [Protected integration](development.md) of application checks into root Just, mise, image and CI with offline acceptance preserved and trusted host verification of every proposed commit signature | An isolated smoke command alone leaves mandatory checks unenforced | Application verification |
@@ -29,9 +29,9 @@ waiver is implied by this review.
 
 | ID | Recommended decision | Consequence or alternative to resolve | Blocks |
 | --- | --- | --- | --- |
-| B1 | One office-unique stable job number per project including quotes. Support both qualified lead conversion and direct quotes | Confirm numbering format and allocation authority. Allocating only after acceptance needs a separate quote identifier | F04–F05 |
+| B1 | **Approved as revised.** [0008](adr/0008-numbering.md). One company sequence per calendar year for proposals `P-YY####` and direct projects `YY####`. Retain digits on conversion, preserve history and never reuse | Default America/New_York. Add a company time-zone control when the Admin dashboard ships | F04–F05 |
 | B2 | Record external acceptance against one sent, valid revision with ready evidence. Counteroffers supersede through revision. Require acceptance before production | Identify any no-quote exceptions, authorized approvers, expiry cutoff and cancellation rights. Public assent and wording are separate phase 2 decisions | F06 and work release |
-| B3 | Require closed or cancelled tasks and visits before cancellation or completion. Hold pauses new work. Billing continues until terminal archive with no draft invoice or outstanding balance. Restore with a reason. Keep stage age separate from job age | Validate permitted skips, review rework, treatment of open visits, unresolved invoices and work on hold. Avoid deriving completion from progress | F02, F05 |
+| B3 | **Approved.** Require closed or cancelled tasks and visits before cancellation or completion. Hold pauses new work. Billing continues until terminal archive with no draft invoice or outstanding balance. Restore with a reason. Keep stage age separate from job age | Apply the F05 transition table, review outcomes and reasons. A completed task alone never changes stage | F02, F05 |
 | B4 | Office-local deadlines and schedules, half-open intervals and no overlapping planned or confirmed crew bookings | Confirm office zones, planned collisions, all-day visits and permitted overrides. Keep calendar feeds and route automation deferred | F07 |
 | B5 | Employee-entered whole minutes, with separate billable field and total effort. Corrections retain history | Resolve date-only work, corrections after reassignment, travel, rounding, approval and locking rules before payroll or invoicing reliance. No automatic billing from schedule | F08 |
 | B6 | USD cents, office-unique invoice numbers, manual receipts, reversals with reasons and no overpayment | Confirm billing authority, deposits, tax, credits, adjustments and performance definitions. Accounting system integration is deferred | F10 |

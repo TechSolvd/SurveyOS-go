@@ -7,7 +7,7 @@ run := compose + " run --rm --no-deps"
 export AGENTIC_STATE_ROOT := env("XDG_STATE_HOME", home_directory() / ".local/state") / "agentic-dev"
 export CODEX_ACCESS := "ro"
 export CODEX_BASELINE := AGENTIC_STATE_ROOT / `stat -c '%d-%i' .` / "baseline"
-shell_sources := "db/operator/*.sh dev/*.sh .githooks/* tests/*.sh tests/acceptance/*.sh"
+shell_sources := "db/tests/*.sh db/operator/*.sh dev/*.sh .githooks/* tests/*.sh tests/acceptance/*.sh"
 protected_mounts := "dev tests/acceptance tests/workflow.sh justfile .githooks .gitattributes .devcontainer .codex .claude .greptile mise.toml AGENTS.md CLAUDE.md .coderabbit.yaml docs/quality-gates.md docs/adr .github/workflows"
 protected := protected_mounts + " .gitmodules ':(glob)**/.gitattributes' ':(glob)**/.greptile/**' ':(glob)**/CLAUDE*.md' ':(glob)**/.claude/**' ':(glob)**/.mcp.json'"
 auth_volumes := "agentic-codex agentic-claude agentic-coderabbit"
@@ -329,7 +329,7 @@ audit: _ready
 
 # Stream the pinned executable and synthetic probes without a shared volume.
 _migration-archive:
-    @{{ run }} -T acceptance bash -ec 'CGO_ENABLED=0 GOPROXY=off go test -c -tags=integration -o /tmp/employee.test ./internal/httpapi; CGO_ENABLED=0 GOPROXY=off go test -c -tags=integration -o /tmp/access.test ./internal/access/postgres; tar -cf - -C /tmp employee.test access.test -C /home/developer/.local/bin goose -C /workspace/db migrations tests runtime.sql operator'
+    @{{ run }} -T acceptance bash -ec 'CGO_ENABLED=0 GOPROXY=off go test -c -tags=integration -o /tmp/employee.test ./internal/httpapi; CGO_ENABLED=0 GOPROXY=off go test -c -tags=integration -o /tmp/access.test ./internal/access/postgres; CGO_ENABLED=0 GOPROXY=off go test -c -tags=integration -o /tmp/work.test ./internal/work; bash tests/acceptance/numbering.sh --emit-sql >/tmp/numbering.sql; tar -cf - -C /tmp employee.test access.test work.test numbering.sql -C /home/developer/.local/bin goose -C /workspace/db migrations tests runtime.sql operator'
 
 test-integration: _ready
     just -f dev/justfile test-integration

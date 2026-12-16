@@ -32,16 +32,22 @@ claims. Access accepts a verified issuer/subject pair with MFA and resolves
 the local user and employee in PostgreSQL. The browser only receives an
 opaque session cookie and a session-bound CSRF value. The API projects
 current office permissions for navigation and checks them independently
-for each request. The empty dashboard has no project or client records.
+for each request. The dashboard reads projects and task totals in one PostgreSQL snapshot.
 
 Use the deterministic adapter only in tests. [ADR 0003](adr/0003-identity.md)
 covers migration, MFA and later separation of client and employee access.
 [ADR 0007](adr/0007-synthetic-data.md) excludes production data.
-[ADR 0004](adr/0004-consistency.md) governs E1 writes. The PostgreSQL
+[ADR 0004](adr/0004-consistency.md) governs all Phase 1 business commands. The PostgreSQL
 adapter serializes grants by actor and key, locks the office and staff in
 stable order, rechecks authority and commits the version, session revocations,
 audit and receipt together. Provider requests run outside these locks.
 Only reviewed operators can bind or disable a workforce identity.
+
+[ADR 0008](adr/0008-numbering.md) gives Work ownership of the company
+number ledger. Directory owns client and contact versions. Work uses an
+active client in the same office and locks eligible employees before
+changing duties or tasks. Dashboard reads reapply scope to rows, counts,
+detail and recent views. The explicit view command belongs to Work.
 
 ## Ownership
 

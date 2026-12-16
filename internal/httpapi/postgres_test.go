@@ -60,7 +60,7 @@ func TestPostgresEmployee(t *testing.T) {
  INSERT INTO role_grants SELECT office_id,staff_id,CASE WHEN o.code='N' THEN 'employee' ELSE 'administrator' END
  FROM memberships JOIN offices o ON o.id=office_id;`)
 	provider := authtest.Provider{Code: "ok", Identity: access.Identity{Issuer: "https://example.invalid", Subject: "alice", MFA: true}}
-	h, err := New(origin, provider, postgres.New(tx), syntheticSessions{tx}, postgres.New(tx), postgres.New(tx))
+	h, err := New(origin, provider, postgres.New(tx), syntheticSessions{tx}, postgres.New(tx), postgres.New(tx), testWorkspace{})
 	if err != nil {
 		t.Fatal(err)
 	}

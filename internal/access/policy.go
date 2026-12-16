@@ -4,7 +4,7 @@ import "strings"
 
 // Grant associates one role and permission with a single office.
 type Grant struct {
-	OfficeID, OfficeName, Role, Permission string
+	OfficeID, OfficeName, Role, Permission, TimeZone string
 }
 
 // Principal identifies a local staff member and their office grants.

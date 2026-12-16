@@ -29,3 +29,20 @@ Restrict the runtime to inserting audit records and reading the minimal
 auditor projection. Exclude provider tokens, raw identifiers used as
 credentials and all request bodies. Audit failed attempts separately after
 rollback. Do not let a failed success audit leave a business mutation.
+
+## Phase 1 extension
+
+The maintainer extended A3 to every Phase 1 business command on 2026-12-15.
+Commit parent and child changes, allocation, immutable history, audit and
+applicable receipts in a single PostgreSQL transaction. Recheck scope under
+ordered locks and compare the expected root version before a new mutation.
+An explicit recent view is an authorized upsert independent of project edits.
+It records the version observed without incrementing the project version.
+
+For replayable commands serialize by local principal, operation and random
+key. Compare a canonical digest of the office, target, child, input and
+precondition. Reauthorize before returning a committed result reference and
+its original version. Reject key reuse with different input. The 24-hour
+window ends at the expiry check under lock. Read current state separately.
+Replaying a create must not allocate a second number. Permanent identifiers
+remain reserved after receipts expire. See [ADR 0008](0008-numbering.md).

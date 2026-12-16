@@ -7,10 +7,14 @@
 export interface Office {
   id: string;
   name: string;
+  employee?: boolean;
+  coordinator?: boolean;
+  timeZone?: string;
   permissions: string[];
 }
 
 export interface Employee {
+  staffId?: string;
   userId: string;
   displayName: string;
   /** @minLength 1 */
@@ -18,21 +22,44 @@ export interface Employee {
   offices: Office[];
 }
 
-export type DashboardRowsItem = { [key: string]: never };
+export interface Job {
+  id: string;
+  jobNumber: string;
+  name: string;
+  siteAddress: string;
+  service: string;
+  clientName: string;
+  stage: string;
+  createdAt: string;
+  stageEnteredAt: string;
+  /** @minimum 1 */
+  version: number;
+  /** @minimum 0 */
+  openTasks: number;
+  held: boolean;
+  targetDate?: string;
+  county?: string;
+  nextDueAt?: string;
+  /** @minimum 0 */
+  estimatedFieldMinutes?: number;
+  /** @minimum 0 */
+  estimatedPoints?: number;
+}
 
 export interface Dashboard {
   asOf: string;
   officeId: string;
-  /**
-   * Empty until work records are introduced.
-   * @maxItems 0
-   */
-  rows: DashboardRowsItem[];
-  /**
-   * @minimum 0
-   * @maximum 0
-   */
+  rows: Job[];
+  /** @minimum 0 */
   total: number;
+  nextCursor?: string;
+  recent?: Job[];
+  /** @minimum 0 */
+  overdue?: number;
+  /** @minimum 0 */
+  dueNow?: number;
+  /** @minimum 0 */
+  upcoming?: number;
 }
 
 export interface Failure {
@@ -67,6 +94,103 @@ export interface AuditEvent {
   occurredAt: string;
 }
 
+export interface Assigned {
+  staffId: string;
+  displayName: string;
+  duty: string;
+}
+
+export interface WorkTask {
+  id: string;
+  title: string;
+  status: string;
+  assigneeId?: string;
+  dueAt?: string;
+}
+
+export interface StageEvent {
+  stage: string;
+  occurredAt: string;
+}
+
+export interface ProjectDetail {
+  job: Job;
+  assignments: Assigned[];
+  tasks: WorkTask[];
+  history: StageEvent[];
+}
+
+export interface Worker {
+  staffId: string;
+  displayName: string;
+}
+
+export interface Contact {
+  id: string;
+  name: string;
+  email: string;
+  phone: string;
+  primary: boolean;
+  retired: boolean;
+}
+
+export interface ClientRecord {
+  id: string;
+  name: string;
+  billingAddress: string;
+  kind: string;
+  /** @minimum 1 */
+  version: number;
+  archived: boolean;
+  contacts: Contact[];
+}
+
+export interface ClientPage {
+  rows: ClientRecord[];
+  nextCursor?: string;
+}
+
+export interface Assignment {
+  staffId: string;
+  duty: string;
+}
+
+export interface WorkInput {
+  kind?: string;
+  name?: string;
+  billingAddress?: string;
+  email?: string;
+  phone?: string;
+  clientId?: string;
+  siteAddress?: string;
+  service?: string;
+  county?: string;
+  targetDate?: string;
+  title?: string;
+  assigneeId?: string;
+  dueAt?: string;
+  status?: string;
+  proposal?: boolean;
+  primary?: boolean;
+  /** @minimum 0 */
+  estimatedFieldMinutes?: number;
+  /** @minimum 0 */
+  estimatedPoints?: number;
+  assignments?: Assignment[];
+}
+
+export interface WorkCommand {
+  id?: string;
+  childId?: string;
+  input: WorkInput;
+}
+
+export interface WorkResult {
+  id: string;
+  /** @minimum 1 */
+  version: number;
+}
+
 /**
  * Request failed. Use the request ID when reporting a problem.
  */
@@ -76,6 +200,18 @@ export type OfficeFilterParameter = string;
 
 export type GetDashboardParams = {
   officeId: string;
+  q?: string;
+  queue?: string;
+  stage?: string;
+  duty?: string;
+  due?: string;
+  hold?: string;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: number;
+  cursor?: string;
 };
 
 export type LogoutHeaders = {
@@ -101,6 +237,28 @@ export type ChangeRolesHeaders = {
 
 export type ListEventsParams = {
   officeId: OfficeFilterParameter;
+};
+
+export type ListClientsParams = {
+  officeId: OfficeFilterParameter;
+  q?: string;
+  cursor?: string;
+};
+
+export type ListWorkersParams = {
+  officeId: OfficeFilterParameter;
+};
+
+export type GetProjectParams = {
+  officeId: OfficeFilterParameter;
+};
+
+export type RunCommandHeaders = {
+  /** @pattern ^"[1-9][0-9]*"$ */
+  "If-Match"?: string;
+  /** @pattern ^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$ */
+  "Idempotency-Key": string;
+  "X-CSRF-Token": string;
 };
 
 export type HTTPStatusCode1xx = 100 | 101 | 102 | 103;
@@ -485,4 +643,215 @@ export const listEvents = async (
 
   const data: listEventsResponse["data"] = body ? JSON.parse(body) : {};
   return { data, status: res.status, headers: res.headers } as listEventsResponse;
+};
+
+export type listClientsResponse200 = {
+  data: ClientPage;
+  status: 200;
+};
+
+export type listClientsResponseDefault = {
+  data: FailureResponse;
+  status: Exclude<HTTPStatusCodes, 200>;
+};
+
+export type listClientsResponseSuccess = listClientsResponse200 & {
+  headers: Headers;
+};
+export type listClientsResponseError = listClientsResponseDefault & {
+  headers: Headers;
+};
+
+export type listClientsResponse = listClientsResponseSuccess | listClientsResponseError;
+
+export const getListClientsUrl = (params: ListClientsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/clients?${stringifiedParams}` : `/api/v1/clients`;
+};
+
+/**
+ * @summary Search office clients and their contacts
+ */
+export const listClients = async (
+  params: ListClientsParams,
+  options?: RequestInit,
+): Promise<listClientsResponse> => {
+  const res = await fetch(getListClientsUrl(params), {
+    ...options,
+    method: "GET",
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: listClientsResponse["data"] = body ? JSON.parse(body) : {};
+  return { data, status: res.status, headers: res.headers } as listClientsResponse;
+};
+
+export type listWorkersResponse200 = {
+  data: Worker[];
+  status: 200;
+};
+
+export type listWorkersResponseDefault = {
+  data: FailureResponse;
+  status: Exclude<HTTPStatusCodes, 200>;
+};
+
+export type listWorkersResponseSuccess = listWorkersResponse200 & {
+  headers: Headers;
+};
+export type listWorkersResponseError = listWorkersResponseDefault & {
+  headers: Headers;
+};
+
+export type listWorkersResponse = listWorkersResponseSuccess | listWorkersResponseError;
+
+export const getListWorkersUrl = (params: ListWorkersParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/workers?${stringifiedParams}` : `/api/v1/workers`;
+};
+
+/**
+ * @summary List eligible office employees
+ */
+export const listWorkers = async (
+  params: ListWorkersParams,
+  options?: RequestInit,
+): Promise<listWorkersResponse> => {
+  const res = await fetch(getListWorkersUrl(params), {
+    ...options,
+    method: "GET",
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: listWorkersResponse["data"] = body ? JSON.parse(body) : {};
+  return { data, status: res.status, headers: res.headers } as listWorkersResponse;
+};
+
+export type getProjectResponse200 = {
+  data: ProjectDetail;
+  status: 200;
+};
+
+export type getProjectResponseDefault = {
+  data: FailureResponse;
+  status: Exclude<HTTPStatusCodes, 200>;
+};
+
+export type getProjectResponseSuccess = getProjectResponse200 & {
+  headers: Headers;
+};
+export type getProjectResponseError = getProjectResponseDefault & {
+  headers: Headers;
+};
+
+export type getProjectResponse = getProjectResponseSuccess | getProjectResponseError;
+
+export const getGetProjectUrl = (projectId: string, params: GetProjectParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/projects/${projectId}?${stringifiedParams}`
+    : `/api/v1/projects/${projectId}`;
+};
+
+/**
+ * @summary Read a permitted project
+ */
+export const getProject = async (
+  projectId: string,
+  params: GetProjectParams,
+  options?: RequestInit,
+): Promise<getProjectResponse> => {
+  const res = await fetch(getGetProjectUrl(projectId, params), {
+    ...options,
+    method: "GET",
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: getProjectResponse["data"] = body ? JSON.parse(body) : {};
+  return { data, status: res.status, headers: res.headers } as getProjectResponse;
+};
+
+export type runCommandResponse200 = {
+  data: WorkResult;
+  status: 200;
+};
+
+export type runCommandResponse201 = {
+  data: WorkResult;
+  status: 201;
+};
+
+export type runCommandResponseDefault = {
+  data: FailureResponse;
+  status: Exclude<HTTPStatusCodes, 200 | 201>;
+};
+
+export type runCommandResponseSuccess = (runCommandResponse200 | runCommandResponse201) & {
+  headers: Headers;
+};
+export type runCommandResponseError = runCommandResponseDefault & {
+  headers: Headers;
+};
+
+export type runCommandResponse = runCommandResponseSuccess | runCommandResponseError;
+
+export const getRunCommandUrl = (officeId: string, action: string) => {
+  return `/api/v1/offices/${officeId}/commands/${action}`;
+};
+
+/**
+ * Browser sends the configured Origin. Use the parent version for all
+ * changes except client.create, project.create and project.view.
+ * Return the original aggregate reference on a matching 24-hour retry.
+ * See docs/technical.md for the action-specific field allowlists.
+ * @summary Execute one authorized directory or project command
+ */
+export const runCommand = async (
+  officeId: string,
+  action: string,
+  workCommand: WorkCommand,
+  headers: RunCommandHeaders,
+  options?: RequestInit,
+): Promise<runCommandResponse> => {
+  const res = await fetch(getRunCommandUrl(officeId, action), {
+    ...options,
+    method: "POST",
+    headers: getHeaders({ "Content-Type": "application/json" }, headers, options?.headers),
+    body: JSON.stringify(workCommand),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: runCommandResponse["data"] = body ? JSON.parse(body) : {};
+  return { data, status: res.status, headers: res.headers } as runCommandResponse;
 };
