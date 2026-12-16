@@ -34,7 +34,7 @@ export function dueInstant(value: string, zone: string, original?: string) {
   const matches = possibleInstants(local, zone);
   if (matches.length !== 1)
     throw Error(
-      "This office time is skipped or repeated by a clock change. Choose a different time.",
+      "Enter a valid office date and time. Check for skipped or repeated hours.",
     );
   return matches[0];
 }

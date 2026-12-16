@@ -153,7 +153,7 @@ func TestLeadQueue(t *testing.T) {
  SELECT id,'{"prospectName":"A","service":"B"}',label,'555','Topo',priority,due::timestamptz,status,archived::timestamptz
  FROM offices JOIN (VALUES
  ('N','High late','high','2020-01-03','new',NULL),
- ('N','High early','high','2020-01-02','new',NULL),
+ ('N','High early','high','1800-01-02T10:00:00Z','new',NULL),
  ('N','Low early','low','2019-01-01','new',NULL),
  ('N','No reminder','high',NULL,'new',NULL),
  ('N','Not yet','high','2099-01-01','new',NULL),
@@ -203,7 +203,7 @@ func TestLeadQueue(t *testing.T) {
 		t.Fatal("fresh queue missed newly due lead")
 	}
 	for i, r := range *dash.LeadReminders {
-		if r.Id != refreshed.Rows[i].Id {
+		if r.Id != refreshed.Rows[i].Id || refreshed.Rows[i].NextFollowupAt == nil || !r.NextFollowupAt.Equal(*refreshed.Rows[i].NextFollowupAt) {
 			t.Fatal("inconsistent preview")
 		}
 	}

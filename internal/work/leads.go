@@ -91,6 +91,10 @@ func (sc scope) leadPreview(ctx context.Context, d *Dashboard) error {
 	d.DueLeadCount = &count
 	var err error
 	d.LeadReminders, err = collect[LeadReminder](ctx, sc.tx, "SELECT l.id::text,l.prospect_name,l.service,l.priority,l.next_followup_at"+from+leadOrder+" LIMIT 5", args)
+	for i := range d.LeadReminders {
+		reminder := &d.LeadReminders[i]
+		reminder.NextFollowupAt = reminder.NextFollowupAt.UTC()
+	}
 	return err
 }
 
