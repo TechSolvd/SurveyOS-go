@@ -90,6 +90,13 @@ CREATE TRIGGER version_history BEFORE UPDATE OR DELETE ON document_versions
     FOR EACH ROW EXECUTE FUNCTION guard_document_history();
 
 
+-- The release worker can only see pending objects. Successful verdicts
+-- deliberately move rows out of this automatically updatable view.
+CREATE VIEW pending_document_scans WITH (security_barrier=true) AS
+SELECT id,document_id,number,backend_id,object_key,sha256,size,scan_attempts,scan_after,retired_at,state,scanned_at
+FROM document_versions WHERE state='quarantine' AND retired_at IS NULL;
+
 -- +goose Down
+DROP VIEW pending_document_scans;
 DROP TABLE document_evidence, document_versions, documents, document_uploads;
 DROP FUNCTION guard_document_history();

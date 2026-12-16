@@ -10,6 +10,15 @@ import (
 func Ready(ctx context.Context, pool *pgxpool.Pool) bool {
 	var permitted bool
 	err := pool.QueryRow(ctx, `SELECT has_table_privilege('audit_events','INSERT')
+ AND has_table_privilege('storage_administrators','SELECT')
+ AND NOT has_any_column_privilege('storage_administrators','INSERT,UPDATE')
+ AND NOT has_table_privilege('storage_administrators','INSERT,UPDATE,DELETE,TRUNCATE')
+ AND has_column_privilege('document_versions','backend_id','UPDATE')
+ AND NOT has_column_privilege('document_versions','state','INSERT,UPDATE')
+ AND NOT has_column_privilege('document_versions','scanned_at','INSERT,UPDATE')
+ AND NOT has_table_privilege('document_versions','DELETE,TRUNCATE')
+ AND has_table_privilege('storage_jobs','INSERT')
+ AND has_table_privilege('storage_orphans','INSERT')
  AND NOT has_table_privilege('audit_events','UPDATE,DELETE,TRUNCATE')
  AND NOT has_any_column_privilege('external_identities','INSERT,UPDATE')
  AND NOT has_table_privilege('external_identities','DELETE,TRUNCATE')

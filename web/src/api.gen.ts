@@ -84,6 +84,7 @@ export interface DocumentVersion {
 }
 
 export interface DocumentHistory {
+  nextCursor?: string;
   version: number;
   versions: DocumentVersion[];
 }
@@ -294,6 +295,15 @@ export type ManageStorageHeaders = {
   "X-CSRF-Token": string;
   "If-Match": string;
   "Idempotency-Key": string;
+};
+
+export type ListDocumentsParams = {
+  cursor?: string;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: number;
 };
 
 export type UploadDocumentHeaders = {
@@ -543,17 +553,35 @@ export type listDocumentsResponseError = listDocumentsResponseDefault & {
 
 export type listDocumentsResponse = listDocumentsResponseSuccess | listDocumentsResponseError;
 
-export const getListDocumentsUrl = (officeId: string, projectId: string, category: string) => {
-  return `/api/v1/offices/${officeId}/projects/${projectId}/documents/${category}`;
+export const getListDocumentsUrl = (
+  officeId: string,
+  projectId: string,
+  category: string,
+  params?: ListDocumentsParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/offices/${officeId}/projects/${projectId}/documents/${category}?${stringifiedParams}`
+    : `/api/v1/offices/${officeId}/projects/${projectId}/documents/${category}`;
 };
 
 export const listDocuments = async (
   officeId: string,
   projectId: string,
   category: string,
+  params?: ListDocumentsParams,
   options?: RequestInit,
 ): Promise<listDocumentsResponse> => {
-  const res = await fetch(getListDocumentsUrl(officeId, projectId, category), {
+  const res = await fetch(getListDocumentsUrl(officeId, projectId, category, params), {
     ...options,
     method: "GET",
   });

@@ -2,6 +2,7 @@ package storage
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"os"
 )
@@ -43,16 +44,21 @@ func (l local) Put(ctx context.Context, key string, data []byte) error {
 }
 
 func writeFile(dir *os.Root, key string, data []byte) error {
-	f, err := dir.OpenFile(key, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+	// Publish a complete file exclusively. A crash before Link leaves a
+	// private staging file, never a partial destination blocking migration retry.
+	temp := ".pending-" + rand.Text()
+	f, err := dir.OpenFile(temp, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
 	if err != nil {
 		return errStorage
 	}
+	defer dir.Remove(temp)
 	if _, err = f.Write(data); err == nil {
 		err = f.Sync()
 	}
 	if closeErr := f.Close(); err != nil || closeErr != nil {
-		// No committed version points here. Reconciliation covers crash leftovers.
-		_ = dir.Remove(key)
+		return errStorage
+	}
+	if err = dir.Link(temp, key); err != nil {
 		return errStorage
 	}
 	return nil

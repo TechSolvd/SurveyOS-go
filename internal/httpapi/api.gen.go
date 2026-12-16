@@ -122,8 +122,9 @@ type Dashboard struct {
 
 // DocumentHistory defines model for DocumentHistory.
 type DocumentHistory struct {
-	Version  int64             `json:"version"`
-	Versions []DocumentVersion `json:"versions"`
+	NextCursor *string           `json:"nextCursor,omitempty"`
+	Version    int64             `json:"version"`
+	Versions   []DocumentVersion `json:"versions"`
 }
 
 // DocumentResult defines model for DocumentResult.
@@ -394,6 +395,12 @@ type ChangeRolesParams struct {
 	XCSRFToken     string             `json:"X-CSRF-Token"`
 }
 
+// ListDocumentsParams defines parameters for ListDocuments.
+type ListDocumentsParams struct {
+	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
 // UploadDocumentParams defines parameters for UploadDocument.
 type UploadDocumentParams struct {
 	XCSRFToken     string             `json:"X-CSRF-Token"`
@@ -465,7 +472,7 @@ type ServerInterface interface {
 	ChangeRoles(w http.ResponseWriter, r *http.Request, officeId openapi_types.UUID, staffId openapi_types.UUID, params ChangeRolesParams)
 
 	// (GET /api/v1/offices/{officeId}/projects/{projectId}/documents/{category})
-	ListDocuments(w http.ResponseWriter, r *http.Request, officeId openapi_types.UUID, projectId openapi_types.UUID, category string)
+	ListDocuments(w http.ResponseWriter, r *http.Request, officeId openapi_types.UUID, projectId openapi_types.UUID, category string, params ListDocumentsParams)
 
 	// (POST /api/v1/offices/{officeId}/projects/{projectId}/documents/{category})
 	UploadDocument(w http.ResponseWriter, r *http.Request, officeId openapi_types.UUID, projectId openapi_types.UUID, category string, params UploadDocumentParams)
@@ -541,7 +548,7 @@ func (_ Unimplemented) ChangeRoles(w http.ResponseWriter, r *http.Request, offic
 }
 
 // (GET /api/v1/offices/{officeId}/projects/{projectId}/documents/{category})
-func (_ Unimplemented) ListDocuments(w http.ResponseWriter, r *http.Request, officeId openapi_types.UUID, projectId openapi_types.UUID, category string) {
+func (_ Unimplemented) ListDocuments(w http.ResponseWriter, r *http.Request, officeId openapi_types.UUID, projectId openapi_types.UUID, category string, params ListDocumentsParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -1159,8 +1166,37 @@ func (siw *ServerInterfaceWrapper) ListDocuments(w http.ResponseWriter, r *http.
 		return
 	}
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListDocumentsParams
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListDocuments(w, r, officeId, projectId, category)
+		siw.Handler.ListDocuments(w, r, officeId, projectId, category, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {

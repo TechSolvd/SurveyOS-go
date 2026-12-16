@@ -17,6 +17,9 @@ import (
 	"time"
 
 	"github.com/TechSolvd/SurveyOS-go/internal/access"
+	"github.com/TechSolvd/SurveyOS-go/internal/documents"
+	"github.com/TechSolvd/SurveyOS-go/internal/screening"
+	"github.com/TechSolvd/SurveyOS-go/internal/vault"
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	"golang.org/x/time/rate"
@@ -37,6 +40,9 @@ type Sessions interface {
 }
 
 type server struct {
+	files     *documents.Store
+	vault     *vault.Service
+	transfers chan struct{}
 	work      Workspace
 	origin    string
 	provider  access.Provider
@@ -123,9 +129,18 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w = out
 	put := r.Method == http.MethodPut
 	command := r.Method == http.MethodPost && strings.HasPrefix(r.URL.Path, "/api/v1/offices/") && strings.Contains(r.URL.Path, "/commands/")
+	fileCommand := r.Method == http.MethodPost && strings.HasPrefix(r.URL.Path, "/api/v1/offices/") && strings.Contains(r.URL.Path, "/documents/")
+	command = command || fileCommand || (r.Method == http.MethodPost && r.URL.Path == "/api/v1/storage")
 	var limit int64 = 4096
 	if command {
 		limit = 65536
+	}
+	if fileCommand && !strings.HasSuffix(r.URL.Path, "/retire") {
+		limit = screening.Limit() + (32 << 10)
+	}
+	if command && (fileCommand || r.URL.Path == "/api/v1/storage") && len(r.Header.Values("If-Match")) == 0 && r.Header.Get("X-CSRF-Token") != "" {
+		fail(w, 428)
+		return
 	}
 	if len(r.RequestURI) > 8192 || r.ContentLength > limit || (!put && !command && (r.ContentLength != 0 || len(r.TransferEncoding) > 0)) {
 		fail(w, 413)
@@ -256,6 +271,10 @@ func (s *server) GetMe(w http.ResponseWriter, r *http.Request) {
 	if len(me.Offices) == 0 {
 		fail(w, 401)
 		return
+	}
+	if s.vault != nil && s.vault.Admin(r.Context(), sessionHash(r)) {
+		enabled := true
+		me.StorageAdmin = &enabled
 	}
 	respond(w, 200, me)
 }
