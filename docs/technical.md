@@ -1,7 +1,7 @@
 # Employee application technical specification
 
 A1, A2, A3 and A4 govern Phase 1. The [implemented API](../api/openapi.yaml) covers
-employee sessions, directory, projects, tasks, dashboard, office roles and audit events.
+employee sessions, directory, projects, tasks, dashboard, office roles, audit events, private documents and storage administration.
 The remaining [F01–F12](functional.md) operations are planned. Apply
 [approval dependencies](decisions.md) before implementation.
 
@@ -103,8 +103,8 @@ All paths require an employee session. Auth initiation and callback are separate
 | POST /proposals/{id}/decisions | Decision, decision maker, ready proposal file version ID and decision time | 200 with updated proposal revision and ETag |
 | POST /projects/{id}/visits | Title, kind, interval, assigned staff and state | 201 with visit reference |
 | POST /projects/{id}/time-entries | Start, end or duration, activity and billable flag | 201 with effort reference |
-| POST /projects/{id}/documents | Title, bounded multipart file and category | 202 with quarantine status and version ID |
-| GET /documents/{id}/versions/{versionId}/content | Matching authorized pair | 200 attachment only after release |
+| POST /offices/{officeId}/projects/{projectId}/documents/{category} | Title, bounded multipart file and category | 202 with quarantine status and version ID |
+| GET /offices/{officeId}/projects/{projectId}/documents/{category}/{documentId}/{versionId} | Matching authorized pair | 200 attachment only after release |
 | POST /invoices/{id}/payments | Exact amount, payment date and receipt reference | 201 with payment reference |
 
 Use UUID strings, UTC RFC 3339 timestamps with explicit offset on input, local
@@ -156,6 +156,17 @@ parent UUID and version. Root creation returns 201. Other commands return 200.
 An existing contact or task requires childId. Project numbers come from
 PostgreSQL under [ADR 0008](adr/0008-numbering.md). Every project child
 change checks the project version. Never infer authority from a displayed role.
+
+### Private files and storage
+
+GET the upload path for a scoped version history with cursor and limit.
+Supply title, file and optional documentId as multipart fields to append.
+POST to the download path suffixed with /retire to retire that version.
+Use the project version in If-Match. GET /storage returns the configuration
+version, sanitized backends and migration jobs for an explicit system
+administrator. POST /storage uses that version for administration.
+All writes require a trusted Origin, session CSRF, a UUIDv4 Idempotency-Key
+and quoted If-Match. See [the API](../api/openapi.yaml) and [operator guide](storage.md).
 
 ## N04 · Consistency and retries
 

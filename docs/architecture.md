@@ -115,3 +115,15 @@ staff. It does not authorize a public endpoint. Revisit customer identity and
 field disclosure in phase 2. Revisit Civil 3D, field codes, PostGIS, GIS and
 other business integrations in phase 3. Neither phase warrants placeholder
 tables or public contracts now.
+
+## Private document implementation
+
+[ADR 0005](adr/0005-documents.md) assigns Documents the version lifecycle.
+The Documents command layer coordinates Work's project history operation
+with metadata, audit and receipts. The vault package is the storage and
+background work part of Documents. It resolves each version's backend and
+owns the administration root, verification leases and reconciliation.
+The storage package contains the filesystem and AWS SDK v2 adapters.
+Screening validates bounded inputs and sends quarantined bytes to the
+isolated scanner. The process runs release work with its own database pool.
+See [operations](storage.md) for trust boundaries and recovery.
