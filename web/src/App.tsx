@@ -5,6 +5,8 @@ import { getMe, logout, type Employee } from "./api.gen";
 
 import { endSession, request } from "./session";
 import { Work } from "./work/Work";
+import { BillingDocuments } from "./documents/Documents";
+import { Storage } from "./documents/Storage";
 import { OfficeTools } from "./OfficeTools";
 
 function Brand() {
@@ -171,6 +173,15 @@ function Workspace({ employee }: { employee: Employee }) {
           <Denied />
         )}
       </section>
+      {office?.permissions.includes("billing.read") && (
+        <BillingDocuments
+          key={"billing/" + office.id}
+          employee={employee}
+          office={office}
+          scope={scope}
+        />
+      )}
+      {employee.storageAdmin && <Storage employee={employee} scope={scope} />}
       {office && <OfficeTools scope={scope} key={office.id} office={office} employee={employee} />}
     </>
   );

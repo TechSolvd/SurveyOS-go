@@ -126,3 +126,21 @@
     }
   }
 }
+
+@layer components {
+  .private-tools {
+    @apply mt-6;
+  }
+  .document-fields {
+    @apply grid min-w-0 grid-cols-1 justify-items-start gap-4;
+  }
+  .document-fields > :is(.editor, .field, [data-slot="card"], .fields) {
+    @apply w-full;
+  }
+  .field input[type="file"] {
+    @apply py-2 file:mr-2 file:cursor-pointer file:font-semibold file:text-teal-800;
+  }
+  .version {
+    @apply flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 py-3;
+  }
+}
