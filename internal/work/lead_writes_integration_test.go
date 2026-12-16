@@ -5,6 +5,7 @@ package work
 import (
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/TechSolvd/SurveyOS-go/internal/access"
 	"github.com/google/uuid"
@@ -108,12 +109,46 @@ func TestLeadConversionRace(t *testing.T) {
 				r   Result
 				err error
 			}
+			// Hold the lead until both database connections are actually
+			// blocked. With identical keys the second waits on the receipt
+			// lock. With distinct keys both contend for the same lead.
+			gate, err := f.store.Pool.Begin(f.ctx)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer gate.Rollback(f.ctx)
+			if _, err = gate.Exec(f.ctx, "SELECT 1 FROM leads WHERE id=$1 FOR UPDATE", lead.ID); err != nil {
+				t.Fatal(err)
+			}
 			done := make(chan outcome, 2)
 			start := make(chan struct{})
 			for _, c := range []Command{first, second} {
 				go func() { <-start; r, err := f.store.Execute(f.ctx, f.manager, c); done <- outcome{c, r, err} }()
 			}
 			close(start)
+			for {
+				if _, err = gate.Exec(f.ctx, "SELECT pg_stat_clear_snapshot()"); err != nil {
+					t.Fatal(err)
+				}
+				var blocked int
+				if err = gate.QueryRow(f.ctx, `SELECT count(*) FROM pg_stat_activity
+				WHERE datname=current_database() AND wait_event_type='Lock'`).Scan(&blocked); err != nil {
+					t.Fatal(err)
+				}
+				if blocked == 2 {
+					break
+				}
+				select {
+				case early := <-done:
+					t.Fatalf("command returned before lock release: %v", early.err)
+				case <-f.ctx.Done():
+					t.Fatal(f.ctx.Err())
+				case <-time.After(5 * time.Millisecond):
+				}
+			}
+			if err = gate.Rollback(f.ctx); err != nil {
+				t.Fatal(err)
+			}
 			a, b := <-done, <-done
 			if a.err != nil {
 				a, b = b, a
@@ -124,6 +159,7 @@ func TestLeadConversionRace(t *testing.T) {
 			f.check("SELECT count(*)=1 FROM clients")
 			f.check("SELECT count(*)=1 FROM projects")
 			f.check("SELECT count(*)=1 FROM project_history")
+			f.check("SELECT count(*)=1 FROM audit_events WHERE action='lead.convert' AND outcome='success'")
 			f.check("SELECT count(*)=1 FROM job_allocations")
 			f.check("SELECT count(*)=1 FROM command_receipts WHERE operation='lead.convert'")
 			f.check(`SELECT stage='quote' AND lead_id=$1 AND id=$2 AND length(job_number)=6 AND

@@ -49,6 +49,13 @@ active client in the same office and locks eligible employees before
 changing duties or tasks. Dashboard reads reapply scope to rows, counts,
 detail and recent views. The explicit view command belongs to Work.
 
+Lead intake uses the same coordinator-only office scope as the directory.
+The dashboard preview and due queue share the reminder predicate, ordering
+and database clock. A conversion orchestrates directory and project writes
+on the caller's transaction. It creates no nested command receipts. The
+client, project and lead audit records share a request ID. A successful
+retry returns only the previously committed project reference.
+
 ## Ownership
 
 | Module | Owns and can change | Reads or invokes |

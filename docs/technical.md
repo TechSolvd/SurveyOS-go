@@ -98,7 +98,7 @@ All paths require an employee session. Auth initiation and callback are separate
 | GET /audit | Office UUID and audit.read | 200 with up to 25 recent event summaries |
 | GET /dashboard | Office, permitted filters, cursor, limit | 200 with as-of instant, scoped counts and work rows |
 | GET /projects/{id} | Project UUID | 200 with role-specific detail and strong ETag |
-| POST /leads/{id}/conversion | Client, site, service, job name and job number per allocation policy | 201 with project reference and Location |
+| POST /leads/{id}/conversion | Office, client selection, job name, proposal choice and lead version. Read site and service under lock | 201 with project reference and Location |
 | POST /projects/{id}/transitions | Action, reason where required | 200 with new stage, flags and ETag |
 | POST /proposals/{id}/decisions | Decision, decision maker, ready proposal file version ID and decision time | 200 with updated proposal revision and ETag |
 | POST /projects/{id}/visits | Title, kind, interval, assigned staff and state | 201 with visit reference |
@@ -279,7 +279,9 @@ Names are exact JSON fields. Values are strings except proposal. Semantic
 validation requires email or phone on intake and edit. Use decimal text for
 estimatedFee (nonnegative, at most 12 whole and two fractional digits).
 Use offset timestamps as for task deadlines. Priority defaults to normal.
-Owners are active office employees. Preserve the original intake independently
+Owners are active office employees. Empty optional strings are treated as
+omitted. A conversion must supply exactly one complete client shape even
+if some values are empty. Preserve the original intake independently
 of edits. An attempt records the actor and replaces the reminder, clearing it
 when omitted. Qualifying requires a site. A qualified record cannot lose its
 required details. Terminal records are read-only except dedicated archive.
@@ -289,7 +291,7 @@ terminal and archived. Due means a non-null next contact at or before the
 snapshot instant on an open lead. Order by high, normal, low then earliest
 due time with nulls last, then UUID. Use E2 cursor paging. Each row includes
 its original inquiry, attempts and any project link. The coordinator dashboard
-shows the count and the first due reminders with access to the full queue.
+shows the count and first five due reminders with access to the full queue.
 
 A lead conversion uses the qualified inquiry's current site, service and county.
 Choose an existing active local client or create one through the directory.

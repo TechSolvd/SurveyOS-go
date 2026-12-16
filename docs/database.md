@@ -10,7 +10,8 @@ The [access migration](../db/migrations/00001_access.sql) and
 access, session state, receipts and audit history. The
 [work migration](../db/migrations/00003_work.sql) adds the company number
 ledger, client directory, project identifiers, assignments, tasks, history
-and recents. Later slices extend these relations. F11 and F12 are conditional design sketches.
+and recents. The [lead migration](../db/migrations/00004_leads.sql) adds
+the inquiry, attempts and a unique, office-bound project source. F11 and F12 are conditional design sketches.
 
 ## E1 · Employee access in PostgreSQL
 
@@ -176,6 +177,15 @@ finish. Force audit insertion failure separately and verify zero partial writes.
   direct jobs and ensures two conversions cannot create two jobs. Keep a losing
   request from leaving an orphan client. Lost or converted leads have no pending
   reminder. Preserve the source lead on archive.
+  The intake snapshot contains the original nonempty business fields.
+  Each attempt retains its own next-contact value, even after a later
+  attempt clears the current reminder. The runtime cannot overwrite the
+  original inquiry, mutate attempts or change a project source.
+- Lock an existing client before the lead. For a new client, lock and check
+  the lead before inserting any new rows. Mark it converted only after
+  creating the quote and initial history. Store a single 24-hour conversion
+  receipt pointing at the project. A stale competing command must leave no
+  client, number, project, success audit or receipt.
 - Check project stage against the F05 vocabulary. Enforce hold instant and reason
   together, no held terminal job and archive only for terminal jobs. Append
   history with resulting flags and the matching audit event on creation and

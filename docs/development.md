@@ -36,7 +36,7 @@ The browser can request only a fixed return to the home page.
 For a synthetic environment, apply all Goose migrations as the schema
 owner. Create a dedicated non-owner login without inherited roles or elevated
 attributes. Apply `psql -X -v runtime=surveyos_runtime -f db/runtime.sql` as
-owner, substituting the login name. Reapply these grants after upgrading an E1 database to E2 before serving traffic. Use the [operator guide](../db/operator/README.md)
+owner, substituting the login name. Reapply these grants after applying the E2 or E3 migrations before serving traffic. Use the [operator guide](../db/operator/README.md)
 for reviewed enrollment and revocation. Keep the operator separate.
 
 Build with `go build ./cmd/surveyos` and `npm --prefix web run build`.
@@ -210,3 +210,15 @@ coverage. A passing smoke test cannot satisfy those gates.
 - The committed web/package-lock.json pins @tanstack/react-form 1.33.6 and
   @tanstack/react-table 9.3.1 alongside the manifest. Verification uses
   npm ci from an empty directory and checks generated bindings for drift.
+
+## E3 verification notes
+
+Run `just test-integration` after regenerating the API. The disposable
+PostgreSQL runner executes the independent lead SQL from
+`tests/acceptance/leads.sh --emit-sql`, checks immutable intake and
+attempts, and runs conversion races on separate connections. The race test
+holds the lead until both commands are waiting in PostgreSQL. The TLS
+journey checks the conversion URL and office command share one receipt.
+The tests use isolated synthetic databases. `just test-acceptance` checks
+the command envelopes offline. The Chromium suite intercepts HTTP calls
+at desktop and mobile widths.
