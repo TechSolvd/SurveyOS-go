@@ -256,3 +256,45 @@ transactions before resuming service. Never expose diagnostics through the SPA.
   representative copy of synthetic data. If upgrade fails, stop rollout and
   verify schema and audit consistency before resuming. Use a reviewed forward
   repair or coordinated restore when a binary rollback cannot recover data.
+
+## E3 lead contract
+
+Issues [#10](https://github.com/TechSolvd/SurveyOS-go/issues/10) and
+[#11](https://github.com/TechSolvd/SurveyOS-go/issues/11) use F04, the
+coordinator grant, ADR 0004 for every command and ADR 0008 for allocation.
+Apply the same office, origin, CSRF, idempotency, audit, strict JSON and
+version rules as E2. Use the office command endpoint with the following
+actions. Use an envelope with input only for creation, id and input otherwise.
+
+| Action | Required input | Optional input |
+| --- | --- | --- |
+| lead.create | prospectName, service | email, phone, company, siteAddress, county, source, ownerId, priority, estimatedFee, notes, nextFollowupAt |
+| lead.edit | Same full replacement as creation | Same fields as creation |
+| lead.followup | channel, happenedAt, outcome | note, nextFollowupAt |
+| lead.status | status (needs_details, qualified or lost) | |
+| lead.archive | Empty object | |
+| lead.convert | name (job), proposal (boolean), one client choice | clientId or all of kind, clientName, billingAddress |
+
+Names are exact JSON fields. Values are strings except proposal. Semantic
+validation requires email or phone on intake and edit. Use decimal text for
+estimatedFee (nonnegative, at most 12 whole and two fractional digits).
+Use offset timestamps as for task deadlines. Priority defaults to normal.
+Owners are active office employees. Preserve the original intake independently
+of edits. An attempt records the actor and replaces the reminder, clearing it
+when omitted. Qualifying requires a site. A qualified record cannot lose its
+required details. Terminal records are read-only except dedicated archive.
+
+GET /api/v1/leads requires officeId. queue defaults to open. Also support due,
+terminal and archived. Due means a non-null next contact at or before the
+snapshot instant on an open lead. Order by high, normal, low then earliest
+due time with nulls last, then UUID. Use E2 cursor paging. Each row includes
+its original inquiry, attempts and any project link. The coordinator dashboard
+shows the count and the first due reminders with access to the full queue.
+
+A lead conversion uses the qualified inquiry's current site, service and county.
+Choose an existing active local client or create one through the directory.
+Use the same explicit proposal choice as E2. The conversion command returns
+201 with the resulting project id, version and Location. The corresponding
+POST /api/v1/leads/{id}/conversion takes officeId in the query and an input-only
+body, with identical command semantics and replay scope. Conversion closes
+the reminder and creates a quote, without accepting terms or releasing work.
