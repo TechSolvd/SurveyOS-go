@@ -11,6 +11,7 @@ import {
   type GetDashboardParams,
 } from "../api.gen";
 import { Context, duties, useOffice, useRead, usePage, useWrite, timestamp } from "./shared";
+import { Leads, Reminders } from "./Leads";
 import { Directory } from "./Directory";
 import { Project } from "./Project";
 
@@ -58,7 +59,7 @@ export function Work({
 }) {
   const [restricted, deny] = useState(false);
   const [project, open] = useState("");
-  const [clients, setClients] = useState(false);
+  const [view, setView] = useState<"Jobs" | "Clients" | "Leads" | "Due">("Jobs");
   if (restricted) return denied;
   return (
     <Context.Provider
@@ -67,22 +68,30 @@ export function Work({
       <div className="workspace">
         {!project && office.coordinator && (
           <nav aria-label="Workspace" className="line">
-            <button className="button" aria-pressed={!clients} onClick={() => setClients(false)}>
-              Jobs
-            </button>
-            <button className="button" aria-pressed={clients} onClick={() => setClients(true)}>
-              Clients
-            </button>
+            {(["Jobs", "Clients", "Leads"] as const).map((name) => (
+              <button
+                key={name}
+                className="button"
+                aria-pressed={view === name || (name === "Leads" && view === "Due")}
+                onClick={() => setView(name)}
+              >
+                {name}
+              </button>
+            ))}
           </nav>
         )}
         {project && <Project id={project} back={() => open("")} />}
-        {clients ? <Directory hidden={!!project} /> : <Home hidden={!!project} />}
+        {view === "Clients" && office.coordinator && <Directory hidden={!!project} />}
+        {view === "Jobs" && <Home hidden={!!project} due={() => setView("Due")} />}
+        {(view === "Leads" || view === "Due") && office.coordinator && (
+          <Leads key={view} hidden={!!project} initial={view === "Due" ? "due" : "open"} />
+        )}
       </div>
     </Context.Provider>
   );
 }
 
-function Home({ hidden }: { hidden: boolean }) {
+function Home({ hidden, due }: { hidden: boolean; due: () => void }) {
   const { office } = useOffice();
   const [filters, set] = useState<Filters>(() => initial(office));
   const page = usePage();
@@ -162,7 +171,7 @@ function Home({ hidden }: { hidden: boolean }) {
           )}
         </div>
       </form>
-      <Results filters={filters} page={page} lastOpened={lastOpened} />
+      <Results filters={filters} page={page} lastOpened={lastOpened} due={due} />
     </>
   );
 }
@@ -171,10 +180,12 @@ function Results({
   filters,
   page,
   lastOpened,
+  due,
 }: {
   filters: Filters;
   page: ReturnType<typeof usePage>;
   lastOpened: RefObject<string>;
+  due: () => void;
 }) {
   const { office, open } = useOffice();
   const params = { officeId: office.id, ...filters, cursor: page.cursor };
@@ -201,6 +212,11 @@ function Results({
   return (
     <>
       {notice}
+      {office.coordinator &&
+        (filters.queue === "office" || !office.employee) &&
+        data.dueLeadCount !== undefined && (
+          <Reminders count={data.dueLeadCount} items={data.leadReminders ?? []} due={due} />
+        )}
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {(
           [

@@ -1,12 +1,12 @@
 # Employee delivery backlog
 
-E0 landed in PR #2. E1 landed in PR #3. E2 covers the first project workspace. IDs identify dependencies, not sprint dates.
+E0 landed in PR #2. E1 landed in PR #3. E2 landed in PR #32. E3 covers lead intake and conversion. IDs identify dependencies, not sprint dates.
 Use [decision IDs](decisions.md), [functional scenarios](functional.md) and
 [technical criteria](technical.md) as the trace from discovery to verification.
 Within each priority, take the earliest unblocked work. Every item inherits
 N02 scope, N03 interface behavior and N06 audit requirements. Apply N04 to
 every mutation and N05 to any file path.
-Use the [synthetic dashboard fixture](fixtures.md) to plan E1 and E2 coverage.
+Use the [synthetic dashboard fixture](fixtures.md) for E1 through E3 coverage.
 
 | Priority / ID | Deliverable | Depends on | Exit evidence beyond the common gates |
 | --- | --- | --- | --- |
@@ -23,6 +23,17 @@ Use the [synthetic dashboard fixture](fixtures.md) to plan E1 and E2 coverage.
 | P2 E10 | Conditional manual production QA | E4, E5, B7 | F11. Validate source links, control units, review and area calculations without integrations |
 | P2 E11 | Conditional issue triage and reviewed training material | E2, B7 | F12. Restricted reports, redaction and resolution history. Link readiness checks only when E10 ships |
 | P1 E12 | Employee release rehearsal | E3, E9, A5, A7, plus any selected E10–E11 | N01–N07, synthetic full journey, restore drill, migration rehearsal, independent reviews on final revision |
+
+### E3 delivery boundaries
+
+- [#10](https://github.com/TechSolvd/SurveyOS-go/issues/10) covers coordinator
+  intake, dated attempts, the office reminder queue, loss and terminal archive.
+- [#11](https://github.com/TechSolvd/SurveyOS-go/issues/11) reuses the E2
+  client directory and quote creation services. The unique source relationship
+  survives archiving. Conversion does not decide a proposal or start production.
+- ADR 0004 covers these commands under the Phase 1 extension. ADR 0008
+  determines the number at allocation. E4 and E5 retain responsibility for
+  documents and proposal decisions.
 
 ### E2 delivery boundaries
 

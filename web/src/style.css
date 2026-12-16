@@ -74,6 +74,7 @@
   .field {
     @apply flex min-w-0 flex-col gap-1 text-sm font-semibold text-slate-700;
   }
+  .field textarea,
   .field input,
   .field select {
     @apply min-h-11 w-full min-w-0 rounded-lg border border-slate-300 bg-white px-3 text-base font-normal text-slate-950;

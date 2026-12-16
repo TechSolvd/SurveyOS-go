@@ -13,6 +13,9 @@ func workCommand(office, action string, target Result, child string, input Input
 		Key: uuid.NewString(), RequestID: uuid.NewString(), Input: input}
 }
 
+// TestCommandInput shares the command fixture with external integration tests.
+var TestCommandInput = workCommand
+
 func TestCommandDigest(t *testing.T) {
 	crew := Assignment{StaffID: uuid.NewString(), Duty: "crew"}
 	checker := Assignment{StaffID: crew.StaffID, Duty: "checker"}

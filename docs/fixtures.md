@@ -60,3 +60,30 @@ on the frozen local date. Add a done task and a cancelled task due at 09:00.
   Cal's North office search for Marker returns 151 distinct jobs over
   seven default pages, six of 25 and one of 1. Repeat unchanged and compare
   the ordered IDs. Ari's job must never appear.
+
+## E3 · Follow-up and conversion
+
+For [#10](https://github.com/TechSolvd/SurveyOS-go/issues/10) use Cal in
+North. Give a second coordinator a separate South lead. At the fixture
+instant, put a low-priority reminder yesterday and two high-priority
+reminders at 14:00Z and 15:00Z today. Include an open lead without a
+reminder and one due tomorrow. Expect both high priorities first, earliest
+first, then low. Neither missing nor future contacts count as due. No South
+record appears. Ada cannot list leads or read the preview.
+
+Log two attempts by Cal. Record the first actor, time, channel, outcome
+and next contact. Omit next contact on the second attempt. Both attempts
+survive and the lead leaves the due queue. Verify new becomes contacted,
+then move to needs_details. Reject qualification without a site. Edit
+the inquiry, confirm original values still exist, then qualify. In a
+separate case record loss and archive. Reject archive of open records.
+
+For [#11](https://github.com/TechSolvd/SurveyOS-go/issues/11) race two
+conversions of the same qualified lead. Test identical and distinct keys.
+A retry returns the same project. Competing writes produce one quote, one
+number and no duplicate client. Test selecting an active local client and
+creating a new one. Reject foreign and archived clients. Inject failure at
+project, history and receipt insertion. The qualified lead stays due, the
+counter stays unchanged and no partial client, quote or success audit
+survives. Successful conversion removes the reminder. Archive the lead and
+check that the original inquiry, attempts and project reference remain.

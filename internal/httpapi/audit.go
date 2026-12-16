@@ -56,6 +56,8 @@ func (s *server) observe(r *http.Request, w *responseStatus) {
 			return
 		}
 		f.Action = "session.read"
+	case "/api/v1/leads":
+		f.Action = "leads.read"
 	case "/api/v1/storage":
 		f.Action = "storage.access"
 		if w.storageAction != "" {
@@ -73,6 +75,11 @@ func (s *server) observe(r *http.Request, w *responseStatus) {
 		f.Action = "audit.read"
 	default:
 		parts := strings.Split(r.URL.Path, "/")
+		if len(parts) == 6 && strings.HasPrefix(r.URL.Path, "/api/v1/leads/") && parts[5] == "conversion" {
+			f.Action = "lead.convert"
+			f.OfficeID = localID(r.URL.Query().Get("officeId"))
+			break
+		}
 		if len(parts) >= 9 && parts[3] == "offices" && parts[7] == "documents" {
 			f.Action = "document.access"
 			f.OfficeID = localID(parts[4])

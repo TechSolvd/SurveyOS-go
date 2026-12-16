@@ -13,10 +13,14 @@ GRANT UPDATE (last_used_at, revoked_at) ON sessions TO :"runtime";
 GRANT DELETE ON role_grants, command_receipts TO :"runtime";
 
 GRANT SELECT ON clients, contacts, projects, tasks, project_assignments, recent_projects,
-    project_history, project_identifiers TO :"runtime";
-GRANT INSERT ON clients, contacts, tasks, project_assignments, recent_projects, project_history TO :"runtime";
-GRANT INSERT (id,office_id,client_id,job_number,name,service,site_address,county,target_date,
+    project_history, project_identifiers, leads, followups TO :"runtime";
+GRANT INSERT ON clients, contacts, tasks, project_assignments, recent_projects, project_history, followups TO :"runtime";
+GRANT INSERT (id,office_id,client_id,lead_id,job_number,name,service,site_address,county,target_date,
               estimated_field_minutes,estimated_points) ON projects TO :"runtime";
+GRANT INSERT (id,office_id,original_inquiry,owner_id,prospect_name,company,email,phone,service,
+              site_address,county,source,priority,estimated_fee,next_followup_at,notes) ON leads TO :"runtime";
+GRANT UPDATE (owner_id,prospect_name,company,email,phone,service,site_address,county,source,priority,
+              estimated_fee,next_followup_at,notes,status,archived_at,version) ON leads TO :"runtime";
 GRANT UPDATE (name,kind,billing_address,archived_at,version) ON clients TO :"runtime";
 GRANT UPDATE (name,email,phone,is_primary,retired_at) ON contacts TO :"runtime";
 GRANT UPDATE (version) ON projects TO :"runtime";

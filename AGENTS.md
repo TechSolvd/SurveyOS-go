@@ -213,6 +213,28 @@ Do not bypass security controls to resolve a blocker.
 - Explain non-obvious engineering decisions.
 - Do not modify approved requirements without authorization.
 
+## Completion protocol
+
+Before reporting any engineering task complete:
+
+1. Fetch the latest `origin/main` and synchronize the implementation branch
+   with it. Preserve signed history and all integrated functionality. Resolve
+   conflicts against both sets of requirements, regenerate derived files and
+   verify fresh installation and upgrade paths for affected migrations.
+2. Run all applicable deterministic gates, signature checks and required
+   independent reviews on the integrated revision. Investigate unverified
+   findings, fix confirmed defects and repeat affected checks and reviews.
+3. Push signed Conventional Commits only when authorized. Update the existing
+   PR with the reviewed revision, evidence and remaining limitations.
+4. After the final push, fetch again. Confirm current `origin/main` is an
+   ancestor of the PR head, the remote head matches the verified commit,
+   GitHub reports no conflicts, and all required checks and reviews pass.
+   Repeat integration and verification if the base or head changes.
+5. Mark a passing draft PR ready for review. Recheck its ready state,
+   mergeability, reviews and checks on the final head before notifying the
+   maintainer. Leave merging to the maintainer. If a prerequisite is missing,
+   report the blocker and outstanding work without claiming completion.
+
 ## Definition of Done
 
 A task is complete when:

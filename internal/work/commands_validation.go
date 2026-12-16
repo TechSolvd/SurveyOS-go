@@ -69,6 +69,22 @@ func validContact(in Input) bool {
 
 func validInput(action string, in Input) bool {
 	switch action {
+	case "lead.create", "lead.edit":
+		return validIntake(in)
+	case "lead.followup":
+		return nonBlank(in.Channel) && nonBlank(in.Outcome) && in.HappenedAt != "" && (in.Note == "" || nonBlank(in.Note))
+	case "lead.status":
+		return in.Status == "qualified" || in.Status == "needs_details" || in.Status == "lost"
+	case "lead.archive":
+		return true
+	case "lead.convert":
+		if !nonBlank(in.Name) {
+			return false
+		}
+		if in.ClientID != "" {
+			return commandID(in.ClientID) && in.ClientName == "" && in.Kind == "" && in.BillingAddress == ""
+		}
+		return validInput("client.create", in.clientInput())
 	case "client.create", "client.edit":
 		return len(in.Name) <= 1024 && (in.Kind == "person" || in.Kind == "organization") && nonBlank(in.Name) && nonBlank(in.BillingAddress)
 	case "contact.create", "contact.edit":
@@ -88,7 +104,7 @@ func validInput(action string, in Input) bool {
 }
 
 func validTarget(c Command) bool {
-	create := c.Action == "client.create" || c.Action == "project.create"
+	create := c.Action == "lead.create" || c.Action == "client.create" || c.Action == "project.create"
 	child := c.Action == "contact.edit" || c.Action == "contact.retire" || c.Action == "contact.primary" || c.Action == "task.edit" || c.Action == "task.status"
 	if create && c.ID != "" || !create && !commandID(c.ID) || child && !commandID(c.ChildID) || !child && c.ChildID != "" {
 		return false
@@ -115,12 +131,15 @@ func commandDigest(c Command) ([32]byte, error) {
 	if c.Action == "project.create" && c.Input.Assignments == nil {
 		c.Input.Assignments = []Assignment{}
 	}
-	if c.Input.DueAt != "" {
-		due, err := time.Parse(time.RFC3339Nano, c.Input.DueAt)
-		if err != nil || !deadline.MatchString(c.Input.DueAt) || due.Year() < 1 || due.UTC().Year() < 1 || due.UTC().Year() > 9999 {
+	for _, field := range []*string{&c.Input.DueAt, &c.Input.HappenedAt, &c.Input.NextFollowupAt} {
+		if *field == "" {
+			continue
+		}
+		due, err := time.Parse(time.RFC3339Nano, *field)
+		if err != nil || !deadline.MatchString(*field) || due.Year() < 1 || due.UTC().Year() < 1 || due.UTC().Year() > 9999 {
 			return [32]byte{}, access.ErrInvalid
 		}
-		c.Input.DueAt = due.UTC().Format(time.RFC3339Nano)
+		*field = due.UTC().Format(time.RFC3339Nano)
 	}
 	if !validInput(c.Action, c.Input) {
 		return [32]byte{}, access.ErrInvalid

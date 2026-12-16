@@ -11,53 +11,26 @@ import (
 	"github.com/TechSolvd/SurveyOS-go/internal/access"
 	"github.com/TechSolvd/SurveyOS-go/internal/access/postgres"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
 )
 
 type writer struct {
 	Command
+	convert     ConvertLead
 	tx          pgx.Tx
 	actor       string
 	coordinator bool
 	facts       map[string]any
 }
 
-// Execute commits a single office-scoped change, its audit and its replay
-// receipt together. Never retry an ambiguous commit or a cancelled request.
-func (s *Store) Execute(ctx context.Context, hash [32]byte, c Command) (Result, error) {
+// Apply validates and runs one authorized office mutation on the caller's
+// transaction. The caller supplies the cross-owner conversion policy.
+func Apply(ctx context.Context, tx pgx.Tx, hash [32]byte, c Command, convert ConvertLead) (Result, error) {
 	digest, err := commandDigest(c)
 	if err != nil {
 		return Result{}, err
 	}
-	for attempt := 0; ; attempt++ {
-		var result Result
-		err = pgx.BeginTxFunc(ctx, s.Pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
-			w := writer{Command: c, tx: tx, facts: make(map[string]any)}
-			var e error
-			result, e = w.execute(ctx, hash, digest)
-			return e
-		})
-		if err == nil {
-			return result, nil
-		}
-		if errors.Is(err, pgx.ErrNoRows) {
-			return Result{}, access.ErrNotFound
-		}
-		var pg *pgconn.PgError
-		if !errors.As(err, &pg) {
-			return Result{}, err
-		}
-		switch pg.Code {
-		case "23505", "22003":
-			return Result{}, access.ErrConflict
-		case "40001", "40P01":
-			if attempt == 2 || ctx.Err() != nil {
-				return Result{}, err
-			}
-		default:
-			return Result{}, err
-		}
-	}
+	w := writer{Command: c, tx: tx, facts: make(map[string]any), convert: convert}
+	return w.execute(ctx, hash, digest)
 }
 
 func (w *writer) authorize(ctx context.Context, hash [32]byte) (string, error) {
@@ -97,6 +70,9 @@ func (w *writer) lock(ctx context.Context, hash [32]byte) error {
 		return err
 	}
 	staff := []string{actor}
+	if w.Input.OwnerID != "" {
+		staff = append(staff, w.Input.OwnerID)
+	}
 	if w.Input.AssigneeID != "" {
 		staff = append(staff, w.Input.AssigneeID)
 	}
@@ -168,9 +144,15 @@ func (w *writer) execute(ctx context.Context, hash, digest [32]byte) (Result, er
 		if replay {
 			return r, nil
 		}
-		if w.Action == "project.create" {
-			r, err = w.createProject(ctx)
-		} else {
+		switch w.Action {
+		case "project.create":
+			if err = w.lockClient(ctx, w.Input.ClientID); err != nil {
+				return Result{}, err
+			}
+			r, err = w.createProject(ctx, "")
+		case "lead.create", "lead.edit", "lead.followup", "lead.status", "lead.archive", "lead.convert":
+			r, err = w.changeLead(ctx)
+		default:
 			r, err = w.changeClient(ctx)
 		}
 	}
@@ -185,7 +167,27 @@ func (w *writer) record(ctx context.Context, r Result, digest [32]byte) error {
 	switch w.Action {
 	case "client.create", "client.edit", "client.archive", "contact.create", "contact.edit", "contact.primary", "contact.retire":
 		kind = "client"
+	case "lead.create", "lead.edit", "lead.followup", "lead.status", "lead.archive", "lead.convert":
+		kind = "lead"
 	}
+	// Conversion has already audited each root. Only the owning command
+	// receives a receipt, referring to the resulting project.
+	if w.Action != "lead.convert" {
+		if err := w.audit(ctx, kind, r); err != nil {
+			return err
+		}
+	}
+	status := 200
+	switch w.Action {
+	case "client.create", "project.create", "lead.create", "lead.convert":
+		status = 201
+	}
+	_, err := w.tx.Exec(ctx, `INSERT INTO command_receipts(staff_id,operation,request_key,request_hash,resource_id,result_version,status_code)
+		VALUES($1,$2,$3,$4,$5,$6,$7)`, w.actor, w.Action, w.Key, digest[:], r.ID, r.Version, status)
+	return err
+}
+
+func (w *writer) audit(ctx context.Context, kind string, r Result) error {
 	facts, err := json.Marshal(w.facts)
 	if err != nil {
 		return err
@@ -208,11 +210,5 @@ func (w *writer) record(ctx context.Context, r Result, digest [32]byte) error {
 			return errors.New("missing project version for history")
 		}
 	}
-	status := 200
-	if w.Action == "client.create" || w.Action == "project.create" {
-		status = 201
-	}
-	_, err = w.tx.Exec(ctx, `INSERT INTO command_receipts(staff_id,operation,request_key,request_hash,resource_id,result_version,status_code)
-		VALUES($1,$2,$3,$4,$5,$6,$7)`, w.actor, w.Action, w.Key, digest[:], r.ID, r.Version, status)
-	return err
+	return nil
 }

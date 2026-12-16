@@ -45,6 +45,21 @@ func Ready(ctx context.Context, pool *pgxpool.Pool) bool {
  AND NOT has_function_privilege('allocate_job_number_at(boolean,timestamptz)', 'EXECUTE')
  AND NOT has_function_privilege('convert_proposal_number(uuid,bigint)', 'EXECUTE')
  AND NOT has_column_privilege('projects','job_number','UPDATE')
+ AND NOT has_column_privilege('projects','lead_id','UPDATE')
+ AND NOT has_table_privilege('leads','DELETE,TRUNCATE')
+ AND NOT has_table_privilege('followups','DELETE,TRUNCATE')
+ AND NOT has_any_column_privilege('followups','UPDATE')
+ AND NOT has_column_privilege('leads','created_at','INSERT,UPDATE')
+ AND (SELECT bool_and(has_column_privilege('leads', col, 'INSERT')
+                      AND NOT has_column_privilege('leads', col, 'UPDATE'))
+      FROM unnest(ARRAY['id','office_id','original_inquiry']) AS t(col))
+ AND (SELECT bool_and(has_column_privilege('leads', col, 'UPDATE')
+                      AND NOT has_column_privilege('leads', col, 'INSERT'))
+      FROM unnest(ARRAY['status','archived_at','version']) AS t(col))
+ AND (SELECT bool_and(has_column_privilege('leads', col, 'INSERT')
+                      AND has_column_privilege('leads', col, 'UPDATE'))
+      FROM unnest(ARRAY['owner_id','prospect_name','company','email','phone','service','site_address',
+                        'county','source','priority','estimated_fee','next_followup_at','notes']) AS t(col))
  AND NOT has_table_privilege('projects','DELETE,TRUNCATE')
  AND NOT has_column_privilege('projects','stage','INSERT,UPDATE')
  AND (SELECT bool_and(NOT has_any_column_privilege(rel, 'INSERT,UPDATE')
@@ -53,12 +68,12 @@ func Ready(ctx context.Context, pool *pgxpool.Pool) bool {
                         'job_allocations','project_identifiers']) AS t(rel))
  AND (SELECT bool_and(has_table_privilege(rel, 'SELECT'))
       FROM unnest(ARRAY['clients','contacts','projects','tasks','project_assignments',
-                        'recent_projects','project_history','project_identifiers']) AS t(rel))
+                        'recent_projects','project_history','project_identifiers','leads','followups']) AS t(rel))
  AND (SELECT bool_and(has_table_privilege(rel, 'INSERT'))
       FROM unnest(ARRAY['clients','contacts','tasks','project_assignments',
-                        'recent_projects','project_history']) AS t(rel))
+                        'recent_projects','project_history','followups']) AS t(rel))
  AND (SELECT bool_and(has_column_privilege('projects', col, 'INSERT'))
-      FROM unnest(ARRAY['id','office_id','client_id','job_number','name','service','site_address',
+      FROM unnest(ARRAY['id','office_id','client_id','lead_id','job_number','name','service','site_address',
                         'county','target_date','estimated_field_minutes','estimated_points']) AS t(col))
  AND (SELECT bool_and(has_column_privilege(rel, col, 'UPDATE')) FROM (VALUES
         ('clients','name'), ('clients','kind'), ('clients','billing_address'),

@@ -1,4 +1,12 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import {
   runCommand,
@@ -111,6 +119,13 @@ export function useWrite(done: (result: WorkResult) => void) {
   function fingerprint({ action, body }: Pick<Submission, "action" | "body">) {
     return JSON.stringify([office.id, action, body]);
   }
+  const mounted = useRef(false);
+  useLayoutEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   const [pause, setPause] = useState(0);
   useEffect(() => {
     if (!pause) return;
@@ -153,7 +168,17 @@ export function useWrite(done: (result: WorkResult) => void) {
         response.status === 404 ||
         (action !== "project.view" && [200, 201, 409, 412].includes(response.status))
       )
-        await client.invalidateQueries({ queryKey: prefix(context) });
+        // Conversion removes the source row. Keep its editor mounted until
+        // the success callback opens the new quote. Returning to the queue
+        // fetches a fresh page. If the user already left the editor,
+        // refresh whichever view is now active.
+        await client.invalidateQueries({
+          queryKey: prefix(context),
+          refetchType:
+            mounted.current && action === "lead.convert" && response.status === 201
+              ? "none"
+              : "active",
+        });
     },
   });
   function issue(submission: Submission) {
@@ -225,6 +250,7 @@ export function field(data: FormData, name: string) {
 }
 export function Editor({
   action,
+  blocked,
   label,
   parent,
   childId,
@@ -235,6 +261,7 @@ export function Editor({
 }: {
   action: string;
   label: string;
+  blocked?: string;
   parent?: { id: string; version: number };
   childId?: string;
   children: ReactNode;
@@ -251,7 +278,7 @@ export function Editor({
       className="editor"
       onSubmit={(event) => {
         event.preventDefault();
-        if (stale || locked) return;
+        if (blocked || stale || locked) return;
         try {
           const data = input(new FormData(event.currentTarget));
           setError("");
@@ -264,7 +291,7 @@ export function Editor({
       <fieldset disabled={locked} className="grid min-w-0 gap-4">
         {children}
         <div className="line">
-          <button className="button primary" disabled={stale}>
+          <button className="button primary" disabled={stale || !!blocked}>
             {label}
           </button>
           <button type="button" className="button" onClick={cancel}>
@@ -278,7 +305,12 @@ export function Editor({
         </p>
       )}
       {feedback}
-      {stale && !locked && (
+      {blocked && (
+        <p role="alert" className="notice">
+          {blocked}
+        </p>
+      )}
+      {!blocked && stale && !locked && (
         <button type="button" className="button" onClick={() => setVersion(parent?.version)}>
           Apply my draft to version {parent?.version}
         </button>

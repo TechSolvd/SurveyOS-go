@@ -4,27 +4,37 @@ export function localInput(instant: string, zone: string) {
     dateStyle: "short",
     timeStyle: "medium",
   });
-  return parts.format(new Date(instant)).replace(" ", "T");
+  return parts
+    .format(new Date(instant))
+    .replace(" ", "T")
+    .replace(/^[0-9]+/, (year) => year.padStart(4, "0"));
 }
 
 // Probe both sides of a possible offset change, then round-trip each
 // candidate. Zero matches indicates a skipped time, two indicate a fold.
+export function possibleInstants(value: string, zone: string): string[] {
+  if (!/^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}(:[0-9]{2})?$/.test(value)) return [];
+  const local = value.length === 16 ? value + ":00" : value;
+  const naive = Date.parse(local + "Z");
+  if (!Number.isFinite(naive)) return [];
+  const matches = new Set<string>();
+  for (const probe of [naive - 86400000, naive + 86400000]) {
+    const offset = Date.parse(localInput(new Date(probe).toISOString(), zone) + "Z") - probe;
+    if (!Number.isFinite(offset)) continue;
+    const candidate = new Date(naive - offset).toISOString();
+    if (localInput(candidate, zone) === local) matches.add(candidate);
+  }
+  return Array.from(matches).sort();
+}
+
 export function dueInstant(value: string, zone: string, original?: string) {
   if (!value) return undefined;
   const local = value.length === 16 ? value + ":00" : value;
   if (original && localInput(original, zone) === local) return original;
-  const naive = Date.parse(local + "Z");
-  const matches = new Set<string>();
-  for (const probe of [naive - 86400000, naive + 86400000]) {
-    const offset = Date.parse(localInput(new Date(probe).toISOString(), zone) + "Z") - probe;
-    const candidate = new Date(naive - offset).toISOString();
-    if (localInput(candidate, zone) === local) matches.add(candidate);
-  }
-  if (matches.size !== 1)
-    throw Error(
-      "This office time is skipped or repeated by a clock change. Choose a different time.",
-    );
-  return Array.from(matches)[0];
+  const matches = possibleInstants(local, zone);
+  if (matches.length !== 1)
+    throw Error("Enter a valid office date and time. Check for skipped or repeated hours.");
+  return matches[0];
 }
 
 export function age(start: string, asOf: string, zone = "America/New_York") {

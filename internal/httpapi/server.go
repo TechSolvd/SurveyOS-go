@@ -103,6 +103,10 @@ func New(origin string, provider access.Provider, directory Directory, sessions 
 			fail(w, 403)
 			return
 		}
+		if r.Method == http.MethodPost && strings.HasPrefix(r.URL.Path, "/api/v1/leads/") && len(r.Header.Values("If-Match")) == 0 {
+			fail(w, 428)
+			return
+		}
 		fail(w, 400)
 	}})
 	return s, nil
@@ -134,8 +138,9 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	defer s.observe(r, out)
 	w = out
 	put := r.Method == http.MethodPut
-	command := r.Method == http.MethodPost && strings.HasPrefix(r.URL.Path, "/api/v1/offices/") && strings.Contains(r.URL.Path, "/commands/")
-	command = command || fileCommand || (r.Method == http.MethodPost && r.URL.Path == "/api/v1/storage")
+	command := fileCommand || r.Method == http.MethodPost && (r.URL.Path == "/api/v1/storage" ||
+		(strings.HasPrefix(r.URL.Path, "/api/v1/offices/") && strings.Contains(r.URL.Path, "/commands/")) ||
+		(strings.HasPrefix(r.URL.Path, "/api/v1/leads/") && strings.HasSuffix(r.URL.Path, "/conversion")))
 	var limit int64 = 4096
 	if command {
 		limit = 65536

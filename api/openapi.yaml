@@ -376,13 +376,91 @@ paths:
                 $ref: '#/components/schemas/ProjectDetail'
         default:
           $ref: '#/components/responses/Failure'
+  /api/v1/leads:
+    get:
+      operationId: listLeads
+      summary: Coordinator follow-up queue and inquiry history
+      parameters:
+        - $ref: '#/components/parameters/OfficeFilter'
+        - name: queue
+          in: query
+          schema:
+            type: string
+            enum: [open, due, terminal, archived]
+        - name: cursor
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Office leads in priority and next-contact order
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LeadPage'
+        default:
+          $ref: '#/components/responses/Failure'
+  /api/v1/leads/{id}/conversion:
+    post:
+      operationId: convertLead
+      summary: Convert one qualified lead to a quote project
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/OfficeFilter'
+        - name: If-Match
+          required: true
+          in: header
+          schema:
+            type: string
+            pattern: '^"[1-9][0-9]*"$'
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
+            pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+        - name: X-CSRF-Token
+          in: header
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [input]
+              properties:
+                input:
+                  $ref: '#/components/schemas/ConversionInput'
+      responses:
+        '201':
+          description: Project created or replayed
+          headers:
+            Location:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkResult'
+        default:
+          $ref: '#/components/responses/Failure'
   /api/v1/offices/{officeId}/commands/{action}:
     post:
       operationId: runCommand
-      summary: Execute one authorized directory or project command
+      summary: Execute one authorized directory, lead or project command
       description: |
         Browser sends the configured Origin. Use the parent version for all
-        changes except client.create, project.create and project.view.
+        changes except client.create, lead.create, project.create and project.view.
         Return the original aggregate reference on a matching 24-hour retry.
         See docs/technical.md for the action-specific field allowlists.
       parameters:
@@ -397,7 +475,7 @@ paths:
           required: true
           schema:
             type: string
-            pattern: '^(client[.](create|edit|archive)|contact[.](create|edit|primary|retire)|project[.](create|assign|view)|task[.](create|edit|status))$'
+            pattern: '^(lead[.](create|edit|followup|status|archive|convert)|client[.](create|edit|archive)|contact[.](create|edit|primary|retire)|project[.](create|assign|view)|task[.](create|edit|status))$'
         - name: If-Match
           in: header
           schema:
@@ -429,7 +507,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/WorkResult'
         '201':
-          description: Created client or project
+          description: Created client, lead or project
           content:
             application/json:
               schema:
@@ -603,6 +681,12 @@ components:
       additionalProperties: false
       required: [asOf, officeId, rows, total]
       properties:
+        dueLeadCount:
+          type: integer
+        leadReminders:
+          type: array
+          items:
+            $ref: '#/components/schemas/LeadReminder'
         asOf:
           type: string
           format: date-time
@@ -702,6 +786,9 @@ components:
       additionalProperties: false
       required: [id, jobNumber, name, siteAddress, service, clientName, stage, createdAt, stageEnteredAt, version, openTasks, held]
       properties:
+        leadId:
+          type: string
+          format: uuid
         id:
           type: string
           format: uuid
@@ -881,10 +968,219 @@ components:
           format: uuid
         input:
           $ref: '#/components/schemas/WorkInput'
+    ConversionInput:
+      oneOf:
+        - $ref: '#/components/schemas/ExistingClientConversion'
+        - $ref: '#/components/schemas/NewClientConversion'
+    ExistingClientConversion:
+      type: object
+      additionalProperties: false
+      required: [name, proposal, clientId]
+      properties:
+        name:
+          type: string
+        proposal:
+          type: boolean
+        clientId:
+          type: string
+          format: uuid
+    NewClientConversion:
+      type: object
+      additionalProperties: false
+      required: [name, proposal, kind, clientName, billingAddress]
+      properties:
+        name:
+          type: string
+        proposal:
+          type: boolean
+        clientName:
+          type: string
+        kind:
+          type: string
+        billingAddress:
+          type: string
+    Inquiry:
+      type: object
+      additionalProperties: false
+      required: [prospectName, service]
+      properties:
+        prospectName:
+          type: string
+        service:
+          type: string
+        company:
+          type: string
+        email:
+          type: string
+        phone:
+          type: string
+        siteAddress:
+          type: string
+        county:
+          type: string
+        source:
+          type: string
+        ownerId:
+          type: string
+          format: uuid
+        estimatedFee:
+          type: string
+        notes:
+          type: string
+        nextFollowupAt:
+          type: string
+          format: date-time
+        priority:
+          type: string
+    Lead:
+      type: object
+      additionalProperties: false
+      required: [id, version, createdAt, status, priority, prospectName, service, originalInquiry, followups]
+      properties:
+        id:
+          type: string
+          format: uuid
+        version:
+          type: integer
+          format: int64
+        createdAt:
+          type: string
+          format: date-time
+        status:
+          type: string
+        priority:
+          type: string
+        prospectName:
+          type: string
+        service:
+          type: string
+        originalInquiry:
+          $ref: '#/components/schemas/Inquiry'
+        followups:
+          type: array
+          items:
+            $ref: '#/components/schemas/Followup'
+        company:
+          type: string
+        email:
+          type: string
+        phone:
+          type: string
+        siteAddress:
+          type: string
+        county:
+          type: string
+        source:
+          type: string
+        ownerId:
+          type: string
+          format: uuid
+        estimatedFee:
+          type: string
+        notes:
+          type: string
+        nextFollowupAt:
+          type: string
+          format: date-time
+        ownerName:
+          type: string
+        projectId:
+          type: string
+          format: uuid
+        archivedAt:
+          type: string
+          format: date-time
+    LeadPage:
+      type: object
+      additionalProperties: false
+      required: [asOf, rows, total]
+      properties:
+        asOf:
+          type: string
+          format: date-time
+        rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/Lead'
+        total:
+          type: integer
+        nextCursor:
+          type: string
+    LeadReminder:
+      type: object
+      additionalProperties: false
+      required: [id, prospectName, service, priority, nextFollowupAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        prospectName:
+          type: string
+        service:
+          type: string
+        priority:
+          type: string
+        nextFollowupAt:
+          type: string
+          format: date-time
+    Followup:
+      type: object
+      additionalProperties: false
+      required: [id, staffId, displayName, channel, outcome, happenedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        staffId:
+          type: string
+          format: uuid
+        displayName:
+          type: string
+        channel:
+          type: string
+        outcome:
+          type: string
+        happenedAt:
+          type: string
+          format: date-time
+        note:
+          type: string
+        nextFollowupAt:
+          type: string
+          format: date-time
     WorkInput:
       type: object
       additionalProperties: false
       properties:
+        prospectName:
+          type: string
+        company:
+          type: string
+        source:
+          type: string
+        ownerId:
+          type: string
+          format: uuid
+        priority:
+          type: string
+        estimatedFee:
+          type: string
+        notes:
+          type: string
+        nextFollowupAt:
+          type: string
+          format: date-time
+        channel:
+          type: string
+        happenedAt:
+          type: string
+          format: date-time
+        outcome:
+          type: string
+        note:
+          type: string
+        clientName:
+          type: string
         kind:
           type: string
         name:

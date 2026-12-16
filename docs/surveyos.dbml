@@ -156,6 +156,7 @@ Table contacts {
 // F04. Preserve the original inquiry separately from the selected client.
 Table leads {
   created_at timestamptz [not null]
+  original_inquiry jsonb [not null, note: 'Immutable intake with original JSON field names']
   id uuid [pk]
   office_id uuid [not null, ref: > offices.id]
   owner_id uuid
@@ -167,8 +168,8 @@ Table leads {
   site_address text
   county text
   source text
-  priority text [not null]
-  status text [not null]
+  priority text [not null, default: 'normal']
+  status text [not null, default: 'new']
   estimated_fee numeric(14,2)
   next_followup_at timestamptz
   notes text
@@ -177,6 +178,7 @@ Table leads {
   indexes {
     (office_id, id) [unique]
     (office_id, status, next_followup_at, id)
+    (office_id, owner_id)
   }
 }
 Ref: leads.(office_id, owner_id) > memberships.(office_id, staff_id)
@@ -189,6 +191,7 @@ Table followups {
   channel text [not null]
   outcome text [not null]
   note text
+  next_followup_at timestamptz
   indexes {
     (lead_id, happened_at, id)
   }
@@ -220,7 +223,7 @@ Table projects {
   id uuid [pk]
   office_id uuid [not null, ref: > offices.id]
   client_id uuid [not null]
-  lead_id uuid [unique, note: 'Future E3 link']
+  lead_id uuid [unique]
   job_number text [not null, unique, note: 'The six trailing digits are also unique across offices']
   name text [not null]
   service text [not null]
