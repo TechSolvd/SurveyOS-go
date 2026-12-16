@@ -266,6 +266,14 @@ Before reporting any engineering task complete:
    work ready. Keep production readiness (#42) open for separate maintainer
    disposition. Verify the resulting GitHub state and report changes and
    remaining blockers. This duty grants no merge or deployment authority.
+6. Continue with the earliest authorized, unblocked work in the
+   [backlog](docs/backlog.md) after reconciliation. A milestone boundary
+   alone is no reason to stop. Coordinate ownership with engineering and
+   check active branches and PRs before starting another change. When a
+   decision blocks the next milestone, prepare the unresolved choices and
+   acceptance examples for maintainer review while independent work proceeds.
+   Keep proposed policy distinct from approval. Continue until a verified PR
+   needs maintainer review or no authorized work can proceed.
 
 ## Definition of Done
 
