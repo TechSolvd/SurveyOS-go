@@ -1,6 +1,11 @@
 # Employee delivery backlog
 
-E0 landed in PR #2. E1 landed in PR #3. E2 landed in PR #32. E3 covers lead intake and conversion. IDs identify dependencies, not sprint dates.
+E0 landed in PR #2. E1 landed in PR #3. E2 landed in PR #32. E3 landed in PR #33. PR #43 delivered private documents. Track remaining
+[E4 work](https://github.com/TechSolvd/SurveyOS-go/milestone/5) and acceptance in [#41](https://github.com/TechSolvd/SurveyOS-go/issues/41)
+and separate deployment evidence in [#42](https://github.com/TechSolvd/SurveyOS-go/issues/42).
+Project management [reconciles merged work](../AGENTS.md#post-merge-reconciliation)
+against the [live roadmap](https://github.com/orgs/TechSolvd/projects/1/views/4).
+IDs identify dependencies, not sprint dates.
 Use [decision IDs](decisions.md), [functional scenarios](functional.md) and
 [technical criteria](technical.md) as the trace from discovery to verification.
 Within each priority, take the earliest unblocked work. Every item inherits
