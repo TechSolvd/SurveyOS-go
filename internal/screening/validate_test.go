@@ -1,13 +1,18 @@
 package screening
 
 import (
+	"archive/zip"
 	"bytes"
+	"encoding/binary"
 	"fmt"
+	"hash/crc32"
 	"image"
 	"image/jpeg"
 	"image/png"
 	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/require"
 )
 
 func formats(t *testing.T) ([]byte, []byte) {
@@ -99,5 +104,72 @@ func TestLimits(t *testing.T) {
 		if _, err := Validate("file.png", p); err == nil {
 			t.Errorf("accepted with limit %q", limit)
 		}
+	}
+}
+
+// Place private ancillary data before IEND with a valid length and CRC.
+// Appending padding after IEND would test trailing-data rejection instead.
+func withPNGChunk(p, payload []byte) []byte {
+	end := len(p) - 12
+	out := make([]byte, 0, len(p)+len(payload)+12)
+	out = append(out, p[:end]...)
+	out = binary.BigEndian.AppendUint32(out, uint32(len(payload)))
+	out = append(out, "prIV"...)
+	out = append(out, payload...)
+	out = binary.BigEndian.AppendUint32(out, crc32.ChecksumIEEE(out[end+4:]))
+	return append(out, p[end:]...)
+}
+
+func TestDefaultSizeBoundary(t *testing.T) {
+	t.Setenv("SURVEYOS_UPLOAD_MAX_BYTES", "")
+	p, _ := formats(t)
+	const limit = 25 << 20
+	for _, size := range []int{limit, limit + 1} {
+		data := withPNGChunk(p, make([]byte, size-len(p)-12))
+		require.Len(t, data, size)
+		_, err := png.Decode(bytes.NewReader(data))
+		require.NoError(t, err)
+		mime, err := Validate("survey.png", data)
+		if size == limit {
+			require.NoError(t, err)
+			require.Equal(t, "image/png", mime)
+		} else {
+			require.ErrorIs(t, err, errInvalid)
+			require.Empty(t, mime)
+		}
+	}
+}
+
+func TestZIPSignaturesInImages(t *testing.T) {
+	t.Setenv("SURVEYOS_UPLOAD_MAX_BYTES", "")
+	for _, marker := range []string{"PK\x03\x04", "PK\x05\x06"} {
+		// Stored DEFLATE blocks preserve the four image pixels verbatim.
+		img := image.NewGray(image.Rect(0, 0, 4, 1))
+		copy(img.Pix, marker)
+		var buf bytes.Buffer
+		encoder := png.Encoder{CompressionLevel: png.NoCompression}
+		require.NoError(t, encoder.Encode(&buf, img))
+		require.True(t, bytes.Contains(buf.Bytes(), []byte(marker)))
+		mime, err := Validate("survey.png", buf.Bytes())
+		require.NoError(t, err)
+		require.Equal(t, "image/png", mime)
+	}
+
+	p, _ := formats(t)
+	for _, empty := range []bool{false, true} {
+		var archive bytes.Buffer
+		writer := zip.NewWriter(&archive)
+		if !empty {
+			_, err := writer.Create("file")
+			require.NoError(t, err)
+		}
+		require.NoError(t, writer.Close())
+		data := withPNGChunk(p, archive.Bytes())
+		_, err := png.Decode(bytes.NewReader(data))
+		require.NoError(t, err)
+		_, err = zip.NewReader(bytes.NewReader(data), int64(len(data)))
+		require.NoError(t, err)
+		_, err = Validate("survey.png", data)
+		require.ErrorIs(t, err, errInvalid)
 	}
 }

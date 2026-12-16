@@ -63,7 +63,19 @@ func validName(s string) bool {
 
 // Block embedded archive signatures too, including self-extracting ZIP forms.
 func archive(data []byte) bool {
-	for _, magic := range []string{"PK\x03\x04", "PK\x05\x06", "7z\xbc\xaf\x27\x1c", "Rar!\x1a\x07"} {
+	// A four-byte ZIP marker alone occurs in legitimate compressed pixels.
+	// Look for corroborating records, including the empty ZIP directory.
+	// Keep the stricter marker rule for PDFs, which support attachments.
+	local := bytes.Contains(data, []byte("PK\x03\x04"))
+	end := bytes.Contains(data, []byte("PK\x05\x06"))
+	if local || end {
+		if bytes.HasPrefix(data, []byte("%PDF-")) || (local && end) ||
+			bytes.Contains(data, []byte("PK\x01\x02")) ||
+			bytes.Contains(data, []byte("PK\x05\x06\x00\x00\x00\x00\x00\x00\x00\x00")) {
+			return true
+		}
+	}
+	for _, magic := range []string{"7z\xbc\xaf\x27\x1c", "Rar!\x1a\x07"} {
 		if bytes.Contains(data, []byte(magic)) {
 			return true
 		}
