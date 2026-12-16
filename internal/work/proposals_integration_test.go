@@ -7,8 +7,10 @@ import (
 	"time"
 
 	"github.com/TechSolvd/SurveyOS-go/internal/access"
+	"github.com/TechSolvd/SurveyOS-go/internal/command"
 	"github.com/TechSolvd/SurveyOS-go/internal/work"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/stretchr/testify/require"
 )
 
@@ -158,4 +160,64 @@ func TestExpiredProposal(t *testing.T) {
 	f.run(f.manager, workCommand(f.north, "proposal.draft", f.project, "", Input{Terms: &past}), access.ErrConflict)
 	f.do("proposal.draft", f.project, "", Input{Terms: &f.offer.Terms})
 	f.check("(SELECT array_agg(status ORDER BY revision)=ARRAY['superseded','expired','draft'] FROM proposal_revisions)")
+}
+
+// Override the SQL clock only on a separate connection to the disposable
+// fixture. Production code and the host clock are unchanged. The office loses
+// an hour on this date, so adding 24 hours to local midnight would be wrong.
+func TestProposalOfficeMidnight(t *testing.T) {
+	for _, delayed := range []bool{false, true} {
+		name := "before midnight"
+		if delayed {
+			name = "wait for project lock until midnight"
+		}
+		t.Run(name, func(t *testing.T) {
+			f := sentProposal(t)
+			f.exec("UPDATE offices SET time_zone='America/New_York' WHERE id=$1", f.north)
+			f.exec("UPDATE proposal_revisions SET status='superseded' WHERE id=$1", f.offer.ID)
+			id := uuid.NewString()
+			f.exec(`INSERT INTO proposal_revisions(id,project_id,proposal_number,revision,recipient,scope,deliverables,timeline,
+ assumptions,exclusions,fee,deposit,valid_until,status,created_at,sent_at)
+ SELECT $1,project_id,proposal_number,2,recipient,scope,deliverables,timeline,assumptions,exclusions,
+ fee,deposit,'2099-03-08','sent','2099-03-08T00:00:00-05:00','2099-03-08T01:00:00-05:00'
+ FROM proposal_revisions WHERE id=$2`, id, f.offer.ID)
+			f.exec(`CREATE SCHEMA fixture;
+      CREATE TABLE fixture.clock (instant timestamptz);
+      INSERT INTO fixture.clock VALUES ('2099-03-08T23:59:59-04:00');
+      CREATE FUNCTION fixture.statement_timestamp() RETURNS timestamptz LANGUAGE sql STABLE
+      AS 'SELECT instant FROM fixture.clock'`)
+			cfg := f.store.Pool.Config()
+			cfg.ConnConfig.RuntimeParams["search_path"] = "fixture,pg_catalog,public"
+			pool, err := pgxpool.NewWithConfig(f.ctx, cfg)
+			require.NoError(t, err)
+			defer pool.Close()
+			store := command.New(pool)
+			f.decision.DecidedAt = "2099-03-08T23:59:58-04:00"
+			c := workCommand(f.north, "proposal.decide", f.project, id, f.decision)
+			if !delayed {
+				_, err = store.Execute(f.ctx, f.manager, c)
+				require.NoError(t, err)
+				f.check("(SELECT recorded_at='2099-03-09T03:59:59Z' FROM proposal_revisions WHERE id=$1)", id)
+				return
+			}
+			gate, err := f.store.Pool.Begin(f.ctx)
+			require.NoError(t, err)
+			defer gate.Rollback(f.ctx)
+			_, err = gate.Exec(f.ctx, "SELECT id FROM projects WHERE id=$1 FOR UPDATE", f.project.ID)
+			require.NoError(t, err)
+			done := make(chan error, 1)
+			go func() { _, e := store.Execute(f.ctx, f.manager, c); done <- e }()
+			require.Eventually(t, func() bool {
+				var blocked bool
+				e := gate.QueryRow(f.ctx, `SELECT EXISTS(SELECT FROM pg_stat_activity WHERE datname=current_database()
+       AND pg_backend_pid()=ANY(pg_blocking_pids(pid)))`).Scan(&blocked)
+				return e == nil && blocked
+			}, 5*time.Second, 10*time.Millisecond)
+			_, err = gate.Exec(f.ctx, "UPDATE fixture.clock SET instant='2099-03-09T00:00:00-04:00'")
+			require.NoError(t, err)
+			require.NoError(t, gate.Commit(f.ctx))
+			require.ErrorIs(t, <-done, access.ErrConflict)
+			f.check("NOT EXISTS (SELECT FROM document_evidence) AND (SELECT stage='quote' FROM projects)")
+		})
+	}
 }
