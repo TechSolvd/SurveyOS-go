@@ -1,6 +1,6 @@
 //go:build integration
 
-package work
+package work_test
 
 import (
 	"errors"

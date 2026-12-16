@@ -9,7 +9,6 @@ import (
 	"slices"
 	"strings"
 	"time"
-	"unicode"
 
 	"github.com/TechSolvd/SurveyOS-go/internal/access"
 	"github.com/google/uuid"
@@ -61,7 +60,7 @@ func validContact(in Input) bool {
 	}
 	if in.Email != "" {
 		a, err := mail.ParseAddress(in.Email)
-		if err != nil || a.Address != in.Email || strings.IndexFunc(in.Email, unicode.IsSpace) >= 0 {
+		if err != nil || a.Address != in.Email {
 			return false
 		}
 	}

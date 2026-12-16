@@ -11,53 +11,26 @@ import (
 	"github.com/TechSolvd/SurveyOS-go/internal/access"
 	"github.com/TechSolvd/SurveyOS-go/internal/access/postgres"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
 )
 
 type writer struct {
 	Command
+	convert     ConvertLead
 	tx          pgx.Tx
 	actor       string
 	coordinator bool
 	facts       map[string]any
 }
 
-// Execute commits a single office-scoped change, its audit and its replay
-// receipt together. Never retry an ambiguous commit or a cancelled request.
-func (s *Store) Execute(ctx context.Context, hash [32]byte, c Command) (Result, error) {
+// Apply validates and runs one authorized office mutation on the caller's
+// transaction. The caller supplies the cross-owner conversion policy.
+func Apply(ctx context.Context, tx pgx.Tx, hash [32]byte, c Command, convert ConvertLead) (Result, error) {
 	digest, err := commandDigest(c)
 	if err != nil {
 		return Result{}, err
 	}
-	for attempt := 0; ; attempt++ {
-		var result Result
-		err = pgx.BeginTxFunc(ctx, s.Pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
-			w := writer{Command: c, tx: tx, facts: make(map[string]any)}
-			var e error
-			result, e = w.execute(ctx, hash, digest)
-			return e
-		})
-		if err == nil {
-			return result, nil
-		}
-		if errors.Is(err, pgx.ErrNoRows) {
-			return Result{}, access.ErrNotFound
-		}
-		var pg *pgconn.PgError
-		if !errors.As(err, &pg) {
-			return Result{}, err
-		}
-		switch pg.Code {
-		case "23505", "22003":
-			return Result{}, access.ErrConflict
-		case "40001", "40P01":
-			if attempt == 2 || ctx.Err() != nil {
-				return Result{}, err
-			}
-		default:
-			return Result{}, err
-		}
-	}
+	w := writer{Command: c, tx: tx, facts: make(map[string]any), convert: convert}
+	return w.execute(ctx, hash, digest)
 }
 
 func (w *writer) authorize(ctx context.Context, hash [32]byte) (string, error) {

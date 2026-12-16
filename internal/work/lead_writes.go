@@ -3,16 +3,18 @@ package work
 import (
 	"context"
 	"regexp"
+	"strings"
+	"unicode"
 
 	"github.com/TechSolvd/SurveyOS-go/internal/access"
-	"github.com/TechSolvd/SurveyOS-go/internal/command"
 	"github.com/jackc/pgx/v5"
 )
 
 var feeText = regexp.MustCompile(`^[0-9]{1,12}([.][0-9]{1,2})?$`)
 
 func validIntake(in Input) bool {
-	if !nonBlank(in.Service) || !validContact(Input{Name: in.ProspectName, Phone: in.Phone, Email: in.Email}) {
+	if !nonBlank(in.Service) || strings.IndexFunc(in.Email, unicode.IsSpace) >= 0 ||
+		!validContact(Input{Name: in.ProspectName, Phone: in.Phone, Email: in.Email}) {
 		return false
 	}
 	for _, s := range []string{in.Company, in.SiteAddress, in.County, in.Source, in.Notes} {
@@ -122,7 +124,7 @@ func (w *writer) changeLead(ctx context.Context) (Result, error) {
 		if lead.status != "qualified" {
 			return Result{}, access.ErrConflict
 		}
-		return command.Convert(ctx, w.Input.ClientID, conversion{w, lead})
+		return w.convert(ctx, w.Input.ClientID, conversion{w, lead})
 	case "lead.status":
 		if lead.status == w.Input.Status || w.Input.Status == "qualified" && lead.site == "" {
 			return Result{}, access.ErrConflict
@@ -155,6 +157,15 @@ func (w *writer) updateLead(ctx context.Context, status string) (Result, error) 
 		w.OfficeID, w.ID, w.Version, status, w.Action, w.Input.NextFollowupAt).Scan(&r.ID, &r.Version)
 	return r, err
 }
+
+// Conversion binds each audited operation to the caller's transaction.
+type Conversion interface {
+	CreateClient(context.Context) (Result, error)
+	CreateQuote(ctx context.Context, clientID string) (Result, error)
+	MarkConverted(ctx context.Context, clientID, projectID string) error
+}
+
+type ConvertLead func(context.Context, string, Conversion) (Result, error)
 
 // The owner adapters share the outer writer's transaction, actor and request.
 type conversion struct {

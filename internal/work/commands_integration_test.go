@@ -1,6 +1,6 @@
 //go:build integration
 
-package work
+package work_test
 
 import (
 	"context"
@@ -10,10 +10,21 @@ import (
 	"time"
 
 	"github.com/TechSolvd/SurveyOS-go/internal/access"
+	"github.com/TechSolvd/SurveyOS-go/internal/command"
+	"github.com/TechSolvd/SurveyOS-go/internal/work"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
+
+type (
+	Command    = work.Command
+	Assignment = work.Assignment
+	Input      = work.Input
+	Result     = work.Result
+)
+
+var workCommand = work.TestCommandInput
 
 // Clone the disposable, migrated database so race tests can commit transactions
 // on independent connections without leaving persistent fixtures or audit rows.
@@ -44,7 +55,7 @@ func commandDatabase(t *testing.T) *pgxpool.Pool {
 
 type commandFixture struct {
 	ctx                                                   context.Context
-	store                                                 Store
+	store                                                 *command.Store
 	north, south, coordinator, worker, colleague, foreign string
 	manager, employee, second, outsider                   [32]byte
 	run                                                   func([32]byte, Command, error) Result
@@ -85,7 +96,7 @@ func setupCommands(t *testing.T) commandFixture {
 	colleague, second := seed(north, "Colleague", "employee")
 	foreign, _ := seed(south, "Foreign", "employee")
 	_, outsider := seed(south, "Other office", "coordinator")
-	store := Store{Pool: db}
+	store := command.New(db)
 	run := func(hash [32]byte, c Command, want error) Result {
 		t.Helper()
 		result, err := store.Execute(ctx, hash, c)

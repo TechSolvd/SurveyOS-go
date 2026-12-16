@@ -1,10 +1,7 @@
 // Package work serves the employee directory and assigned project workspace.
 package work
 
-import (
-	"github.com/TechSolvd/SurveyOS-go/internal/command"
-	"github.com/jackc/pgx/v5/pgxpool"
-)
+import "github.com/jackc/pgx/v5/pgxpool"
 
 type Store struct{ Pool *pgxpool.Pool }
 
@@ -16,7 +13,10 @@ type Command struct {
 	Input                                         Input
 }
 
-type Result = command.Result
+type Result struct {
+	ID      string `json:"id"`
+	Version int64  `json:"version"`
+}
 
 type Assignment struct {
 	StaffID string `json:"staffId"`
