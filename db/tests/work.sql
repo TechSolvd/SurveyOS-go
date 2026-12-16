@@ -44,6 +44,10 @@ BEGIN
         VALUES (direct,n,client,allocate_job_number_at(false,before_reset),'Project','Survey','Fixture')
         RETURNING job_number INTO job;
     IF job <> '260002' THEN RAISE EXCEPTION 'Unexpected project %',job; END IF;
+    IF (SELECT stage FROM projects WHERE id=direct) <> 'research' OR
+       (SELECT stage FROM projects WHERE id=proposal) <> 'quote' THEN
+        RAISE EXCEPTION 'Only proposals start in quote';
+    END IF;
     IF allocate_job_number_at(false,after_reset) <> '270001' THEN RAISE EXCEPTION 'Year reset failed'; END IF;
     BEGIN
         PERFORM allocate_job_number_at(true,'2126-05-01 00:00:00Z');

@@ -172,7 +172,7 @@ finish. Force audit insertion failure separately and verify zero partial writes.
   Preserve duplicate candidates for human reconciliation.
 - Leads retain the inquiry as received. Append dated follow-ups under the lead
   lock and change the next reminder in the same commit. Conversion validates the
-  active client, locks the qualified lead, writes a quote project, initializes
+  active client, locks the qualified lead, writes the selected project kind, initializes
   history and marks the lead converted. A nullable unique lead reference permits
   direct jobs and ensures two conversions cannot create two jobs. Keep a losing
   request from leaving an orphan client. Lost or converted leads have no pending
@@ -183,9 +183,13 @@ finish. Force audit insertion failure separately and verify zero partial writes.
   original inquiry, mutate attempts or change a project source.
 - Lock an existing client before the lead. For a new client, lock and check
   the lead before inserting any new rows. Mark it converted only after
-  creating the quote and initial history. Store a single 24-hour conversion
+  creating the project and initial history. Store a single 24-hour conversion
   receipt pointing at the project. A stale competing command must leave no
   client, number, project, success audit or receipt.
+- Migration 9 sets the initial stage from the allocated identifier on insert.
+  Existing direct quotes move to research with a version increment, audit
+  event and history entry. Holds and prior history remain intact. Rollback
+  removes initialization without rewinding active projects.
 - Check project stage against the F05 vocabulary. Enforce hold instant and reason
   together, no held terminal job and archive only for terminal jobs. Append
   history with resulting flags and the matching audit event on creation and
@@ -224,7 +228,7 @@ both kinds, and create a project with its initial identifier history.
 Conversion only adds the unprefixed number for the same project. Its history
 preserves the P- identifier and anchors every revision. No archival operation
 removes a reservation. Runtime has no permission to change the company clock,
-rewrite historical identifiers or invoke the future acceptance primitive.
+rewrite historical identifiers or invoke the raw number conversion function.
 
 ### F06 · Proposal revisions
 

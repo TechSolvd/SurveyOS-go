@@ -6,7 +6,8 @@ time and billing. E1 includes a [browser workspace](web/README.md), a Kinde
 adapter, audited PostgreSQL sessions, office role administration and a
 restricted audit view. E2 adds clients, contacts, company job numbering,
 assignments, tasks and scoped project dashboards. E3 adds coordinator
-follow-up queues and single-transaction lead conversion to a quote.
+follow-up queues and single-transaction lead conversion. Direct jobs start active in research.
+Proposal work starts in quote and retains its digits on acceptance.
 The [integration guide](docs/development.md)
 covers synthetic testing and the remaining rollout checks.
 

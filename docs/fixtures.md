@@ -32,8 +32,8 @@ outcome in North without seeing raw change facts or another office's events.
 ## E2 · Matching names and distinct work
 
 Start from E1. In each office create a distinct active client named Fixture
-Company. Give each job the local client, boundary survey service, quote
-stage and a target date of 2026-01-22. Use the company sequence in [ADR 0008](adr/0008-numbering.md). Use distinct fictional site labels.
+Company. Give each job the local client, boundary survey service, the initial
+stage for its kind (quote for P-260001 and research for both direct jobs) and a target date of 2026-01-22. Use the company sequence in [ADR 0008](adr/0008-numbering.md). Use distinct fictional site labels.
 
 | Office | Job | Name | Site | Crew duty |
 | --- | --- | --- | --- | --- |
@@ -80,10 +80,10 @@ separate case record loss and archive. Reject archive of open records.
 
 For [#11](https://github.com/TechSolvd/SurveyOS-go/issues/11) race two
 conversions of the same qualified lead. Test identical and distinct keys.
-A retry returns the same project. Competing writes produce one quote, one
+A retry returns the same project. Competing writes produce one project, one
 number and no duplicate client. Test selecting an active local client and
 creating a new one. Reject foreign and archived clients. Inject failure at
 project, history and receipt insertion. The qualified lead stays due, the
-counter stays unchanged and no partial client, quote or success audit
+counter stays unchanged and no partial client, project or success audit
 survives. Successful conversion removes the reminder. Archive the lead and
 check that the original inquiry, attempts and project reference remain.

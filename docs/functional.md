@@ -104,13 +104,13 @@ and end-exclusive. Use exact USD cents pending currency approval.
   Exclude lost and converted leads from open reminders. Archive only terminal
   leads through a dedicated action. A general edit cannot set archive state.
 - **C.** A coordinator converts a qualified lead once, selecting or creating
-  the client and creating a linked project in quote. Retain original inquiry
+  the client and creating a linked project of the selected kind. Retain original inquiry
   details. Race two conversions. Expect one project and no orphan client.
   A counteroffer is a new proposal revision. Conversion alone is not a win.
 
 ## F05 · Projects, tasks and lifecycle
 
-- **A.** A coordinator may also open a quote project directly for a known
+- **A.** A coordinator may also create either project kind for a known
   client. Require an automatically allocated company number, active client, job name, service
   and site. Capture county, target date and estimates when known. Concurrent
   creates must never alias the same number. Initial assignments must succeed
@@ -122,9 +122,9 @@ and end-exclusive. Use exact USD cents pending currency approval.
   the job. Preserve the actor and time of each transition.
 - **C.** Start tasks open, permit in_progress and then done, or cancellation
   before completion. A coordinator directs work through these stages.
-  Direct creation reserves a project number only. Until B2 specifies how
-  direct jobs are released, they remain in quote. The F06 acceptance path
-  applies to proposal-origin jobs. No transition is available in E2.
+  A direct job starts active in research immediately, including from a lead.
+  It never requires a proposal, quote, separate authorization or release.
+  Only proposal-origin work starts in quote and follows F06.
 
   | Current stage | Permitted next step |
   | --- | --- |

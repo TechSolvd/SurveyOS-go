@@ -317,4 +317,4 @@ Use the same explicit proposal choice as E2. The conversion command returns
 201 with the resulting project id, version and Location. The corresponding
 POST /api/v1/leads/{id}/conversion takes officeId in the query and an input-only
 body, with identical command semantics and replay scope. Conversion closes
-the reminder and creates a quote, without accepting terms or releasing work.
+the reminder. A direct job starts active in research. A proposal starts in quote.

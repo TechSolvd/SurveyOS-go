@@ -28,6 +28,28 @@ project management, delegation, implementation and review.
   documentation and proceed with implementation. Include that documentation
   in the applicable implementation PR.
 
+## Employee application delivery
+
+- Execute the [employee roadmap](docs/backlog.md) through E12, including
+  E10 and E11. Follow maintainer requirements and approved architecture.
+  Inspect the [original PHP workflows](docs/legacy.md) when behavior needs
+  clarification. Reconcile stale decisions, specifications and tests against
+  established requirements. Never invent business restrictions or approvals.
+- Direct jobs start active in research, including jobs created from leads.
+  No proposal, quote, separate authorization or release step applies. Use
+  the shared annual sequence in ADR 0008. Acceptance converts P-YY#### to
+  YY#### on the same project, preserving its digits and both identifiers.
+- Coordinate Codex_PM, specialists, Claude and CodeRabbit directly within
+  the host resource budget. Keep GitHub issues, milestones and the project
+  board synchronized. Preserve security, existing functionality and
+  independent tests. Record genuinely new consequential questions and
+  consolidate them into one maintainer conversation. Continue unaffected work.
+- Deliver tested functionality in signed commits and ready-for-review PRs.
+  The maintainer authorizes pushing employee roadmap branches and opening
+  those PRs. Never submit planning-only or decision-only PRs. Leave merges
+  to the maintainer. Continue independent work during review, reconcile
+  merges and proceed downstream without waiting for milestone permission.
+
 ## Agent Responsibilities
 
 ### Codex
@@ -290,8 +312,8 @@ Before reporting any engineering task complete:
    alone is no reason to stop. Coordinate ownership with engineering and
    check active branches and PRs before starting another change. If a
    decision blocks the next milestone, follow [decision management](#decision-management)
-   in conversation while independent work proceeds. Continue until a verified
-   PR needs maintainer review or no authorized work can proceed.
+   in conversation while independent work proceeds. Continue until no
+   authorized work can proceed, including while PRs await human merge.
 
 ## Definition of Done
 

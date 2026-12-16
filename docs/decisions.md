@@ -3,7 +3,7 @@
 The assignment directs the stack, modular monolith, employee-first sequence,
 independent tests, review and security boundaries. [ADR 0001](adr/0001-local-development.md)
 records the accepted isolation model. The maintainer approved A1, A2, A3 for Phase 1, A6, A7, revised B1 and B3 on 2026-12-15.
-A4 was approved by the maintainer on 2026-12-16. Other decisions remain proposed.
+A4 was approved by the maintainer on 2026-12-16. The maintainer clarified B2 and included E10–E11 on 2026-12-16. Apply the employee scenarios to remaining work while recording any genuinely unresolved choices.
 The recommendations form a coherent candidate design. A legacy screen or
 an example in a test scenario does not constitute approval.
 
@@ -34,12 +34,12 @@ waiver is implied by this register.
 | ID | Recommended decision | Consequence or alternative to resolve | Blocks |
 | --- | --- | --- | --- |
 | B1 | **Approved as revised.** [0008](adr/0008-numbering.md). One company sequence per calendar year for proposals `P-YY####` and direct projects `YY####`. Retain digits on conversion, preserve history and never reuse | Default America/New_York. Add a company time-zone control when the Admin dashboard ships | F04–F05 |
-| B2 | [Proposed release policy](b2-proposal-release.md). Record external acceptance against one sent, valid revision with ready evidence. Counteroffers supersede through revision. Require acceptance before production | Identify any no-quote exceptions, authorized approvers, expiry cutoff and cancellation rights. Public assent and wording are separate phase 2 decisions | F06 and work release |
+| B2 | **Maintainer direction, 2026-12-16.** [Job creation and conversion](b2-proposal-release.md). Direct jobs are active immediately. Only proposals require acceptance to convert | Keep the same digits and project UUID. No direct-job release or separate authorization | F05–F06 |
 | B3 | **Approved.** Require closed or cancelled tasks and visits before cancellation or completion. Hold pauses new work. Billing continues until terminal archive with no draft invoice or outstanding balance. Restore with a reason. Keep stage age separate from job age | Apply the F05 transition table, review outcomes and reasons. A completed task alone never changes stage | F02, F05 |
 | B4 | Office-local deadlines and schedules, half-open intervals and no overlapping planned or confirmed crew bookings | Confirm office zones, planned collisions, all-day visits and permitted overrides. Keep calendar feeds and route automation deferred | F07 |
 | B5 | Employee-entered whole minutes, with separate billable field and total effort. Corrections retain history | Resolve date-only work, corrections after reassignment, travel, rounding, approval and locking rules before payroll or invoicing reliance. No automatic billing from schedule | F08 |
 | B6 | USD cents, office-unique invoice numbers, manual receipts, reversals with reasons and no overpayment | Confirm billing authority, deposits, tax, credits, adjustments and performance definitions. Accounting system integration is deferred | F10 |
-| B7 | Keep manual research and production QA, issue triage and training conditional late phase 1 | Decide which records employees need at launch, who may check them and whether support belongs in another tool. No CAD, GIS or field-code engine | F11–F12 |
+| B7 | **Included by the maintainer, 2026-12-16.** E10 and E11 cover manual QA, issue triage and training | No CAD, GIS or field-code engine | F11–F12 |
 
 Resolve each item before its dependent work. Unrelated design, synthetic fixture
 planning and isolated tooling can proceed. [Functional scenarios](functional.md)

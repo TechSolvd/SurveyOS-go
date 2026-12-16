@@ -169,7 +169,7 @@ func TestLeadConversionRace(t *testing.T) {
 			f.check("SELECT count(*)=1 FROM audit_events WHERE action='lead.convert' AND outcome='success'")
 			f.check("SELECT count(*)=1 FROM job_allocations")
 			f.check("SELECT count(*)=1 FROM command_receipts WHERE operation='lead.convert'")
-			f.check(`SELECT stage='quote' AND lead_id=$1 AND id=$2 AND length(job_number)=6 AND
+			f.check(`SELECT stage='research' AND lead_id=$1 AND id=$2 AND length(job_number)=6 AND
  site_address='Current site' AND service='Current service' AND county='County' FROM projects`, lead.ID, a.r.ID)
 			f.check("SELECT status='converted' AND next_followup_at IS NULL AND version=$1 FROM leads", lead.Version+1)
 			if f.run(f.manager, a.c, nil) != a.r {
