@@ -1,6 +1,6 @@
 Project SurveyOS {
   database_type: 'PostgreSQL'
-  Note: 'Access and project workspace schema, including proposed later features. See database.md for PostgreSQL constraints and transaction rules beyond this diagram.'
+  Note: 'Employee application schema. See database.md for PostgreSQL constraints and transaction rules beyond this diagram.'
 }
 
 // F01. A retained membership anchors assignments even after revocation.
@@ -244,6 +244,7 @@ Table projects {
     (office_id, id) [unique]
     (office_id, client_id, id)
     (office_id, stage, target_date, id)
+    (office_id, job_number, id) [note: 'Archived projects only']
   }
 }
 Ref: projects.(office_id, client_id) > clients.(office_id, id)
@@ -338,7 +339,7 @@ Table schedule_events {
   project_id uuid [not null, ref: > projects.id]
   title text [not null]
   kind text [not null]
-  status text [not null]
+  status text [not null, default: 'planned']
   starts_at timestamptz [not null]
   ends_at timestamptz [not null]
   all_day boolean [not null]
@@ -346,6 +347,7 @@ Table schedule_events {
   notes text
   version bigint [not null, default: 1]
   indexes {
+    (project_id, id) [unique]
     (project_id, starts_at, id)
     (starts_at, id)
   }
@@ -360,26 +362,54 @@ Table event_assignments {
   }
 }
 
+Table event_history {
+  event_id uuid [not null]
+  version bigint [not null]
+  project_id uuid [not null]
+  project_version bigint [not null]
+  title text [not null]
+  kind text [not null]
+  status text [not null]
+  starts_at timestamptz [not null]
+  ends_at timestamptz [not null]
+  all_day boolean [not null]
+  location text
+  notes text
+  staff_ids "uuid[]" [not null]
+  removed_staff_ids "uuid[]" [not null]
+  indexes {
+    (event_id, version) [pk]
+    (project_id, project_version)
+  }
+}
+Ref: event_history.(project_id, event_id) > schedule_events.(project_id, id)
+Ref: event_history.(project_id, project_version) > project_history.(project_id, version)
+
 // F08
 Table time_entries {
   id uuid [pk]
-  project_id uuid [not null, ref: > projects.id]
-  staff_id uuid [not null, ref: > staff.id]
-  kind text [not null]
+  office_id uuid [not null]
+  project_id uuid [not null]
+  staff_id uuid [not null]
+  activity text [not null]
   started_at timestamptz [not null]
   ended_at timestamptz [not null]
   billable boolean [not null]
-  notes text
+  note text
+  recorded_at timestamptz [not null]
   voided_at timestamptz
-  voided_by uuid [ref: > staff.id]
+  voided_by uuid
   void_reason text
-  replaces_id uuid [unique, ref: > time_entries.id]
-  version bigint [not null, default: 1]
+  replaces_id uuid [unique]
   indexes {
-    (project_id, started_at, id)
-    (staff_id, started_at, id)
+    (project_id, staff_id, id) [unique]
+    (staff_id, ended_at, started_at) [note: 'Nonvoid entries only']
+    (project_id, staff_id, started_at, id) [note: 'Start descending']
   }
 }
+Ref: time_entries.(office_id, project_id) > projects.(office_id, id)
+Ref: time_entries.(office_id, staff_id) > memberships.(office_id, staff_id)
+Ref: time_entries.(project_id, staff_id, replaces_id) > time_entries.(project_id, staff_id, id)
 
 // F09 and A4
 Table storage_settings {
@@ -468,6 +498,7 @@ Table document_versions {
   available boolean
   indexes {
     (document_id, number) [unique]
+    (document_id, id, available) [unique]
     (backend_id, id)
   }
 }
@@ -490,8 +521,8 @@ Table invoices {
   office_id uuid [not null]
   project_id uuid [not null]
   invoice_number text [not null]
-  status text [not null]
-  amount numeric(14,2) [not null]
+  status text [not null, default: 'draft']
+  amount numeric [not null]
   issued_on date
   due_on date
   billing_recipient text [not null]
@@ -509,7 +540,7 @@ Ref: invoices.(office_id, project_id) > projects.(office_id, id)
 Table payments {
   id uuid [pk]
   invoice_id uuid [not null, ref: > invoices.id]
-  amount numeric(14,2) [not null]
+  amount numeric [not null]
   paid_on date [not null]
   reference text [not null]
   recorded_by uuid [not null, ref: > staff.id]
@@ -532,7 +563,7 @@ Table research_items {
   source text
   checked_by uuid [ref: > staff.id]
   indexes {
-    project_id
+    (project_id, topic) [unique]
   }
 }
 
@@ -546,11 +577,17 @@ Table recording_references {
   instrument text
   recorded_on date
   source text [not null]
-  document_version_id uuid [ref: > document_versions.id]
+  document_id uuid
+  document_version_id uuid
+  category text [not null, default: 'operational']
+  available boolean [not null, default: true]
   indexes {
-    project_id
+    (project_id, id) [unique]
+    document_version_id
   }
 }
+Ref: recording_references.(project_id, category, document_id) > documents.(project_id, category, id)
+Ref: recording_references.(document_id, document_version_id, available) > document_versions.(document_id, id, available)
 
 Table adjoiners {
   id uuid [pk]
@@ -563,18 +600,20 @@ Table adjoiners {
   subdivision text
   source text [not null]
   indexes {
-    project_id
+    (project_id, id) [unique]
   }
 }
 
 Table adjoiner_references {
-  adjoiner_id uuid [not null, ref: > adjoiners.id]
-  recording_id uuid [not null, ref: > recording_references.id]
+  project_id uuid [not null]
+  adjoiner_id uuid [not null]
+  recording_id uuid [not null]
   indexes {
     (adjoiner_id, recording_id) [pk]
-    recording_id
   }
 }
+Ref: adjoiner_references.(project_id, adjoiner_id) > adjoiners.(project_id, id)
+Ref: adjoiner_references.(project_id, recording_id) > recording_references.(project_id, id)
 
 Table control_points {
   id uuid [pk]
@@ -595,6 +634,7 @@ Table control_points {
   is_primary boolean [not null, default: false]
   indexes {
     (project_id, point_number) [unique]
+    // Unique on project_id only where is_primary is true.
   }
 }
 
@@ -642,16 +682,16 @@ Table area_items {
 }
 
 Table issues {
-  assignee_id uuid
   id uuid [pk]
-  office_id uuid [not null, ref: > offices.id]
+  office_id uuid [not null]
   project_id uuid
-  reported_by uuid [not null, ref: > staff.id]
+  reported_by uuid [not null]
   reported_at timestamptz [not null]
+  assignee_id uuid
   module text [not null]
   kind text [not null]
   priority text [not null]
-  status text [not null]
+  status text [not null, default: 'open']
   title text [not null]
   description text [not null]
   reproduction text
@@ -661,11 +701,26 @@ Table issues {
   version bigint [not null, default: 1]
   indexes {
     (office_id, status, priority, id)
+    (office_id, reported_by, id)
     project_id
   }
 }
 Ref: issues.(office_id, project_id) > projects.(office_id, id)
+Ref: issues.(office_id, reported_by) > memberships.(office_id, staff_id)
 Ref: issues.(office_id, assignee_id) > memberships.(office_id, staff_id)
+
+Table issue_changes {
+  issue_id uuid [not null, ref: > issues.id]
+  version bigint [not null]
+  event_id uuid [not null, unique, ref: - audit_events.id]
+  changed_at timestamptz [not null]
+  status text [not null]
+  assignee_id uuid [ref: > staff.id]
+  resolution text
+  indexes {
+    (issue_id, version) [pk]
+  }
+}
 
 // F02. This preference belongs to the viewer.
 Table recent_projects {

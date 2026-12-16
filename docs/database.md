@@ -200,8 +200,13 @@ finish. Force audit insertion failure separately and verify zero partial writes.
   edits. Under the same parent lock reject completion before delivery or
   cancellation after delivery. Both require closed tasks and visits.
   Supersede open offers on cancellation. Hold blocks advancement and new
-  work. Billing can continue until archive. Reject archive with drafts or
-  unpaid invoices. Require explicit restore before editing archived work.
+  work. Billing can continue until archive. Under the project lock, reject
+  archive with open or in-progress tasks, planned or confirmed visits,
+  draft invoices or any nonzero invoice balance. Archive clears recents.
+  Restore retains the terminal stage. Neither hold, resume, archive nor
+  restore resets stage age. [Migration 14](../db/migrations/00014_project_lifecycle.sql)
+  indexes archived jobs and removes stale archived recents. Rolling it
+  back drops the index without recreating those preferences.
   Derive aging using office-local dates. Never store badge colors or
   copies of milestone dates on the project. Field visits and history supply
   those dates. Store estimates and counts as nonnegative values. Null means
@@ -252,6 +257,14 @@ customer message, account or receivable.
 
 ### F07–F08 · Scheduling and time
 
+[Migration 11](../db/migrations/00011_visits.sql) records each visit version
+in immutable `event_history` linked to its project history version. On project
+history insertion the `record_schedule_changes` trigger reconciles duty
+changes and revocations before snapshotting the crew and removed staff.
+Losing the last duty removes a worker from planned and confirmed visits and
+returns affected confirmations to planned. The runtime has no direct access
+to these snapshots.
+
 Store instants as timestamptz with a validated office IANA zone. Normalize
 all-day events to successive local midnight boundaries. Use positive half-open
 intervals. After locking the union of old and new workers, query conflicting
@@ -260,6 +273,11 @@ existing end > proposed start. Exclude self on edit. Apply this check to status
 changes and reassignment too. Planned and confirmed visits block.
 A cancelled visit frees the slot. Verify adjacent
 visits, competing confirmations across jobs, and daylight saving transitions.
+
+[Migration 12](../db/migrations/00012_effort.sql) binds entries to the job
+and worker in the same office. The project version guards time commands.
+Only the worker can void an entry, once, with a reason. Entries end no
+later than their recording instant.
 
 Use minute-aligned start and end instants for actual time. Convert manual minutes
 to end once. Derive elapsed minutes from the instant difference. Do not equate
@@ -292,25 +310,34 @@ revision and a missing object. See [storage controls](technical.md).
 
 ### F10 · Billing
 
-Use USD subject to approval. Reject excess fractional digits before numeric
-conversion. Require nonnegative fees and deposits with deposit ≤ fee. Invoice
-amounts and payments are positive. Require issue and due dates in order for
-sent invoices. Freeze issued terms. Record payments only on sent invoices.
-Serialize on invoice ID, sum unreversed payments in a fresh statement and
-reject overpayment. A duplicated reference must never double count. Keep the
+[Migration 13](../db/migrations/00013_billing.sql) uses exact `numeric`
+amounts for USD invoices and payments. Checks enforce positive values up to
+999999999999.99 with at most two fractional digits before rounding can occur.
+Invoice numbers are trimmed, uppercase and office-unique. Payment references
+are trimmed and unique per invoice, including reversed receipts.
+Require nonnegative proposal fees and deposits with deposit ≤ fee.
+Require issue and due dates in order for sent invoices. Freeze issued terms.
+Record payments only on sent invoices.
+Lock the project before the invoice. Sum unreversed payments in a fresh
+statement and reject overpayment. A duplicated reference must never double count. Keep the
 original amount, actor and date. Restrict reversal to a single audited change
 with timestamp, reason and actor together. Void requires a reason and zero net
 payments. Derive balance, partial, paid and overdue from effective payments
 and office date. An unpaid balance becomes overdue after the due date. Exclude
-drafts and voids from receivables. Race two payments whose sum exceeds balance.
+drafts and voids from receivables. The `invoice_balances` view uses the
+caller's permissions and returns zero balance for both. The
+`preserve_billing_history` trigger prevents deletion and rewriting history.
+Race two payments whose sum exceeds balance.
 Only one can succeed.
 
 ### F11–F12 · Production records and support
 
-- The project lock and version guard production edits. Require matching
+- [Migration 15](../db/migrations/00015_production.sql) makes research topics
+  unique per project. The project lock and version guard edits. Require matching
   projects at both ends of each adjoiner to recording link and each source
-  file link. Check again on assignment. Make ancestry immutable. Preserve book,
-  page, point and parcel references as text. Require a book/page pair or an
+  file link. Recording references can link only an available operational
+  document version. Check again on assignment. Make ancestry immutable.
+  Preserve book, page, point and parcel references as text. Require a book/page pair or an
   instrument identifier for a recording. Require source and checker to finish
   research. Keep a single primary control per project using a partial unique
   index. Require a vertical datum with elevation and a positive scale when given.
@@ -320,14 +347,21 @@ Only one can succeed.
   second editable copy. Require positive lot area, nonnegative items, and at
   most one nonnegative square-foot limit or percentage in [0,100]. Sum included
   items only. Compare unrounded total with the explicit limit or lot area
-  times percentage divided by 100. No limit means unknown compliance.
-- Log only curated support fields. No captured URLs, raw browser context or
-  sensitive attachments. Scope an issue to its office and, where supplied,
+  times percentage divided by 100. The `area_totals` view uses the caller's
+  permissions. Without a limit, remaining area and compliance are unknown.
+  A zero limit gives no usage percentage.
+- [Migration 16](../db/migrations/00016_support.sql) ties reporter and assignee
+  to office memberships. An issue starts open. Other states require an
+  assignee. Resolved and closed issues require a resolution. Only open and
+  in-progress issues count as active. Log only curated support fields.
+  Exclude captured URLs, raw browser context and sensitive attachments.
+  Scope an issue to its office and, where supplied,
   its project. Track assignee and state under issue version.
   Record each change of state or assignment in audit change_facts with
-  old and new codes or staff IDs. Project scoped support history must use
-  approved field projections and never grant direct audit access. Training material
-  can be maintained as reviewed content until progress tracking is approved.
+  old and new codes or staff IDs. Each immutable `issue_changes` row links
+  one issue version to one audit event. The runtime reads the history fields
+  without the audit event ID. Recheck project access on reads and replays.
+  Training uses reviewed content with no progress records.
 
 ## Migration review
 

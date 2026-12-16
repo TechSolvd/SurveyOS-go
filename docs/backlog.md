@@ -3,10 +3,23 @@
 E0 landed in PR #2. E1 landed in PR #3. E2 landed in PR #32. E3 landed in PR #33.
 E4 passed [final acceptance](https://github.com/TechSolvd/SurveyOS-go/issues/41)
 after PRs #43 and #44. Keep [production readiness](https://github.com/TechSolvd/SurveyOS-go/issues/42)
-separate. The [private feedback follow-up](https://github.com/TechSolvd/SurveyOS-go/issues/46)
-can proceed independently of [B2](b2-proposal-release.md) for E5.
+separate. [E5](https://github.com/TechSolvd/SurveyOS-go/pull/51) covers
+proposal decisions and the immediate start of direct jobs under
+[B2](b2-proposal-release.md). Track integrated delivery on the existing issues.
+
+| Milestone | Work and verification |
+| --- | --- |
+| E5 | [#14](https://github.com/TechSolvd/SurveyOS-go/issues/14) and [#15](https://github.com/TechSolvd/SurveyOS-go/issues/15) |
+| E6 | [#16](https://github.com/TechSolvd/SurveyOS-go/issues/16) and [#17](https://github.com/TechSolvd/SurveyOS-go/issues/17) |
+| E7 | [#18](https://github.com/TechSolvd/SurveyOS-go/issues/18) and [#19](https://github.com/TechSolvd/SurveyOS-go/issues/19) |
+| E8 | [#20](https://github.com/TechSolvd/SurveyOS-go/issues/20) and [#21](https://github.com/TechSolvd/SurveyOS-go/issues/21) |
+| E9 | [#22](https://github.com/TechSolvd/SurveyOS-go/issues/22) and [#23](https://github.com/TechSolvd/SurveyOS-go/issues/23) |
+| E10 | [#24](https://github.com/TechSolvd/SurveyOS-go/issues/24) and [#25](https://github.com/TechSolvd/SurveyOS-go/issues/25) |
+| E11 | [#26](https://github.com/TechSolvd/SurveyOS-go/issues/26) and [#27](https://github.com/TechSolvd/SurveyOS-go/issues/27) |
+| E12 | [#28](https://github.com/TechSolvd/SurveyOS-go/issues/28) and [#29](https://github.com/TechSolvd/SurveyOS-go/issues/29) |
+
 Use [decision management](../AGENTS.md#decision-management) for unresolved
-choices. A merged proposal does not make dependent work ready.
+choices. Continue unaffected employee work through the synthetic rehearsal.
 Project management [reconciles merged work](../AGENTS.md#post-merge-reconciliation)
 against the [live roadmap](https://github.com/orgs/TechSolvd/projects/1/views/4).
 IDs identify dependencies, not sprint dates.
@@ -24,14 +37,14 @@ Use the [synthetic dashboard fixture](fixtures.md) for E1 through E3 coverage.
 | P0 E2 | Clients, contacts, proposal-origin and direct job creation, duties, tasks and dashboard | E1, B1, B3 | F03, F05 creation without initial proposal, tasks, F02 search, paging and access. Shared annual allocation, scoped recents and atomic assignment rollback |
 | P1 E3 | Lead follow-up queue and atomic conversion into the shared creation path | E2 | F04 plus dashboard reminders. Racing conversion produces one job |
 | P1 E4 | Storage administration, verified migration, private document ingestion, scanning, retrieval and version history | E2, A4 | F09, N05. Denied, quarantined, interrupted and corrupt paths exercised |
-| P1 E5 | Proposal revisions, evidence, external decisions and controlled work release | E2, E4, B2 | F06, F05 optional initial draft and stage changes. Concurrent decision and supersession produce one consistent result |
+| P1 E5 | Proposal revisions, evidence, external decisions and conversion with retained digits | E2, E4, B2 | F06, F05 optional initial draft and stage changes. Concurrent decision and supersession produce one consistent result |
 | P1 E6 | Visit scheduling and assigned work agenda | E5, B4 | F07 and F02. Cross-office staff conflicts, adjacent slots, cancellation and daylight saving changes |
 | P1 E7 | Time capture, corrections, field metrics and personal totals | E5, B5 | F08 and F02. Corrected time contributes once. Point and effort measures remain independent |
 | P1 E8 | Invoice controls, receipts, balances and restricted performance reporting | E5, E7, B6 | F10. Verify duplicate, concurrent and reversed payments and aggregate reconciliation |
 | P1 E9 | Complete hold, cancellation, archive, restoration and dashboard reconciliation across modules | E6–E8 | F02 and F05. Compare each count with scoped detail before and after transitions |
 | P1 E10 | Manual production QA | E4, E5, B7 | F11. Validate source links, control units, review and area calculations without integrations |
-| P1 E11 | Issue triage and reviewed training material | E2, B7 | F12. Restricted reports, redaction and resolution history. Link readiness checks only when E10 ships |
-| P1 E12 | Employee release rehearsal | E3, E9, A5, A7, E10–E11 | N01–N07, synthetic full journey, restore drill, migration rehearsal, independent reviews on final revision |
+| P1 E11 | Issue triage and reviewed training material | E2, B7 | F12. Restricted reports, redaction and resolution history. Link E10 readiness checks |
+| P1 E12 | Employee release rehearsal | E3, E9, A7, E10–E11 | N01–N07 against proposed A5 targets, synthetic full journey, restore drill, migration rehearsal, independent reviews on final revision |
 
 ### E3 delivery boundaries
 
@@ -69,8 +82,9 @@ Use the [synthetic dashboard fixture](fixtures.md) for E1 through E3 coverage.
   callback, signed MFA assurance and recovery ownership. Keep portal work
   and provider migration outside Phase 1.
 
-Start with the dashboard shell and add cards with each owner. Until E9,
-keep unsafe cross-module transitions unavailable. Neither E10 nor E11 blocks unrelated work.
+Verify dashboard projections alongside each owning workflow. Rehearse
+E9 lifecycle checks with visits, tasks, effort and invoices in one database.
+Keep production provider validation and rollout policy separate from E12.
 
 For each item, freeze approved criteria, obtain Claude's independent tests,
 verify expected failures, then implement, run deterministic checks and review

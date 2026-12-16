@@ -33,11 +33,23 @@ lock contention, unavailable dependencies and missed failure audits. Use the
 request ID and server-defined failure class. Redact callback queries.
 The browser can request only a fixed return to the home page.
 
-For a synthetic environment, apply all Goose migrations as the schema
-owner. Create a dedicated non-owner login without inherited roles or elevated
-attributes. Apply `psql -X -v runtime=surveyos_runtime -f db/runtime.sql` as
-owner, substituting the login name. Reapply these grants after applying the work, document or lead migrations before serving traffic. Use the [operator guide](../db/operator/README.md)
-for reviewed enrollment and revocation. Keep the operator separate.
+For a fresh or upgraded synthetic PostgreSQL 19 database, create or reuse a
+dedicated runtime login without ownership, inherited roles or elevated
+attributes. As schema owner, point Goose and psql at the same database.
+Set `GOOSE_DRIVER=postgres` and supply `GOOSE_DBSTRING` through trusted
+configuration. From the repository root, substitute your runtime login below.
+
+```sh
+goose -dir db/migrations up
+psql -X -v ON_ERROR_STOP=1 -v runtime=surveyos_runtime -f db/runtime.sql
+```
+
+Apply through migration 00016 and refresh the grants after each upgrade.
+Check existing privileges separately. The script grants only selected columns
+on several tables and does not remove prior broad grants. The runtime must
+have no direct access to `event_history` or read access to `issue_changes.event_id`.
+Keep [operator](../db/operator/README.md) and [scanner](../db/scanner.sql)
+permissions separate. Check `/ready` before serving traffic.
 
 Build with `go build ./cmd/surveyos` and `npm --prefix web run build`.
 Launch `./surveyos` from the root with `web/dist` present. Supply
@@ -185,8 +197,7 @@ coverage. A passing smoke test cannot satisfy those gates.
   runtime role needs the work grants even if its E1 login already exists.
 - Direct jobs enter research at creation. TestProposalJourney exercises
   coordinator-only terms, private evidence and conversion using restricted
-  grants. Apply migrations through 10 and refresh db/runtime.sql before
-  starting the updated application. The runtime can execute only the
+  grants. For number conversion the runtime can execute only the
   acceptance wrapper, with no direct edit access to project numbers.
 - For number allocation, the statement start instant determines the company
   year. The reservation ledger covers both forms even after conversion.
@@ -225,7 +236,36 @@ the command envelopes offline. The Chromium suite intercepts HTTP calls
 at desktop and mobile widths.
 
 
-The integration runner tests a clean installation, then migrates to version 7,
-seeds direct and proposal jobs and a private document, upgrades to the latest version and checks
-their links, checksum, availability and storage location. It resets the database
-and reapplies the full migration history. See [database upgrades](database.md#upgrading-from-private-documents-to-leads).
+The integration runner exercises a clean installation, including visit and
+time races across offices, billing during archive, production links and issue
+scope. It resets the disposable database, migrates to version 7, seeds direct
+and proposal jobs and a private document, then upgrades to the latest version
+and checks their links, checksum, availability and storage location. It resets
+and reapplies the full history. Never reset a database with data to retain. See [database upgrades](database.md#upgrading-from-private-documents-to-leads).
+
+### Employee recovery rehearsal
+
+Run `just build` and then `just test-integration`. The normal disposable
+PostgreSQL run executes both exercises on synthetic records. Look for
+`TestPrivateStorageRecovery` and `TestEmployeeUpgradeRecovery` in the log.
+
+- The [private restore](storage.md#offline-recovery-exercise-and-incident-response)
+  seals the database dump and private objects with an ephemeral AES-GCM key.
+  It compares row counts and digests in isolation, revokes all sessions,
+  reapplies a post-backup staff disable and storage access removal, and
+  checks duties, scheduled work, audit continuity and document integrity.
+  It measures the snapshot age and recovery through a verified download.
+  One deliberately late payment demonstrates the business data loss window.
+- The upgrade exercise snapshots a populated version 10 database, injects
+  a late failure in migration 16, verifies transactional rollback, retries,
+  then runs a down/up cycle with no new business writes. It checks the
+  previous release's SQL contract and retained history throughout. Never
+  use this destructive test cycle on a deployed database.
+
+Before rollout, confirm [N07 targets](technical.md#n07--proposed-measurable-release-targets)
+and benchmark on the agreed host. Rehearse the previous release binary
+against a representative upgrade, verify encrypted backup and key recovery
+with retained provider objects, and reconcile authoritative revocations
+before reopening access. Record elapsed recovery, actual loss, owners and
+retention settings. Keep access closed on any mismatch. Live provider
+validation, Kinde verification and release authorization remain separate.
