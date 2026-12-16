@@ -4,7 +4,7 @@ import { Editor, field, useOffice, useRead, usePage } from "./shared";
 import { dueInstant, localInput, possibleInstants } from "./time";
 import { JobFields } from "./Project";
 
-type Props = { lead: Lead; close: () => void };
+type Props = { lead: Lead; close: () => void; blocked?: string };
 
 function OfficeTime({
   zone,
@@ -72,7 +72,15 @@ function officeInstant(
   return dueInstant(field(form, name), zone, original);
 }
 
-export function Intake({ lead, close }: { lead?: Lead; close: () => void }) {
+export function Intake({
+  lead,
+  close,
+  blocked,
+}: {
+  lead?: Lead;
+  close: () => void;
+  blocked?: string;
+}) {
   const { office } = useOffice();
   const zone = office.timeZone ?? "America/New_York";
   const { data, notice } = useRead<Worker[]>(["workers"], (init) =>
@@ -92,6 +100,7 @@ export function Intake({ lead, close }: { lead?: Lead; close: () => void }) {
       {notice}
       <Editor
         action={lead ? "lead.edit" : "lead.create"}
+        blocked={blocked}
         label={lead ? "Save lead" : "Create lead"}
         parent={lead}
         cancel={close}
@@ -202,13 +211,14 @@ export function Intake({ lead, close }: { lead?: Lead; close: () => void }) {
   );
 }
 
-export function Attempt({ lead, close }: Props) {
+export function Attempt({ lead, close, blocked }: Props) {
   const { office } = useOffice();
   const zone = office.timeZone ?? "America/New_York";
   const [now] = useState(() => new Date(Math.floor(Date.now() / 1000) * 1000).toISOString());
   return (
     <Editor
       action="lead.followup"
+      blocked={blocked}
       parent={lead}
       label="Save attempt"
       cancel={close}
@@ -243,7 +253,7 @@ export function Attempt({ lead, close }: Props) {
   );
 }
 
-export function Convert({ lead, close }: Props) {
+export function Convert({ lead, close, blocked }: Props) {
   const { office, open } = useOffice();
   const [q, set] = useState(() => {
     const name = lead.company ?? lead.prospectName;
@@ -285,9 +295,10 @@ export function Convert({ lead, close }: Props) {
       <Editor
         action="lead.convert"
         blocked={
-          lead.status !== "qualified"
+          blocked ??
+          (lead.status !== "qualified"
             ? "This lead is no longer qualified. Review its details before converting."
-            : undefined
+            : undefined)
         }
         parent={lead}
         label="Create quote"

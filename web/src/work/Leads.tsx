@@ -96,18 +96,11 @@ function History({ lead }: { lead: Lead }) {
   );
 }
 
-function LeadRow({ lead, asOf }: { lead: Lead; asOf: string }) {
-  const { office, open } = useOffice();
-  const [editing, set] = useState("");
-  const close = () => set("");
-  const update = useWrite(close);
-  const view = useWrite((result) => open(result.id));
-  const terminal = lead.status === "lost" || lead.status === "converted";
-  const qualified = lead.status === "qualified";
-  const active = !terminal && !lead.archivedAt;
+function LeadSummary({ lead, asOf, active }: { lead: Lead; asOf: string; active: boolean }) {
+  const { office } = useOffice();
   const due = lead.nextFollowupAt && Date.parse(lead.nextFollowupAt) <= Date.parse(asOf);
   return (
-    <article className="record">
+    <>
       <div className="line justify-between">
         <h3>{lead.prospectName}</h3>
         <div className="line">
@@ -128,6 +121,47 @@ function LeadRow({ lead, asOf }: { lead: Lead; asOf: string }) {
         {lead.archivedAt && <p>Archived · {timestamp(lead.archivedAt, office)}</p>}
       </div>
       <History lead={lead} />
+    </>
+  );
+}
+
+type Mode = "edit" | "attempt" | "convert" | "lost" | "archive" | "";
+type Draft = { lead: Lead; mode: Mode };
+
+function LeadRow({
+  lead,
+  asOf,
+  missing,
+  editing,
+  set,
+}: {
+  lead: Lead;
+  asOf: string;
+  missing: boolean;
+  editing: Mode;
+  set: (mode: Mode) => void;
+}) {
+  const { open } = useOffice();
+  const close = () => set("");
+  const update = useWrite(close);
+  const view = useWrite((result) => open(result.id));
+  const terminal = lead.status === "lost" || lead.status === "converted";
+  const qualified = lead.status === "qualified";
+  const active = !missing && !terminal && !lead.archivedAt;
+  const canArchive = !missing && terminal && !lead.archivedAt;
+  const eligible = editing === "archive" ? canArchive : active;
+  const blocked = missing
+    ? "This lead has left this queue page. Your draft cannot be saved here."
+    : !eligible
+      ? "This lead no longer accepts this change. Review its current status."
+      : undefined;
+  return (
+    <article className="record">
+      {missing ? (
+        <h3>Draft for {lead.prospectName}</h3>
+      ) : (
+        <LeadSummary lead={lead} asOf={asOf} active={active} />
+      )}
       {active && (
         <>
           <fieldset disabled={update.locked || !!editing} className="line">
@@ -176,42 +210,43 @@ function LeadRow({ lead, asOf }: { lead: Lead; asOf: string }) {
             </button>
           </fieldset>
           {update.feedback}
-          {editing === "edit" && <Intake lead={lead} close={close} />}
-          {editing === "attempt" && <Attempt lead={lead} close={close} />}
-          {editing === "convert" && <Convert lead={lead} close={close} />}
-          {editing === "lost" && (
-            <Editor
-              action="lead.status"
-              label="Confirm loss"
-              parent={lead}
-              done={close}
-              cancel={close}
-              input={() => ({ status: "lost" })}
-            >
-              <p>Close this inquiry and remove its reminder? This action is final.</p>
-            </Editor>
-          )}
         </>
       )}
-      {terminal &&
-        !lead.archivedAt &&
-        (editing === "archive" ? (
-          <Editor
-            action="lead.archive"
-            label="Confirm archive"
-            parent={lead}
-            done={close}
-            cancel={close}
-            input={() => ({})}
-          >
-            <p>Move this lead and its history to the archive?</p>
-          </Editor>
-        ) : (
-          <button className="button" onClick={() => set("archive")}>
-            Archive lead
-          </button>
-        ))}
-      {lead.projectId && (
+      {editing === "edit" && <Intake lead={lead} blocked={blocked} close={close} />}
+      {editing === "attempt" && <Attempt lead={lead} blocked={blocked} close={close} />}
+      {editing === "convert" && <Convert lead={lead} blocked={blocked} close={close} />}
+      {editing === "lost" && (
+        <Editor
+          action="lead.status"
+          label="Confirm loss"
+          blocked={blocked}
+          parent={lead}
+          done={close}
+          cancel={close}
+          input={() => ({ status: "lost" })}
+        >
+          <p>Close this inquiry and remove its reminder? This action is final.</p>
+        </Editor>
+      )}
+      {editing === "archive" && (
+        <Editor
+          action="lead.archive"
+          blocked={blocked}
+          label="Confirm archive"
+          parent={lead}
+          done={close}
+          cancel={close}
+          input={() => ({})}
+        >
+          <p>Move this lead and its history to the archive?</p>
+        </Editor>
+      )}
+      {canArchive && !editing && (
+        <button className="button" onClick={() => set("archive")}>
+          Archive lead
+        </button>
+      )}
+      {!missing && lead.projectId && (
         <div>
           <button
             className="link"
@@ -256,15 +291,30 @@ export function Leads({ initial, hidden }: { initial: ListLeadsQueue; hidden: bo
           </button>
         ))}
       </nav>
-      <Rows queue={queue} page={page} />
+      <Rows key={queue + "/" + (page.cursor ?? "")} queue={queue} page={page} />
     </>
   );
 }
 function Rows({ queue, page }: { queue: ListLeadsQueue; page: ReturnType<typeof usePage> }) {
   const { office } = useOffice();
+  const [drafts, setDrafts] = useState(() => new Map<string, Draft>());
   const params = { officeId: office.id, queue, cursor: page.cursor };
   const { data, notice } = useRead<LeadPage>(["leads", params], (init) => listLeads(params, init));
   if (!data) return notice;
+  // Keep the same keyed editor across authorized page refreshes. Removed
+  // rows supply draft defaults only and cannot authorize another write.
+  const current = new Set(data.rows.map((lead) => lead.id));
+  const removed = Array.from(drafts.values(), (draft) => draft.lead).filter(
+    (lead) => !current.has(lead.id),
+  );
+  function edit(lead: Lead, mode: Mode) {
+    setDrafts((previous) => {
+      const next = new Map(previous);
+      if (mode) next.set(lead.id, { lead, mode });
+      else next.delete(lead.id);
+      return next;
+    });
+  }
   return (
     <>
       {notice}
@@ -273,8 +323,15 @@ function Rows({ queue, page }: { queue: ListLeadsQueue; page: ReturnType<typeof 
         {office.timeZone ?? "America/New_York"})
       </p>
       {!data.rows.length && <p>No leads on this page.</p>}
-      {data.rows.map((lead) => (
-        <LeadRow lead={lead} key={lead.id} asOf={data.asOf} />
+      {[...data.rows, ...removed].map((lead) => (
+        <LeadRow
+          lead={lead}
+          key={lead.id}
+          asOf={data.asOf}
+          missing={!current.has(lead.id)}
+          editing={drafts.get(lead.id)?.mode ?? ""}
+          set={(mode) => edit(lead, mode)}
+        />
       ))}
       {page.controls(data.nextCursor)}
     </>

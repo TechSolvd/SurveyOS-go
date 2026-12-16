@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 import { App } from "../App";
 
@@ -57,14 +57,18 @@ function start(...responses: unknown[]) {
     return item instanceof Response ? item : Response.json(item);
   });
   vi.stubGlobal("fetch", read);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
   render(
-    <QueryClientProvider
-      client={new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })}
-    >
+    <QueryClientProvider client={client}>
       <App />
     </QueryClientProvider>,
   );
-  return read;
+  return Object.assign(read, {
+    refreshLeads: () =>
+      act(async () =>
+        client.invalidateQueries({ predicate: (query) => query.queryKey.includes("leads") }),
+      ),
+  });
 }
 const failure = (status: number) =>
   Response.json({ code: "failed", requestId: "case" }, { status });
@@ -509,4 +513,61 @@ it("records a chosen occurrence of a repeated office hour", async () => {
   expect(JSON.parse(read.mock.calls[3]?.[1]?.body as string).input.happenedAt).toBe(
     "2026-11-01T06:30:00.000Z",
   );
+});
+
+it("keeps the attempt draft and conflict when another coordinator clears a due reminder", async () => {
+  const read = start(coordinator, reminderHome, queue, failure(412), {
+    ...queue,
+    total: 0,
+    rows: [],
+  });
+  await click(/^view due leads$/i);
+  await click(/^record attempt$/i);
+  fireEvent.change(screen.getByLabelText("Channel"), { target: { value: "Phone" } });
+  fireEvent.change(screen.getByLabelText("Outcome"), { target: { value: "Draft outcome" } });
+  await click(/^save attempt$/i);
+  await screen.findByText("No leads on this page.");
+  expect(screen.getByDisplayValue("Draft outcome")).toBeDefined();
+  await screen.findByText(/Conflict\./);
+  expect(screen.getByText(/left this queue/i)).toBeDefined();
+  const save = screen.getByRole("button", { name: "Save attempt" });
+  expect(save.matches(":disabled")).toBe(true);
+  fireEvent.submit(save.closest("form")!);
+  expect(read.mock.calls.filter(([url]) => url.endsWith("lead.followup"))).toHaveLength(1);
+  await click(/^cancel$/i);
+  expect(screen.queryByText(/left this queue/i)).toBeNull();
+});
+
+it("retains the draft across background page removal, blocks a terminal lead and clears it on revocation", async () => {
+  const read = start(
+    coordinator,
+    home,
+    queue,
+    [],
+    { ...queue, rows: [{ ...lead, id: "other", prospectName: "Another lead" }] },
+    { ...queue, rows: [{ ...lead, prospectName: "Updated prospect", version: 6 }] },
+    { ...queue, rows: [{ ...lead, status: "lost", version: 7 }] },
+    failure(403),
+  );
+  await click(/^leads$/i);
+  await click(/^edit lead$/i);
+  fireEvent.change(await screen.findByLabelText("Notes"), { target: { value: "Unsent notes" } });
+  await read.refreshLeads();
+  await screen.findByText("Another lead");
+  expect(screen.getByDisplayValue("Unsent notes")).toBeDefined();
+  expect(screen.getByRole("button", { name: "Save lead" }).matches(":disabled")).toBe(true);
+  await read.refreshLeads();
+  await screen.findByText("Updated prospect");
+  expect(screen.getByRole("button", { name: "Save lead" }).matches(":disabled")).toBe(true);
+  await click(/apply my draft to version 6/i);
+  expect(screen.getByRole("button", { name: "Save lead" }).matches(":disabled")).toBe(false);
+  await read.refreshLeads();
+  await screen.findByText("lost");
+  expect(screen.getByDisplayValue("Unsent notes")).toBeDefined();
+  expect(screen.getByRole("button", { name: "Save lead" }).matches(":disabled")).toBe(true);
+  expect(screen.queryByText(/apply my draft/i)).toBeNull();
+  await read.refreshLeads();
+  await screen.findByText("No dashboard access");
+  expect(screen.queryByDisplayValue("Unsent notes")).toBeNull();
+  expect(screen.queryByText(lead.prospectName)).toBeNull();
 });
