@@ -13,7 +13,7 @@ See [concurrency cases](../technical.md) and [data rules](../database.md).
 An optimistic check alone cannot serialize competing inserts. A distributed
 workflow would require compensating work for operations PostgreSQL can commit
 together. Keep remote I/O outside locks. Reconcile private bytes separately
-under [ADR 0005](../proposals/0005-documents.md). This design adds contention and receipt
+under [ADR 0005](0005-documents.md). This design adds contention and receipt
 cleanup. Monitor lock waits, conflicts and retries. Reconsider isolation for a
 new invariant if no stable row or constraint can guard it.
 

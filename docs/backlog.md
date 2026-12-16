@@ -14,7 +14,7 @@ Use the [synthetic dashboard fixture](fixtures.md) to plan E1 and E2 coverage.
 | P0 E1 | Employee access and dashboard shell | E0, A1, A2, A7 and A3 for writes | F01, N01–N04. Two offices, revoked session, denied direct access and genuine empty home |
 | P0 E2 | Clients, contacts, proposal-origin and direct job creation, duties, tasks and dashboard | E1, B1, B3 | F03, F05 creation without initial proposal, tasks, F02 search, paging and access. Shared annual allocation, scoped recents and atomic assignment rollback |
 | P1 E3 | Lead follow-up queue and atomic conversion into the existing quote path | E2 | F04 plus dashboard reminders. Racing conversion produces one job |
-| P1 E4 | Private document ingestion, scanning, retrieval and version history | E2, A4 | F09, N05. Denied, quarantined, interrupted and corrupt paths exercised |
+| P1 E4 | Storage administration, verified migration, private document ingestion, scanning, retrieval and version history | E2, A4 | F09, N05. Denied, quarantined, interrupted and corrupt paths exercised |
 | P1 E5 | Proposal revisions, evidence, external decisions and controlled work release | E2, E4, B2 | F06, F05 optional initial draft and stage changes. Concurrent decision and supersession produce one consistent result |
 | P1 E6 | Visit scheduling and assigned work agenda | E5, B4 | F07 and F02. Cross-office staff conflicts, adjacent slots, cancellation and daylight saving changes |
 | P1 E7 | Time capture, corrections, field metrics and personal totals | E5, B5 | F08 and F02. Corrected time contributes once. Point and effort measures remain independent |

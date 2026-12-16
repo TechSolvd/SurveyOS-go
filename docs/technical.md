@@ -1,6 +1,6 @@
 # Employee application technical specification
 
-A1, A2 and A3 govern Phase 1. The [implemented API](../api/openapi.yaml) covers
+A1, A2, A3 and A4 govern Phase 1. The [implemented API](../api/openapi.yaml) covers
 employee sessions, directory, projects, tasks, dashboard, office roles and audit events.
 The remaining [F01–F12](functional.md) operations are planned. Apply
 [approval dependencies](decisions.md) before implementation.
@@ -198,7 +198,7 @@ committed business effect. A lost response followed by replay creates one.
 ## N05 · Document isolation
 
 Validate size during streaming, allowed extension and decoded file signature.
-Propose PDF, JPEG and PNG up to 25 MiB each. Reject archives, executable content,
+Allow PDF, JPEG and PNG up to 25 MiB each. Reject archives, executable content,
 path components and ambiguous formats. Treat names as display text. Stream to
 an exclusive random private object, calculate digest and size, then bind immutable
 metadata to the authorized project and category. A failed transaction leaves
