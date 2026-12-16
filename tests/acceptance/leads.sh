@@ -89,6 +89,7 @@ BEGIN
         SELECT e.tbl, e.col, e.typ, e.nul
           FROM (VALUES
             ('leads', 'created_at', 'timestamp with time zone', 'NO'),
+            ('leads', 'original_inquiry', 'jsonb', 'NO'),
             ('leads', 'id', 'uuid', 'NO'),
             ('leads', 'office_id', 'uuid', 'NO'),
             ('leads', 'owner_id', 'uuid', 'YES'),
@@ -114,6 +115,7 @@ BEGIN
             ('followups', 'channel', 'text', 'NO'),
             ('followups', 'outcome', 'text', 'NO'),
             ('followups', 'note', 'text', 'YES'),
+            ('followups', 'next_followup_at', 'timestamp with time zone', 'YES'),
             ('projects', 'lead_id', 'uuid', 'YES')
           ) AS e(tbl, col, typ, nul)
         EXCEPT
@@ -160,10 +162,12 @@ INSERT INTO clients (id, office_id, kind, name) VALUES
     ('e3000000-0000-4000-8000-0000000000a3', 'e3000000-0000-4000-8000-00000000000a', 'organization', 'E3 Client A'),
     ('e3000000-0000-4000-8000-0000000000b3', 'e3000000-0000-4000-8000-00000000000b', 'organization', 'E3 Client B');
 
--- A minimal lead stores only the required members and defaults the version.
-INSERT INTO leads (created_at, id, office_id, prospect_name, service, priority, status) VALUES
-    (now(), 'e3000000-0000-4000-8000-0000000000c1', 'e3000000-0000-4000-8000-00000000000a',
-     'E3 Prospect', 'boundary', 'normal', 'needs_details');
+-- A minimal lead stores the required members, the original inquiry and one
+-- contact (email only here), and defaults the version.
+INSERT INTO leads (created_at, original_inquiry, id, office_id, prospect_name, email, service, priority, status) VALUES
+    (now(), '{"prospectName":"E3 Prospect","email":"p1@example.invalid","service":"boundary"}'::jsonb,
+     'e3000000-0000-4000-8000-0000000000c1', 'e3000000-0000-4000-8000-00000000000a',
+     'E3 Prospect', 'p1@example.invalid', 'boundary', 'normal', 'needs_details');
 
 DO $t$
 DECLARE
@@ -173,57 +177,140 @@ BEGIN
     IF r.version <> 1 THEN
         RAISE EXCEPTION 'a new lead must start at version 1, not %', r.version;
     END IF;
+    IF r.original_inquiry IS DISTINCT FROM
+       '{"prospectName":"E3 Prospect","email":"p1@example.invalid","service":"boundary"}'::jsonb THEN
+        RAISE EXCEPTION 'the original inquiry must be stored as given with its JSON field names';
+    END IF;
     IF r.owner_id IS NOT NULL OR r.estimated_fee IS NOT NULL OR r.next_followup_at IS NOT NULL
-       OR r.archived_at IS NOT NULL OR r.email IS NOT NULL OR r.phone IS NOT NULL
+       OR r.archived_at IS NOT NULL OR r.phone IS NOT NULL
        OR r.notes IS NOT NULL OR r.site_address IS NOT NULL THEN
         RAISE EXCEPTION 'optional lead columns must default to NULL';
     END IF;
 END
 $t$;
 
--- A fully populated lead owned by a member of the same office.
-INSERT INTO leads (created_at, id, office_id, owner_id, prospect_name, company, email, phone, service,
+-- A fully populated qualified lead owned by a member of the same office.
+INSERT INTO leads (created_at, original_inquiry, id, office_id, owner_id, prospect_name, company, email, phone, service,
                    site_address, county, source, priority, status, estimated_fee, next_followup_at, notes) VALUES
-    (now(), 'e3000000-0000-4000-8000-0000000000c2', 'e3000000-0000-4000-8000-00000000000a',
+    (now(), '{"prospectName":"E3 Full Prospect","email":"p@example.invalid","phone":"+1 518 555 0100","service":"boundary"}'::jsonb,
+     'e3000000-0000-4000-8000-0000000000c2', 'e3000000-0000-4000-8000-00000000000a',
      'e3000000-0000-4000-8000-0000000000a2', 'E3 Full Prospect', 'E3 Co', 'p@example.invalid',
      '+1 518 555 0100', 'boundary', '9 Fixture Lane', 'Albany', 'referral', 'high', 'qualified',
      999999999999.99, timestamptz '2026-02-01 09:00:00-05', 'E3 notes');
+
+-- Phone alone is a contact, and the lead may have no site while it is open.
+INSERT INTO leads (created_at, original_inquiry, id, office_id, prospect_name, phone, service, priority, status) VALUES
+    (now(), '{"prospectName":"E3 Phone Only","phone":"+1 518 555 0101","service":"boundary"}'::jsonb,
+     'e3000000-0000-4000-8000-0000000000c3', 'e3000000-0000-4000-8000-00000000000a',
+     'E3 Phone Only', '+1 518 555 0101', 'boundary', 'normal', 'needs_details');
 
 DO $t$
 DECLARE
     col text;
     id_lead constant text := 'e3000000-0000-4000-8000-0000000000c1';
+    id_full constant text := 'e3000000-0000-4000-8000-0000000000c2';
 BEGIN
-    -- Required columns reject NULL.
+    -- Required columns reject NULL. original_inquiry is immutable, so its NULL
+    -- case is an INSERT below.
     FOREACH col IN ARRAY ARRAY['id', 'created_at', 'office_id', 'prospect_name', 'service', 'priority', 'status', 'version']
     LOOP
         PERFORM pg_temp.expect_error('null ' || col, format('UPDATE leads SET %I = NULL WHERE id = %L', col, id_lead), '23502');
     END LOOP;
-    -- Optional columns accept NULL.
-    FOREACH col IN ARRAY ARRAY['owner_id', 'company', 'email', 'phone', 'site_address', 'county', 'source',
+    -- Optional columns accept NULL. The contact columns and the site of a
+    -- qualified lead are constrained and are probed separately.
+    FOREACH col IN ARRAY ARRAY['owner_id', 'company', 'county', 'source',
                                'estimated_fee', 'next_followup_at', 'notes', 'archived_at']
     LOOP
-        EXECUTE format('UPDATE leads SET %I = NULL WHERE id = %L', col, 'e3000000-0000-4000-8000-0000000000c2');
+        EXECUTE format('UPDATE leads SET %I = NULL WHERE id = %L', col, id_full);
     END LOOP;
+    -- A lead that is not qualified needs no site.
+    UPDATE leads SET site_address = NULL WHERE id = id_lead::uuid;
+
+    -- Email and phone are independently nullable; at least one must remain.
+    UPDATE leads SET email = NULL WHERE id = id_full::uuid;
+    PERFORM pg_temp.expect_error('both contacts removed (phone)',
+        format('UPDATE leads SET phone = NULL WHERE id = %L', id_full), '23514');
+    UPDATE leads SET email = 'p@example.invalid' WHERE id = id_full::uuid;
+    UPDATE leads SET phone = NULL WHERE id = id_full::uuid;
+    PERFORM pg_temp.expect_error('both contacts removed (email)',
+        format('UPDATE leads SET email = NULL WHERE id = %L', id_full), '23514');
+    PERFORM pg_temp.expect_error('both contacts removed together',
+        format('UPDATE leads SET email = NULL, phone = NULL WHERE id = %L', id_full), '23514');
+    UPDATE leads SET phone = '+1 518 555 0100' WHERE id = id_full::uuid;
+END
+$t$;
+
+-- Each lead insert needs the original inquiry and at least one contact.
+SELECT pg_temp.expect_error('lead without contact',
+    $q$INSERT INTO leads (created_at, original_inquiry, id, office_id, prospect_name, service, priority, status) VALUES
+       (now(), '{"prospectName":"No Contact","service":"boundary"}'::jsonb,
+        'e3000000-0000-4000-8000-0000000000c4', 'e3000000-0000-4000-8000-00000000000a',
+        'No Contact', 'boundary', 'normal', 'needs_details')$q$,
+    '23514');
+SELECT pg_temp.expect_error('lead without original inquiry',
+    $q$INSERT INTO leads (created_at, original_inquiry, id, office_id, prospect_name, email, service, priority, status) VALUES
+       (now(), NULL, 'e3000000-0000-4000-8000-0000000000c4', 'e3000000-0000-4000-8000-00000000000a',
+        'No Inquiry', 'n@example.invalid', 'boundary', 'normal', 'needs_details')$q$,
+    '23502');
+SELECT pg_temp.expect_error('qualified lead without a site',
+    $q$INSERT INTO leads (created_at, original_inquiry, id, office_id, prospect_name, email, service, priority, status) VALUES
+       (now(), '{"prospectName":"No Site","email":"n@example.invalid","service":"boundary"}'::jsonb,
+        'e3000000-0000-4000-8000-0000000000c4', 'e3000000-0000-4000-8000-00000000000a',
+        'No Site', 'n@example.invalid', 'boundary', 'normal', 'qualified')$q$,
+    '23514');
+
+-- The original inquiry is immutable, and leads are never deleted.
+SELECT pg_temp.expect_error('edit the original inquiry',
+    $q$UPDATE leads SET original_inquiry = '{"prospectName":"Edited"}'::jsonb WHERE id = 'e3000000-0000-4000-8000-0000000000c1'$q$,
+    '42501');
+SELECT pg_temp.expect_error('empty the original inquiry',
+    $q$UPDATE leads SET original_inquiry = '{}'::jsonb WHERE id = 'e3000000-0000-4000-8000-0000000000c2'$q$,
+    '42501');
+SELECT pg_temp.expect_error('json null as the original inquiry',
+    $q$UPDATE leads SET original_inquiry = 'null'::jsonb WHERE id = 'e3000000-0000-4000-8000-0000000000c3'$q$,
+    '42501');
+SELECT pg_temp.expect_error('edit every original inquiry',
+    $q$UPDATE leads SET original_inquiry = '{"x":1}'::jsonb$q$,
+    '42501');
+SELECT pg_temp.expect_error('delete a lead',
+    $q$DELETE FROM leads WHERE id = 'e3000000-0000-4000-8000-0000000000c3'$q$,
+    '42501');
+SELECT pg_temp.expect_error('delete every lead',
+    $q$DELETE FROM leads$q$,
+    '42501');
+
+DO $t$
+BEGIN
+    IF (SELECT original_inquiry FROM leads WHERE id = 'e3000000-0000-4000-8000-0000000000c1')
+       IS DISTINCT FROM '{"prospectName":"E3 Prospect","email":"p1@example.invalid","service":"boundary"}'::jsonb THEN
+        RAISE EXCEPTION 'the original inquiry changed through edits of other columns';
+    END IF;
+    IF (SELECT count(*) FROM leads WHERE id IN ('e3000000-0000-4000-8000-0000000000c1',
+        'e3000000-0000-4000-8000-0000000000c2', 'e3000000-0000-4000-8000-0000000000c3')) <> 3 THEN
+        RAISE EXCEPTION 'a denied delete removed a lead';
+    END IF;
 END
 $t$;
 
 -- Identity and scope: unique id, existing office, owner a member of that office.
 SELECT pg_temp.expect_error('duplicate lead id',
-    $q$INSERT INTO leads (created_at, id, office_id, prospect_name, service, priority, status) VALUES
-       (now(), 'e3000000-0000-4000-8000-0000000000c1', 'e3000000-0000-4000-8000-00000000000a', 'Dup', 'boundary', 'normal', 'needs_details')$q$,
+    $q$INSERT INTO leads (created_at, original_inquiry, id, office_id, prospect_name, email, service, priority, status) VALUES
+       (now(), '{"prospectName":"Dup"}'::jsonb, 'e3000000-0000-4000-8000-0000000000c1',
+        'e3000000-0000-4000-8000-00000000000a', 'Dup', 'd@example.invalid', 'boundary', 'normal', 'needs_details')$q$,
     '23505');
 SELECT pg_temp.expect_error('unknown office',
-    $q$INSERT INTO leads (created_at, id, office_id, prospect_name, service, priority, status) VALUES
-       (now(), 'e3000000-0000-4000-8000-0000000000c9', 'e3000000-0000-4000-8000-0000000000ff', 'Lost', 'boundary', 'normal', 'needs_details')$q$,
+    $q$INSERT INTO leads (created_at, original_inquiry, id, office_id, prospect_name, email, service, priority, status) VALUES
+       (now(), '{"prospectName":"Lost"}'::jsonb, 'e3000000-0000-4000-8000-0000000000c9',
+        'e3000000-0000-4000-8000-0000000000ff', 'Lost', 'l@example.invalid', 'boundary', 'normal', 'needs_details')$q$,
     '23503');
 SELECT pg_temp.expect_error('owner from another office on update',
     $q$UPDATE leads SET owner_id = 'e3000000-0000-4000-8000-0000000000b2' WHERE id = 'e3000000-0000-4000-8000-0000000000c1'$q$,
     '23503');
 SELECT pg_temp.expect_error('owner from another office on insert',
-    $q$INSERT INTO leads (created_at, id, office_id, owner_id, prospect_name, service, priority, status) VALUES
-       (now(), 'e3000000-0000-4000-8000-0000000000c8', 'e3000000-0000-4000-8000-00000000000a',
-        'e3000000-0000-4000-8000-0000000000b2', 'X', 'boundary', 'normal', 'needs_details')$q$,
+    $q$INSERT INTO leads (created_at, original_inquiry, id, office_id, owner_id, prospect_name, email, service, priority, status) VALUES
+       (now(), '{"prospectName":"X"}'::jsonb, 'e3000000-0000-4000-8000-0000000000c8',
+        'e3000000-0000-4000-8000-00000000000a', 'e3000000-0000-4000-8000-0000000000b2',
+        'X', 'x@example.invalid', 'boundary', 'normal', 'needs_details')$q$,
     '23503');
 SELECT pg_temp.expect_error('nonexistent owner',
     $q$UPDATE leads SET owner_id = 'e3000000-0000-4000-8000-0000000000fe' WHERE id = 'e3000000-0000-4000-8000-0000000000c1'$q$,
@@ -236,24 +323,75 @@ SELECT pg_temp.expect_error('estimated fee with thirteen whole digits',
     $q$UPDATE leads SET estimated_fee = 1000000000000.00 WHERE id = 'e3000000-0000-4000-8000-0000000000c1'$q$,
     '22003');
 
--- Follow-ups append dated attempts under a lead; duplicates of an instant are allowed.
-INSERT INTO followups (id, lead_id, staff_id, happened_at, channel, outcome, note) VALUES
+-- Follow-ups append dated attempts under a lead; duplicates of an instant are
+-- allowed. An attempt may carry the replacement reminder or leave it empty.
+INSERT INTO followups (id, lead_id, staff_id, happened_at, channel, outcome, note, next_followup_at) VALUES
     ('e3000000-0000-4000-8000-0000000000d1', 'e3000000-0000-4000-8000-0000000000c1',
-     'e3000000-0000-4000-8000-0000000000a2', timestamptz '2026-01-20 14:30:00-05', 'phone', 'left voicemail', NULL),
+     'e3000000-0000-4000-8000-0000000000a2', timestamptz '2026-01-20 14:30:00-05', 'phone', 'left voicemail', NULL, NULL),
     ('e3000000-0000-4000-8000-0000000000d2', 'e3000000-0000-4000-8000-0000000000c1',
-     'e3000000-0000-4000-8000-0000000000a2', timestamptz '2026-01-20 14:30:00-05', 'email', 'asked for a quote', 'note');
+     'e3000000-0000-4000-8000-0000000000a2', timestamptz '2026-01-20 14:30:00-05', 'email', 'asked for a quote', 'note',
+     timestamptz '2026-02-03 10:00:00-05');
 
 DO $t$
 DECLARE
     col text;
 BEGIN
+    -- Required columns reject NULL on INSERT (attempts cannot be updated).
     FOREACH col IN ARRAY ARRAY['id', 'lead_id', 'staff_id', 'happened_at', 'channel', 'outcome']
     LOOP
         PERFORM pg_temp.expect_error('null followup ' || col,
-            format('UPDATE followups SET %I = NULL WHERE id = %L', col, 'e3000000-0000-4000-8000-0000000000d1'), '23502');
+            format($f$INSERT INTO followups (id, lead_id, staff_id, happened_at, channel, outcome) VALUES (
+                CASE WHEN %1$L = 'id' THEN NULL ELSE 'e3000000-0000-4000-8000-0000000000d5'::uuid END,
+                CASE WHEN %1$L = 'lead_id' THEN NULL ELSE 'e3000000-0000-4000-8000-0000000000c1'::uuid END,
+                CASE WHEN %1$L = 'staff_id' THEN NULL ELSE 'e3000000-0000-4000-8000-0000000000a2'::uuid END,
+                CASE WHEN %1$L = 'happened_at' THEN NULL ELSE now() END,
+                CASE WHEN %1$L = 'channel' THEN NULL ELSE 'phone' END,
+                CASE WHEN %1$L = 'outcome' THEN NULL ELSE 'x' END)$f$, col),
+            '23502');
     END LOOP;
     IF (SELECT count(*) FROM followups WHERE lead_id = 'e3000000-0000-4000-8000-0000000000c1') <> 2 THEN
         RAISE EXCEPTION 'two attempts on the same lead and instant must both be kept';
+    END IF;
+    IF (SELECT next_followup_at FROM followups WHERE id = 'e3000000-0000-4000-8000-0000000000d1') IS NOT NULL
+       OR (SELECT next_followup_at FROM followups WHERE id = 'e3000000-0000-4000-8000-0000000000d2')
+          IS DISTINCT FROM timestamptz '2026-02-03 10:00:00-05' THEN
+        RAISE EXCEPTION 'an attempt must keep its own next_followup_at, or none';
+    END IF;
+END
+$t$;
+
+-- Follow-ups are immutable: every update and delete is denied.
+DO $t$
+DECLARE
+    col text;
+    val text;
+BEGIN
+    FOR col, val IN
+        SELECT * FROM (VALUES
+            ('id', quote_literal('e3000000-0000-4000-8000-0000000000d6')),
+            ('lead_id', quote_literal('e3000000-0000-4000-8000-0000000000c2')),
+            ('staff_id', quote_literal('e3000000-0000-4000-8000-0000000000b2')),
+            ('happened_at', 'now()'),
+            ('channel', quote_literal('changed')),
+            ('outcome', quote_literal('changed')),
+            ('note', quote_literal('changed')),
+            ('next_followup_at', 'now()'),
+            ('note', 'NULL'),
+            ('next_followup_at', 'NULL')
+        ) AS v(c, x)
+    LOOP
+        PERFORM pg_temp.expect_error('update followup ' || col || ' to ' || val,
+            format('UPDATE followups SET %I = %s WHERE id = %L', col, val, 'e3000000-0000-4000-8000-0000000000d1'), '42501');
+    END LOOP;
+    PERFORM pg_temp.expect_error('update every followup',
+        $q$UPDATE followups SET note = 'bulk'$q$, '42501');
+    PERFORM pg_temp.expect_error('delete a followup',
+        $q$DELETE FROM followups WHERE id = 'e3000000-0000-4000-8000-0000000000d1'$q$, '42501');
+    PERFORM pg_temp.expect_error('delete every followup',
+        $q$DELETE FROM followups$q$, '42501');
+    IF (SELECT count(*) FROM followups) <> 2
+       OR (SELECT channel FROM followups WHERE id = 'e3000000-0000-4000-8000-0000000000d1') <> 'phone' THEN
+        RAISE EXCEPTION 'a denied followup mutation changed data';
     END IF;
 END
 $t$;
@@ -275,7 +413,7 @@ SELECT pg_temp.expect_error('followup by a missing staff member',
     '23503');
 SELECT pg_temp.expect_error('delete a lead that has attempts',
     $q$DELETE FROM leads WHERE id = 'e3000000-0000-4000-8000-0000000000c1'$q$,
-    '23503');
+    '42501');
 
 -- Conversion link: a nullable unique projects.lead_id within the lead's office.
 -- Direct jobs have no lead; a lead converts to at most one project.
@@ -310,7 +448,7 @@ SELECT pg_temp.expect_error('project linked to a missing lead',
     '23503');
 SELECT pg_temp.expect_error('delete a converted lead',
     $q$DELETE FROM leads WHERE id = 'e3000000-0000-4000-8000-0000000000c2'$q$,
-    '23503');
+    '42501');
 SELECT pg_temp.expect_error('relink a project to a second lead holding a project',
     $q$UPDATE projects SET lead_id = 'e3000000-0000-4000-8000-0000000000c2' WHERE id = 'e3000000-0000-4000-8000-0000000000e1'$q$,
     '23505');
@@ -397,8 +535,8 @@ while read -r created; do
 done < <(grep -E -i '^[[:space:]]*CREATE[[:space:]]+(OR[[:space:]]+REPLACE[[:space:]]+)?(FUNCTION|PROCEDURE|TRIGGER|TABLE|VIEW)' "$work/code.sql" || true)
 
 for literal in \
-    leads followups lead_id estimated_fee next_followup_at \
-    "'23502'" "'23503'" "'23505'" "'22003'" \
+    leads followups lead_id estimated_fee next_followup_at original_inquiry \
+    "'23502'" "'23503'" "'23505'" "'23514'" "'22003'" "'42501'" \
     999999999999.99 1000000000000.00 'RAISE EXCEPTION'; do
     grep -qF -- "$literal" "$work/code.sql" || fail "SQL lacks expected content: $literal"
 done
