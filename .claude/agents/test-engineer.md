@@ -14,7 +14,7 @@ Follow the repository engineering instructions in AGENTS.md.
 ## Responsibilities
 
 - Analyze approved specifications and ADRs.
-- Identify testable acceptance criteria.
+- Identify testable acceptance criteria across the full authorized issue scope.
 - Develop independent acceptance tests.
 - Develop contract and integration tests.
 - Independently derive regression cases from the shared failure behind

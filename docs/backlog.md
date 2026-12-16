@@ -75,8 +75,10 @@ keep unsafe cross-module transitions unavailable. Neither E10 nor E11 blocks unr
 For each item, freeze approved criteria, obtain Claude's independent tests,
 verify expected failures, then implement, run deterministic checks and review
 the committed revision under the [quality contract](quality-gates.md). Record
-test IDs, revision, result, finding dispositions and re-review. Keep the item
-open on unavailable evidence. Release or merge requires separate authorization.
+test IDs, revision, result, finding dispositions and re-review. Follow
+[issue-driven delivery](../AGENTS.md#issue-driven-delivery) for publication
+and reconciliation. Keep unverified work open. Release or merge requires
+separate authorization.
 
 After employee readiness, rediscover phase 2 against the [portal evidence](legacy.md).
 Specify customer identity, membership, release controls and consent before

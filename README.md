@@ -30,6 +30,11 @@ each proposed commit on the trusted host as described in the
 [development guide](docs/development.md). If signing or verification is
 unavailable, leave work pending. Never bypass signing.
 
+Follow [issue-driven delivery](AGENTS.md#issue-driven-delivery). Keep
+progress on the assigned branch, issue and Project. Open a PR only for
+complete, authorized issue scope and use a closing keyword for each issue
+it delivers. Continue independent work while awaiting merge.
+
 ## Continuous integration
 
 [Verify](.github/workflows/verify.yml) runs on pull requests and main.
