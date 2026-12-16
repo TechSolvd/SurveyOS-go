@@ -36,7 +36,7 @@ The browser can request only a fixed return to the home page.
 For a synthetic environment, apply all Goose migrations as the schema
 owner. Create a dedicated non-owner login without inherited roles or elevated
 attributes. Apply `psql -X -v runtime=surveyos_runtime -f db/runtime.sql` as
-owner, substituting the login name. Reapply these grants after applying the E2 or E3 migrations before serving traffic. Use the [operator guide](../db/operator/README.md)
+owner, substituting the login name. Reapply these grants after applying the work, document or lead migrations before serving traffic. Use the [operator guide](../db/operator/README.md)
 for reviewed enrollment and revocation. Keep the operator separate.
 
 Build with `go build ./cmd/surveyos` and `npm --prefix web run build`.
@@ -222,3 +222,9 @@ journey checks the conversion URL and office command share one receipt.
 The tests use isolated synthetic databases. `just test-acceptance` checks
 the command envelopes offline. The Chromium suite intercepts HTTP calls
 at desktop and mobile widths.
+
+
+The integration runner tests a clean installation, then migrates to version 7,
+seeds a direct project and private document, upgrades to version 8 and checks
+their links, checksum, availability and storage location. It resets the database
+and reapplies the full migration history. See [database upgrades](database.md#upgrading-from-private-documents-to-leads).

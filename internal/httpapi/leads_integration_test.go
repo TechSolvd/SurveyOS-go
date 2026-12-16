@@ -122,6 +122,15 @@ func TestLeadJourney(t *testing.T) {
 	if detail.Job.LeadId == nil || detail.Job.LeadId.String() != l.ID || detail.Job.Stage != "quote" || !strings.HasPrefix(detail.Job.JobNumber, "P-") || detail.Job.SiteAddress != "Lot 1" {
 		t.Fatal(detail)
 	}
+	// A converted quote uses the same category permissions as a direct project.
+	documents := "/api/v1/offices/" + office + "/projects/" + p.ID + "/documents/"
+	var history DocumentHistory
+	cal.get(t, documents+"proposal", 200, &history)
+	if history.Versions == nil || len(history.Versions) != 0 || detail.DocumentVersionCount == nil || *detail.DocumentVersionCount != 0 {
+		t.Fatal("expected empty document history on the new quote")
+	}
+	ada.get(t, documents+"proposal", 403, nil)
+	cal.get(t, documents+"billing", 403, nil)
 	var terminal LeadPage
 	cal.get(t, queue+"&queue=terminal", 200, &terminal)
 	if len(terminal.Rows) != 1 {

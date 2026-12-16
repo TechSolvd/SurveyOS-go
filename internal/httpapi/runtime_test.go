@@ -77,6 +77,7 @@ func loginRuntime(t *testing.T, pool *pgxpool.Pool, subject string) *runtimeBrow
 	if err != nil {
 		t.Fatal(err)
 	}
+	h.UseDocuments(pool)
 	server.Config.Handler = h
 	server.StartTLS()
 	client := server.Client()

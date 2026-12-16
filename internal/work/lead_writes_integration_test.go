@@ -210,3 +210,29 @@ func TestLeadExistingClient(t *testing.T) {
 	f.check("SELECT count(*)=2 FROM audit_events WHERE request_id=$1", convert.RequestID)
 	f.check("SELECT count(*)=3 FROM clients")
 }
+
+func TestLeadConversionRetry(t *testing.T) {
+	f := setupCommands(t)
+	lead := qualifiedLead(f)
+	// Sequence increments survive rollback. Fail the first two attempts at the
+	// final write, after all business data and audit events have been written.
+	f.exec(`CREATE SEQUENCE conversion_attempt;
+ CREATE FUNCTION retry_conversion() RETURNS trigger LANGUAGE plpgsql AS $$
+ BEGIN
+   CASE nextval('conversion_attempt')
+     WHEN 1 THEN RAISE serialization_failure;
+     WHEN 2 THEN RAISE deadlock_detected;
+     ELSE RETURN NEW;
+   END CASE;
+ END $$;
+ CREATE TRIGGER retry_conversion BEFORE INSERT ON command_receipts
+ FOR EACH ROW WHEN (NEW.operation='lead.convert') EXECUTE FUNCTION retry_conversion()`)
+	convert := workCommand(f.north, "lead.convert", lead, "", Input{Name: "Job", Kind: "person", ClientName: "Client", BillingAddress: "Address"})
+	project := f.run(f.manager, convert, nil)
+	f.check("SELECT last_value=3 FROM conversion_attempt")
+	f.check("SELECT count(*)=1 FROM clients")
+	f.check("SELECT count(*)=1 FROM projects WHERE lead_id=$1 AND id=$2", lead.ID, project.ID)
+	f.check("SELECT count(*)=1 FROM job_allocations")
+	f.check("SELECT count(*)=3 FROM audit_events WHERE request_id=$1", convert.RequestID)
+	f.check("SELECT count(*)=1 FROM command_receipts WHERE operation='lead.convert'")
+}

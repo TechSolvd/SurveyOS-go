@@ -62,6 +62,11 @@ test-integration: check-db
         bash tests/numbering.sh
         bash operator/test.sh
         ./goose -dir migrations reset
+        ./goose -dir migrations up-to 7
+        psql -X -v ON_ERROR_STOP=1 -v seed=1 -U postgres -d surveyos -f tests/lead_upgrade.sql
+        ./goose -dir migrations up
+        psql -X -v ON_ERROR_STOP=1 -v seed=0 -U postgres -d surveyos -f tests/lead_upgrade.sql
+        ./goose -dir migrations reset
         ./goose -dir migrations up
         psql -X -v ON_ERROR_STOP=1 -U postgres -d surveyos -f tests/access.sql
     '

@@ -77,7 +77,9 @@ test("a coordinator records an inquiry, qualifies it and converts with a new cli
     }
     if (path === "/api/v1/projects/" + projectId)
       return json({
+        documentVersionCount: 0,
         job: {
+          leadId: id,
           id: projectId,
           jobNumber: "P-260001",
           name: "Survey Lot A",
@@ -148,6 +150,7 @@ test("a coordinator records an inquiry, qualifies it and converts with a new cli
   await fit();
   await button("Create quote").press("Enter");
   await expect(page.getByRole("heading", { name: "Survey Lot A" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Private documents · 0 versions" })).toBeVisible();
   await page.getByRole("button", { name: /Back to results/ }).click();
   await expect(page.getByText("No leads on this page.")).toBeVisible();
   await button("Terminal").click();

@@ -26,9 +26,9 @@ import (
 
 	"github.com/TechSolvd/SurveyOS-go/internal/access/authtest"
 	"github.com/TechSolvd/SurveyOS-go/internal/access/postgres"
+	"github.com/TechSolvd/SurveyOS-go/internal/command"
 	"github.com/TechSolvd/SurveyOS-go/internal/storage"
 	"github.com/TechSolvd/SurveyOS-go/internal/vault"
-	"github.com/TechSolvd/SurveyOS-go/internal/work"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/stretchr/testify/require"
@@ -133,7 +133,7 @@ func TestDocumentHTTP(t *testing.T) {
  SELECT $2,$1,id,allocate_job_number(false),'Site','Test','Example' FROM client`, office, project)
 	t.Setenv("SURVEYOS_STORAGE_ROOT", t.TempDir())
 	sessions, store := postgres.NewSessions(pool), postgres.New(pool)
-	h, err := New(origin, authtest.Provider{}, sessions, sessions, store, store, &work.Store{Pool: pool})
+	h, err := New(origin, authtest.Provider{}, sessions, sessions, store, store, command.New(pool))
 	require.NoError(t, err)
 	h.UseDocuments(pool)
 
