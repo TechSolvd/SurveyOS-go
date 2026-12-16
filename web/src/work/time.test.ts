@@ -26,3 +26,14 @@ it("handles intermediate years during keyboard entry", () => {
   }
   expect(possibleInstants("10000-12-16T10:00", "America/New_York")).toEqual([]);
 });
+
+it("round-trips nonzero seconds and preserves unchanged fractional seconds", () => {
+  const zone = "America/New_York";
+  const local = "2026-01-05T10:00:37";
+  const original = "2026-01-05T15:00:37.123456Z";
+  expect(possibleInstants(local, zone)).toEqual(["2026-01-05T15:00:37.000Z"]);
+  expect(dueInstant(local, zone, original)).toBe(original);
+  const second = "2026-11-01T06:30:37.000Z";
+  expect(possibleInstants("2026-11-01T01:30:37", zone)[1]).toBe(second);
+  expect(dueInstant("2026-11-01T01:30:37", zone, second)).toBe(second);
+});

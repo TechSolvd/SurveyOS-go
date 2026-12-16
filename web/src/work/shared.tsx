@@ -1,4 +1,12 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import {
   runCommand,
@@ -111,6 +119,13 @@ export function useWrite(done: (result: WorkResult) => void) {
   function fingerprint({ action, body }: Pick<Submission, "action" | "body">) {
     return JSON.stringify([office.id, action, body]);
   }
+  const mounted = useRef(false);
+  useLayoutEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   const [pause, setPause] = useState(0);
   useEffect(() => {
     if (!pause) return;
@@ -155,10 +170,14 @@ export function useWrite(done: (result: WorkResult) => void) {
       )
         // Conversion removes the source row. Keep its editor mounted until
         // the success callback opens the new quote. Returning to the queue
-        // fetches a fresh page.
+        // fetches a fresh page. If the user already left the editor,
+        // refresh whichever view is now active.
         await client.invalidateQueries({
           queryKey: prefix(context),
-          refetchType: action === "lead.convert" && response.status === 201 ? "none" : "active",
+          refetchType:
+            mounted.current && action === "lead.convert" && response.status === 201
+              ? "none"
+              : "active",
         });
     },
   });

@@ -369,6 +369,32 @@ it("converts a qualified lead once and opens the returned quote after a retry", 
   });
   expect(read.mock.calls[5]).toEqual(read.mock.calls[4]);
 });
+it("refreshes the active queue when a conversion finishes after navigation", async () => {
+  const read = start(coordinator, home, queue, { rows: [record] }, home, queue, {
+    ...queue,
+    total: 0,
+    rows: [],
+  });
+  await click(/^leads$/i);
+  await click(/^convert lead$/i);
+  fireEvent.click(await screen.findByLabelText(/Marker/));
+  fireEvent.change(screen.getByLabelText("Job name"), { target: { value: job.name } });
+  fireEvent.change(screen.getByLabelText("Number format"), { target: { value: "direct" } });
+  let finish!: (value: Response) => void;
+  const pending = new Promise<Response>((resolve) => {
+    finish = resolve;
+  });
+  read.mockImplementationOnce(() => pending);
+  await click(/^create quote$/i);
+  await screen.findByText("Saving…");
+  await click(/^jobs$/i);
+  await screen.findByText(job.name);
+  await click(/^leads$/i);
+  await screen.findByRole("button", { name: /^convert lead$/i });
+  finish(Response.json({ id: job.id, version: 1 }, { status: 201 }));
+  await screen.findByText("No leads on this page.");
+});
+
 it("presents lost leads as read-only except archive and retains attempt history", async () => {
   const lost = {
     ...lead,
