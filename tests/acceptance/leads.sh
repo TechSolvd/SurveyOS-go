@@ -295,12 +295,12 @@ $t$;
 -- Identity and scope: unique id, existing office, owner a member of that office.
 SELECT pg_temp.expect_error('duplicate lead id',
     $q$INSERT INTO leads (created_at, original_inquiry, id, office_id, prospect_name, email, service, priority, status) VALUES
-       (now(), '{"prospectName":"Dup"}'::jsonb, 'e3000000-0000-4000-8000-0000000000c1',
+       (now(), '{"prospectName":"Dup","email":"d@example.invalid","service":"boundary"}'::jsonb, 'e3000000-0000-4000-8000-0000000000c1',
         'e3000000-0000-4000-8000-00000000000a', 'Dup', 'd@example.invalid', 'boundary', 'normal', 'needs_details')$q$,
     '23505');
 SELECT pg_temp.expect_error('unknown office',
     $q$INSERT INTO leads (created_at, original_inquiry, id, office_id, prospect_name, email, service, priority, status) VALUES
-       (now(), '{"prospectName":"Lost"}'::jsonb, 'e3000000-0000-4000-8000-0000000000c9',
+       (now(), '{"prospectName":"Lost","email":"l@example.invalid","service":"boundary"}'::jsonb, 'e3000000-0000-4000-8000-0000000000c9',
         'e3000000-0000-4000-8000-0000000000ff', 'Lost', 'l@example.invalid', 'boundary', 'normal', 'needs_details')$q$,
     '23503');
 SELECT pg_temp.expect_error('owner from another office on update',
@@ -308,7 +308,7 @@ SELECT pg_temp.expect_error('owner from another office on update',
     '23503');
 SELECT pg_temp.expect_error('owner from another office on insert',
     $q$INSERT INTO leads (created_at, original_inquiry, id, office_id, owner_id, prospect_name, email, service, priority, status) VALUES
-       (now(), '{"prospectName":"X"}'::jsonb, 'e3000000-0000-4000-8000-0000000000c8',
+       (now(), '{"prospectName":"X","email":"x@example.invalid","service":"boundary"}'::jsonb, 'e3000000-0000-4000-8000-0000000000c8',
         'e3000000-0000-4000-8000-00000000000a', 'e3000000-0000-4000-8000-0000000000b2',
         'X', 'x@example.invalid', 'boundary', 'normal', 'needs_details')$q$,
     '23503');
@@ -840,6 +840,9 @@ func lcAccepts(t *testing.T, s lcSpec, body string, members []lcField) work.Comm
 		case string:
 			if x != "" {
 				want = append(want, x)
+				if keyed[f.key] != x {
+					t.Fatalf("%s decoded member %q as %v, want %q", s.action, f.key, keyed[f.key], x)
+				}
 			}
 		case bool:
 			if f.key != "proposal" {
