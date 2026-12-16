@@ -602,3 +602,39 @@ it("withholds retry if storage access was revoked while settings were closed", a
   expect(screen.queryByText("Retry")).toBeNull();
   expect(fetch.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(1);
 });
+
+it("discards a stale first read still in flight when the original command succeeds", async () => {
+  const initial = { ...storage, backends: [source] };
+  const { fetch } = start([
+    { ...employee, storageAdmin: true },
+    initial,
+    { ...initial, version: 6, backends: [{ ...source, name: "Updated" }] },
+  ]);
+  await click("Manage storage");
+  await screen.findByText("Archive");
+  let commit!: (response: Response) => void;
+  let stale!: (response: Response) => void;
+  fetch.mockImplementationOnce(
+    () =>
+      new Promise<Response>((resolve) => {
+        commit = resolve;
+      }),
+  );
+  fetch.mockImplementationOnce(
+    () =>
+      new Promise<Response>((resolve) => {
+        stale = resolve;
+      }),
+  );
+  await click("Check connection");
+  await screen.findByText("Saving…");
+  await click("Close settings");
+  await click("Manage storage");
+  await screen.findByText("Loading…");
+  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(4));
+  commit(Response.json({ id: source.id, version: 6 }));
+  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(5));
+  stale(Response.json(initial));
+  await screen.findByText("Updated");
+  expect(screen.queryByText("Archive")).toBeNull();
+});

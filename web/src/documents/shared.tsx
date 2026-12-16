@@ -84,6 +84,12 @@ function useCommand(
     return () => clearTimeout(timer);
   }, [wait]);
 
+  async function refresh(prefix: string[]) {
+    // Invalidation alone can reuse an initial read started before commit.
+    await client.cancelQueries({ queryKey: prefix });
+    await client.invalidateQueries({ queryKey: prefix });
+  }
+
   async function issue(attempt: Pending) {
     update(key, attempt);
     let code: number;
@@ -120,9 +126,8 @@ function useCommand(
       setStatus(code);
       if (code < 300) resetPage?.();
     }
-    if (code < 300 && related) void client.invalidateQueries({ queryKey: related });
-    if (code < 300 || code === 409 || code === 412 || !mounted.current)
-      void client.invalidateQueries({ queryKey });
+    if (code < 300 && related) void refresh(related);
+    if (code < 300 || code === 409 || code === 412 || !mounted.current) void refresh(queryKey);
   }
   return {
     submit(version, command, done) {
