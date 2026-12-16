@@ -334,6 +334,14 @@ it("opens the due queue and records a dated attempt with no new reminder", async
     input: { channel: "Phone", outcome: "Reached", happenedAt: "2026-01-05T15:00:00.000Z" },
   });
 });
+it("bounds the initial client search without splitting a UTF-8 character", async () => {
+  const company = "界".repeat(70);
+  start(coordinator, home, { ...queue, rows: [{ ...lead, company }] }, { rows: [] });
+  await click(/^leads$/i);
+  await click(/^convert lead$/i);
+  expect(screen.getByDisplayValue("界".repeat(66))).toBeTruthy();
+});
+
 it("converts a qualified lead once and opens the returned quote after a retry", async () => {
   const read = start(
     coordinator,

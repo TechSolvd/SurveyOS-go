@@ -99,6 +99,7 @@ test("a coordinator records an inquiry, qualifies it and converts with a new cli
     expect(req.headers()["x-csrf-token"]).toBe("fixture");
     expect(req.headers()["idempotency-key"]).toMatch(/^[a-f0-9-]{36}$/);
     const action = path.split("/").at(-1)!;
+    expect(path).toBe(`/api/v1/offices/${officeId}/commands/${action}`);
     actions.push(action);
     if (action === "lead.create") {
       expect(req.headers()["if-match"]).toBeUndefined();

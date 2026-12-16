@@ -73,8 +73,13 @@ func TestLeadConversionRollback(t *testing.T) {
 	convert := workCommand(f.north, "lead.convert", lead, "", Input{Name: "Job", Kind: "person", ClientName: "Client", BillingAddress: "Address", Proposal: true})
 	// Inject faults after client creation, after number reservation, and after
 	// all writes including the final success audit, before commit.
-	for _, table := range []string{"projects", "project_history", "command_receipts"} {
-		f.exec("ALTER TABLE " + table + " ADD CONSTRAINT reject_conversion CHECK(false) NOT VALID")
+	for _, fault := range []struct{ table, allow string }{
+		{"clients", "false"}, {"annual_job_counters", "false"}, {"job_allocations", "false"},
+		{"project_identifiers", "false"}, {"projects", "false"}, {"project_history", "false"},
+		{"leads", "status <> 'converted'"}, {"audit_events", "action <> 'lead.convert'"}, {"command_receipts", "false"},
+	} {
+		table := fault.table
+		f.exec("ALTER TABLE " + table + " ADD CONSTRAINT reject_conversion CHECK(" + fault.allow + ") NOT VALID")
 		if _, err := f.store.Execute(f.ctx, f.manager, convert); err == nil {
 			t.Fatalf("fault ignored on %s", table)
 		}

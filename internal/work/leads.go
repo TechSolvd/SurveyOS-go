@@ -177,7 +177,23 @@ func (s *Store) Leads(ctx context.Context, hash [32]byte, f Filter) (LeadPage, e
  WHERE a.lead_id=l.id),'[]'::jsonb)
  FROM leads l LEFT JOIN staff o ON o.id=l.owner_id
  LEFT JOIN projects p ON p.office_id=l.office_id AND p.lead_id=l.id`+where+leadOrder+" LIMIT @pageSize", args)
-		if err == nil && len(page.Rows) > pageSize {
+		if err != nil {
+			return err
+		}
+		// RFC3339 cannot preserve historical local offsets with seconds.
+		// Keep exact instants in the response and in the signed sort key.
+		page.AsOf = page.AsOf.UTC()
+		for i := range page.Rows {
+			l := &page.Rows[i]
+			l.CreatedAt = l.CreatedAt.UTC()
+			if l.NextFollowupAt != nil {
+				*l.NextFollowupAt = l.NextFollowupAt.UTC()
+			}
+			if l.ArchivedAt != nil {
+				*l.ArchivedAt = l.ArchivedAt.UTC()
+			}
+		}
+		if len(page.Rows) > pageSize {
 			page.Rows = page.Rows[:pageSize]
 			last := page.Rows[pageSize-1]
 			next := leadCursor{ID: last.ID, Priority: last.Priority, Due: last.NextFollowupAt}

@@ -245,7 +245,12 @@ export function Attempt({ lead, close }: Props) {
 
 export function Convert({ lead, close }: Props) {
   const { office, open } = useOffice();
-  const [q, set] = useState(lead.company ?? lead.prospectName);
+  const [q, set] = useState(() => {
+    const name = lead.company ?? lead.prospectName;
+    // Directory search is limited to 200 UTF-8 bytes.
+    const { read } = new TextEncoder().encodeInto(name, new Uint8Array(200));
+    return name.slice(0, read);
+  });
   const [choice, choose] = useState("");
   const page = usePage();
   const params = { officeId: office.id, q: q || undefined, cursor: page.cursor };

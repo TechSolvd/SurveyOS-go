@@ -48,6 +48,9 @@ func TestLeadInputs(t *testing.T) {
 		workCommand(office, "lead.convert", lead, "", Input{Name: "Job", ClientName: "Person", Kind: "person"}),
 		workCommand(office, "lead.convert", lead, "", Input{Name: "Job", ClientID: uuid.NewString(), ClientName: "Person", Kind: "person", BillingAddress: "Address"}),
 	} {
+		if !validTarget(c) {
+			t.Fatalf("fixture has invalid target for %s", c.Action)
+		}
 		if _, err := commandDigest(c); err != access.ErrInvalid {
 			t.Errorf("accepted %s %+v", c.Action, c.Input)
 		}
