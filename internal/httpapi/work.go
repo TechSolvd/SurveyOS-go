@@ -205,10 +205,12 @@ func decodeCommand(action string, body []byte) (work.Command, error) {
 	if err != nil {
 		return work.Command{}, err
 	}
-	if strings.HasPrefix(action, "lead.") {
-		// Empty UUID or client fields cannot silently change the selection.
-		for key, raw := range inputs {
-			if key != "proposal" && string(raw) == `""` {
+	// A conversion accepts exactly one complete client shape. Check
+	// presence before binding, since empty and omitted strings decode alike.
+	if action == "lead.convert" {
+		existing := inputs["clientId"] != nil
+		for _, field := range []string{"kind", "clientName", "billingAddress"} {
+			if (inputs[field] != nil) == existing {
 				return work.Command{}, access.ErrInvalid
 			}
 		}
