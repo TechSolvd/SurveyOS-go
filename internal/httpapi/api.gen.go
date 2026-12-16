@@ -4,6 +4,7 @@
 package httpapi
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -88,12 +89,7 @@ type Contact struct {
 
 // ConversionInput defines model for ConversionInput.
 type ConversionInput struct {
-	BillingAddress *string             `json:"billingAddress,omitempty"`
-	ClientId       *openapi_types.UUID `json:"clientId,omitempty"`
-	ClientName     *string             `json:"clientName,omitempty"`
-	Kind           *string             `json:"kind,omitempty"`
-	Name           string              `json:"name"`
-	Proposal       bool                `json:"proposal"`
+	union json.RawMessage
 }
 
 // Dashboard defines model for Dashboard.
@@ -118,6 +114,13 @@ type Employee struct {
 	Offices     []Office            `json:"offices"`
 	StaffId     *openapi_types.UUID `json:"staffId,omitempty"`
 	UserId      openapi_types.UUID  `json:"userId"`
+}
+
+// ExistingClientConversion defines model for ExistingClientConversion.
+type ExistingClientConversion struct {
+	ClientId openapi_types.UUID `json:"clientId"`
+	Name     string             `json:"name"`
+	Proposal bool               `json:"proposal"`
 }
 
 // Failure defines model for Failure.
@@ -229,6 +232,15 @@ type Member struct {
 	Roles   []string           `json:"roles"`
 	StaffId openapi_types.UUID `json:"staffId"`
 	Version int64              `json:"version"`
+}
+
+// NewClientConversion defines model for NewClientConversion.
+type NewClientConversion struct {
+	BillingAddress string `json:"billingAddress"`
+	ClientName     string `json:"clientName"`
+	Kind           string `json:"kind"`
+	Name           string `json:"name"`
+	Proposal       bool   `json:"proposal"`
 }
 
 // Office defines model for Office.
@@ -425,6 +437,68 @@ type RunCommandJSONRequestBody = WorkCommand
 
 // ChangeRolesJSONRequestBody defines body for ChangeRoles for application/json ContentType.
 type ChangeRolesJSONRequestBody = RoleChange
+
+// AsExistingClientConversion returns the union data inside the ConversionInput as a ExistingClientConversion
+func (t ConversionInput) AsExistingClientConversion() (ExistingClientConversion, error) {
+	var body ExistingClientConversion
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromExistingClientConversion overwrites any union data inside the ConversionInput as the provided ExistingClientConversion
+func (t *ConversionInput) FromExistingClientConversion(v ExistingClientConversion) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeExistingClientConversion performs a merge with any union data inside the ConversionInput, using the provided ExistingClientConversion
+func (t *ConversionInput) MergeExistingClientConversion(v ExistingClientConversion) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsNewClientConversion returns the union data inside the ConversionInput as a NewClientConversion
+func (t ConversionInput) AsNewClientConversion() (NewClientConversion, error) {
+	var body NewClientConversion
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromNewClientConversion overwrites any union data inside the ConversionInput as the provided NewClientConversion
+func (t *ConversionInput) FromNewClientConversion(v NewClientConversion) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeNewClientConversion performs a merge with any union data inside the ConversionInput, using the provided NewClientConversion
+func (t *ConversionInput) MergeNewClientConversion(v NewClientConversion) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t ConversionInput) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *ConversionInput) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {

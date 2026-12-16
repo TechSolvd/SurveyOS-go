@@ -209,14 +209,21 @@ export interface WorkCommand {
   input: WorkInput;
 }
 
-export interface ConversionInput {
+export interface ExistingClientConversion {
   name: string;
   proposal: boolean;
-  clientId?: string;
-  clientName?: string;
-  kind?: string;
-  billingAddress?: string;
+  clientId: string;
 }
+
+export interface NewClientConversion {
+  name: string;
+  proposal: boolean;
+  clientName: string;
+  kind: string;
+  billingAddress: string;
+}
+
+export type ConversionInput = ExistingClientConversion | NewClientConversion;
 
 export interface Inquiry {
   prospectName: string;

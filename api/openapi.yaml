@@ -737,9 +737,13 @@ components:
         input:
           $ref: '#/components/schemas/WorkInput'
     ConversionInput:
+      oneOf:
+        - $ref: '#/components/schemas/ExistingClientConversion'
+        - $ref: '#/components/schemas/NewClientConversion'
+    ExistingClientConversion:
       type: object
       additionalProperties: false
-      required: [name, proposal]
+      required: [name, proposal, clientId]
       properties:
         name:
           type: string
@@ -748,6 +752,15 @@ components:
         clientId:
           type: string
           format: uuid
+    NewClientConversion:
+      type: object
+      additionalProperties: false
+      required: [name, proposal, kind, clientName, billingAddress]
+      properties:
+        name:
+          type: string
+        proposal:
+          type: boolean
         clientName:
           type: string
         kind:
