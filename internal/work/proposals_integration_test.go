@@ -209,7 +209,7 @@ func TestProposalOfficeMidnight(t *testing.T) {
 			go func() { _, e := store.Execute(f.ctx, f.manager, c); done <- e }()
 			require.Eventually(t, func() bool {
 				var blocked bool
-				e := gate.QueryRow(f.ctx, `SELECT EXISTS(SELECT FROM pg_stat_activity WHERE datname=current_database()
+				e := gate.QueryRow(f.ctx, `SELECT EXISTS(SELECT FROM pg_locks WHERE NOT granted
        AND pg_backend_pid()=ANY(pg_blocking_pids(pid)))`).Scan(&blocked)
 				return e == nil && blocked
 			}, 5*time.Second, 10*time.Millisecond)
