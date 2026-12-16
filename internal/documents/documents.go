@@ -155,7 +155,7 @@ func (s *Store) scoped(ctx context.Context, hash [32]byte, q Query, action strin
 		if !errors.As(err, &pg) {
 			return err
 		}
-		if pg.ConstraintName == "evidence_requires_ready" {
+		if pg.ConstraintName == "evidence_requires_ready" || pg.ConstraintName == "recording_requires_ready" {
 			return access.ErrConflict
 		}
 		if attempt == 2 || ctx.Err() != nil || (pg.Code != "40001" && pg.Code != "40P01") {

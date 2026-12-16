@@ -32,14 +32,15 @@ func validStageChange(from string, in Input) bool {
 
 func (w *writer) transition(ctx context.Context) error {
 	var from string
-	var openTasks bool
+	var openWork bool
 	err := w.tx.QueryRow(ctx, `SELECT stage, EXISTS(SELECT FROM tasks WHERE project_id=p.id AND status IN ('open','in_progress'))
-        FROM projects p WHERE office_id=$1 AND id=$2`, w.OfficeID, w.ID).Scan(&from, &openTasks)
+        OR EXISTS(SELECT FROM schedule_events WHERE project_id=p.id AND status IN ('planned','confirmed'))
+        FROM projects p WHERE office_id=$1 AND id=$2`, w.OfficeID, w.ID).Scan(&from, &openWork)
 	if err != nil {
 		return err
 	}
 	in := w.Input
-	if !validStageChange(from, in) || (openTasks && (in.Stage == "cancelled" || in.Stage == "complete")) {
+	if !validStageChange(from, in) || (openWork && (in.Stage == "cancelled" || in.Stage == "complete")) {
 		return access.ErrConflict
 	}
 	if in.Stage == "cancelled" {

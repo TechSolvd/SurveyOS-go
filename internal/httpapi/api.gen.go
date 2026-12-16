@@ -15,30 +15,75 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for InvoicePaymentStatus.
+const (
+	None    InvoicePaymentStatus = "none"
+	Paid    InvoicePaymentStatus = "paid"
+	Partial InvoicePaymentStatus = "partial"
+	Unpaid  InvoicePaymentStatus = "unpaid"
+)
+
+// Valid indicates whether the value is a known member of the InvoicePaymentStatus enum.
+func (e InvoicePaymentStatus) Valid() bool {
+	switch e {
+	case None:
+		return true
+	case Paid:
+		return true
+	case Partial:
+		return true
+	case Unpaid:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for InvoiceStatus.
+const (
+	InvoiceStatusDraft InvoiceStatus = "draft"
+	InvoiceStatusSent  InvoiceStatus = "sent"
+	InvoiceStatusVoid  InvoiceStatus = "void"
+)
+
+// Valid indicates whether the value is a known member of the InvoiceStatus enum.
+func (e InvoiceStatus) Valid() bool {
+	switch e {
+	case InvoiceStatusDraft:
+		return true
+	case InvoiceStatusSent:
+		return true
+	case InvoiceStatusVoid:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ProposalRevisionStatus.
 const (
-	Accepted   ProposalRevisionStatus = "accepted"
-	Draft      ProposalRevisionStatus = "draft"
-	Expired    ProposalRevisionStatus = "expired"
-	Rejected   ProposalRevisionStatus = "rejected"
-	Sent       ProposalRevisionStatus = "sent"
-	Superseded ProposalRevisionStatus = "superseded"
+	ProposalRevisionStatusAccepted   ProposalRevisionStatus = "accepted"
+	ProposalRevisionStatusDraft      ProposalRevisionStatus = "draft"
+	ProposalRevisionStatusExpired    ProposalRevisionStatus = "expired"
+	ProposalRevisionStatusRejected   ProposalRevisionStatus = "rejected"
+	ProposalRevisionStatusSent       ProposalRevisionStatus = "sent"
+	ProposalRevisionStatusSuperseded ProposalRevisionStatus = "superseded"
 )
 
 // Valid indicates whether the value is a known member of the ProposalRevisionStatus enum.
 func (e ProposalRevisionStatus) Valid() bool {
 	switch e {
-	case Accepted:
+	case ProposalRevisionStatusAccepted:
 		return true
-	case Draft:
+	case ProposalRevisionStatusDraft:
 		return true
-	case Expired:
+	case ProposalRevisionStatusExpired:
 		return true
-	case Rejected:
+	case ProposalRevisionStatusRejected:
 		return true
-	case Sent:
+	case ProposalRevisionStatusSent:
 		return true
-	case Superseded:
+	case ProposalRevisionStatusSuperseded:
 		return true
 	default:
 		return false
@@ -90,6 +135,45 @@ func (e StorageCommandAction) Valid() bool {
 	}
 }
 
+// Defines values for TimeEntryActivity.
+const (
+	TimeAdministration TimeEntryActivity = "administration"
+	TimeClientContact  TimeEntryActivity = "client_contact"
+	TimeDrafting       TimeEntryActivity = "drafting"
+	TimeField          TimeEntryActivity = "field"
+	TimeOther          TimeEntryActivity = "other"
+	TimeResearch       TimeEntryActivity = "research"
+	TimeReview         TimeEntryActivity = "review"
+	TimeRework         TimeEntryActivity = "rework"
+	TimeTravel         TimeEntryActivity = "travel"
+)
+
+// Valid indicates whether the value is a known member of the TimeEntryActivity enum.
+func (e TimeEntryActivity) Valid() bool {
+	switch e {
+	case TimeAdministration:
+		return true
+	case TimeClientContact:
+		return true
+	case TimeDrafting:
+		return true
+	case TimeField:
+		return true
+	case TimeOther:
+		return true
+	case TimeResearch:
+		return true
+	case TimeReview:
+		return true
+	case TimeRework:
+		return true
+	case TimeTravel:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListLeadsParamsQueue.
 const (
 	Archived ListLeadsParamsQueue = "archived"
@@ -114,6 +198,16 @@ func (e ListLeadsParamsQueue) Valid() bool {
 	}
 }
 
+// AreaTotals defines model for AreaTotals.
+type AreaTotals struct {
+	Allowance     *string `json:"allowance,omitempty"`
+	LotPercent    string  `json:"lotPercent"`
+	LotSqft       string  `json:"lotSqft"`
+	RemainingSqft *string `json:"remainingSqft,omitempty"`
+	UsagePercent  *string `json:"usagePercent,omitempty"`
+	UsedSqft      string  `json:"usedSqft"`
+}
+
 // Assigned defines model for Assigned.
 type Assigned struct {
 	DisplayName string             `json:"displayName"`
@@ -133,6 +227,42 @@ type AuditEvent struct {
 	Id         openapi_types.UUID `json:"id"`
 	OccurredAt time.Time          `json:"occurredAt"`
 	Outcome    string             `json:"outcome"`
+}
+
+// BillableEffort defines model for BillableEffort.
+type BillableEffort struct {
+	BillableFieldMinutes int64 `json:"billableFieldMinutes"`
+	BillableMinutes      int64 `json:"billableMinutes"`
+}
+
+// BillingJob defines model for BillingJob.
+type BillingJob struct {
+	Archived       bool               `json:"archived"`
+	BillingAddress string             `json:"billingAddress"`
+	ClientName     string             `json:"clientName"`
+	Id             openapi_types.UUID `json:"id"`
+	JobNumber      string             `json:"jobNumber"`
+	Name           string             `json:"name"`
+	Version        int64              `json:"version"`
+}
+
+// BillingOverview defines model for BillingOverview.
+type BillingOverview struct {
+	Invoices    []Invoice          `json:"invoices"`
+	Jobs        []BillingJob       `json:"jobs"`
+	NextCursor  *string            `json:"nextCursor,omitempty"`
+	Performance BillingPerformance `json:"performance"`
+}
+
+// BillingPerformance defines model for BillingPerformance.
+type BillingPerformance struct {
+	Collected   string `json:"collected"`
+	Contracted  string `json:"contracted"`
+	Decided     int64  `json:"decided"`
+	Issued      string `json:"issued"`
+	OpenQuoted  string `json:"openQuoted"`
+	Outstanding string `json:"outstanding"`
+	Won         int64  `json:"won"`
 }
 
 // ClientPage defines model for ClientPage.
@@ -169,17 +299,22 @@ type ConversionInput struct {
 
 // Dashboard defines model for Dashboard.
 type Dashboard struct {
-	AsOf          time.Time          `json:"asOf"`
-	DueLeadCount  *int               `json:"dueLeadCount,omitempty"`
-	DueNow        *int               `json:"dueNow,omitempty"`
-	LeadReminders *[]LeadReminder    `json:"leadReminders,omitempty"`
-	NextCursor    *string            `json:"nextCursor,omitempty"`
-	OfficeId      openapi_types.UUID `json:"officeId"`
-	Overdue       *int               `json:"overdue,omitempty"`
-	Recent        *[]Job             `json:"recent,omitempty"`
-	Rows          []Job              `json:"rows"`
-	Total         int                `json:"total"`
-	Upcoming      *int               `json:"upcoming,omitempty"`
+	AsOf           time.Time          `json:"asOf"`
+	DueLeadCount   *int               `json:"dueLeadCount,omitempty"`
+	DueNow         *int               `json:"dueNow,omitempty"`
+	HeldCount      *int               `json:"heldCount,omitempty"`
+	LeadReminders  *[]LeadReminder    `json:"leadReminders,omitempty"`
+	NextCursor     *string            `json:"nextCursor,omitempty"`
+	NextVisit      *Visit             `json:"nextVisit,omitempty"`
+	OfficeId       openapi_types.UUID `json:"officeId"`
+	OngoingVisits  *[]Visit           `json:"ongoingVisits,omitempty"`
+	OpenVisits     *int               `json:"openVisits,omitempty"`
+	Overdue        *int               `json:"overdue,omitempty"`
+	PersonalEffort *EffortTotals      `json:"personalEffort,omitempty"`
+	Recent         *[]Job             `json:"recent,omitempty"`
+	Rows           []Job              `json:"rows"`
+	Total          int                `json:"total"`
+	Upcoming       *int               `json:"upcoming,omitempty"`
 }
 
 // DocumentHistory defines model for DocumentHistory.
@@ -209,6 +344,16 @@ type DocumentVersion struct {
 	Size         int64  `json:"size"`
 	State        string `json:"state"`
 	Title        string `json:"title"`
+}
+
+// EffortTotals defines model for EffortTotals.
+type EffortTotals struct {
+	BillableFieldMinutes int64            `json:"billableFieldMinutes"`
+	BillableMinutes      int64            `json:"billableMinutes"`
+	ByActivity           map[string]int64 `json:"byActivity"`
+	FieldMinutes         int64            `json:"fieldMinutes"`
+	TravelMinutes        int64            `json:"travelMinutes"`
+	WorkedMinutes        int64            `json:"workedMinutes"`
 }
 
 // Employee defines model for Employee.
@@ -263,26 +408,99 @@ type Inquiry struct {
 	Source         *string             `json:"source,omitempty"`
 }
 
+// Invoice defines model for Invoice.
+type Invoice struct {
+	Amount        string               `json:"amount"`
+	Balance       string               `json:"balance"`
+	Collected     string               `json:"collected"`
+	DueOn         *openapi_types.Date  `json:"dueOn,omitempty"`
+	Id            openapi_types.UUID   `json:"id"`
+	InvoiceNumber string               `json:"invoiceNumber"`
+	IssuedOn      *openapi_types.Date  `json:"issuedOn,omitempty"`
+	Notes         *string              `json:"notes,omitempty"`
+	Overdue       bool                 `json:"overdue"`
+	PaymentStatus InvoicePaymentStatus `json:"paymentStatus"`
+	Payments      []Payment            `json:"payments"`
+	ProjectId     openapi_types.UUID   `json:"projectId"`
+	Recipient     string               `json:"recipient"`
+	Status        InvoiceStatus        `json:"status"`
+	Version       int64                `json:"version"`
+	VoidReason    *string              `json:"voidReason,omitempty"`
+}
+
+// InvoicePaymentStatus defines model for Invoice.PaymentStatus.
+type InvoicePaymentStatus string
+
+// InvoiceStatus defines model for Invoice.Status.
+type InvoiceStatus string
+
+// Issue defines model for Issue.
+type Issue struct {
+	Actual       *string             `json:"actual,omitempty"`
+	AssigneeId   *openapi_types.UUID `json:"assigneeId,omitempty"`
+	AssigneeName *string             `json:"assigneeName,omitempty"`
+	Description  string              `json:"description"`
+	Expected     *string             `json:"expected,omitempty"`
+	History      []IssueChange       `json:"history"`
+	Id           openapi_types.UUID  `json:"id"`
+	JobNumber    *string             `json:"jobNumber,omitempty"`
+	Kind         string              `json:"kind"`
+	Module       string              `json:"module"`
+	Priority     string              `json:"priority"`
+	ProjectId    *openapi_types.UUID `json:"projectId,omitempty"`
+	ReportedAt   time.Time           `json:"reportedAt"`
+	ReportedBy   openapi_types.UUID  `json:"reportedBy"`
+	ReporterName string              `json:"reporterName"`
+	Reproduction *string             `json:"reproduction,omitempty"`
+	Resolution   *string             `json:"resolution,omitempty"`
+	Status       string              `json:"status"`
+	Title        string              `json:"title"`
+	Version      int64               `json:"version"`
+}
+
+// IssueChange defines model for IssueChange.
+type IssueChange struct {
+	AssigneeId *openapi_types.UUID `json:"assigneeId,omitempty"`
+	ChangedAt  time.Time           `json:"changedAt"`
+	Resolution *string             `json:"resolution,omitempty"`
+	Status     string              `json:"status"`
+	Version    int64               `json:"version"`
+}
+
+// IssuePage defines model for IssuePage.
+type IssuePage struct {
+	ActiveCount int     `json:"activeCount"`
+	NextCursor  *string `json:"nextCursor,omitempty"`
+	Rows        []Issue `json:"rows"`
+	Total       int     `json:"total"`
+}
+
 // Job defines model for Job.
 type Job struct {
-	ClientName            string              `json:"clientName"`
-	County                *string             `json:"county,omitempty"`
-	CreatedAt             time.Time           `json:"createdAt"`
-	EstimatedFieldMinutes *int                `json:"estimatedFieldMinutes,omitempty"`
-	EstimatedPoints       *int                `json:"estimatedPoints,omitempty"`
-	Held                  bool                `json:"held"`
-	Id                    openapi_types.UUID  `json:"id"`
-	JobNumber             string              `json:"jobNumber"`
-	LeadId                *openapi_types.UUID `json:"leadId,omitempty"`
-	Name                  string              `json:"name"`
-	NextDueAt             *time.Time          `json:"nextDueAt,omitempty"`
-	OpenTasks             int                 `json:"openTasks"`
-	Service               string              `json:"service"`
-	SiteAddress           string              `json:"siteAddress"`
-	Stage                 string              `json:"stage"`
-	StageEnteredAt        time.Time           `json:"stageEnteredAt"`
-	TargetDate            *string             `json:"targetDate,omitempty"`
-	Version               int64               `json:"version"`
+	ArchivedAt            *time.Time `json:"archivedAt,omitempty"`
+	ClientName            string     `json:"clientName"`
+	CollectedPoints       *int       `json:"collectedPoints,omitempty"`
+	County                *string    `json:"county,omitempty"`
+	CreatedAt             time.Time  `json:"createdAt"`
+	EstimatedFieldMinutes *int       `json:"estimatedFieldMinutes,omitempty"`
+	EstimatedPoints       *int       `json:"estimatedPoints,omitempty"`
+	Held                  bool       `json:"held"`
+
+	// HoldReason Visible to coordinators
+	HoldReason     *string             `json:"holdReason,omitempty"`
+	Id             openapi_types.UUID  `json:"id"`
+	JobNumber      string              `json:"jobNumber"`
+	LeadId         *openapi_types.UUID `json:"leadId,omitempty"`
+	Name           string              `json:"name"`
+	NextDueAt      *time.Time          `json:"nextDueAt,omitempty"`
+	OpenTasks      int                 `json:"openTasks"`
+	OpenVisits     *int                `json:"openVisits,omitempty"`
+	Service        string              `json:"service"`
+	SiteAddress    string              `json:"siteAddress"`
+	Stage          string              `json:"stage"`
+	StageEnteredAt time.Time           `json:"stageEnteredAt"`
+	TargetDate     *string             `json:"targetDate,omitempty"`
+	Version        int64               `json:"version"`
 }
 
 // Lead defines model for Lead.
@@ -370,16 +588,98 @@ type Office struct {
 	TimeZone    *string            `json:"timeZone,omitempty"`
 }
 
+// Payment defines model for Payment.
+type Payment struct {
+	Amount         string              `json:"amount"`
+	Id             openapi_types.UUID  `json:"id"`
+	PaidOn         openapi_types.Date  `json:"paidOn"`
+	RecordedBy     openapi_types.UUID  `json:"recordedBy"`
+	Reference      string              `json:"reference"`
+	ReversalReason *string             `json:"reversalReason,omitempty"`
+	ReversedAt     *time.Time          `json:"reversedAt,omitempty"`
+	ReversedBy     *openapi_types.UUID `json:"reversedBy,omitempty"`
+}
+
+// ProductionRecord defines model for ProductionRecord.
+type ProductionRecord struct {
+	Address           *string             `json:"address,omitempty"`
+	AdjoinerId        *openapi_types.UUID `json:"adjoinerId,omitempty"`
+	AllowedPercent    *string             `json:"allowedPercent,omitempty"`
+	AllowedSqft       *string             `json:"allowedSqft,omitempty"`
+	AreaSqft          *string             `json:"areaSqft,omitempty"`
+	Body              *string             `json:"body,omitempty"`
+	Book              *string             `json:"book,omitempty"`
+	Category          *string             `json:"category,omitempty"`
+	CheckedById       *openapi_types.UUID `json:"checkedById,omitempty"`
+	Code              *string             `json:"code,omitempty"`
+	ControlId         *openapi_types.UUID `json:"controlId,omitempty"`
+	Description       *string             `json:"description,omitempty"`
+	DocumentId        *openapi_types.UUID `json:"documentId,omitempty"`
+	DocumentVersionId *openapi_types.UUID `json:"documentVersionId,omitempty"`
+	Easting           *string             `json:"easting,omitempty"`
+	Elevation         *string             `json:"elevation,omitempty"`
+	Finding           *string             `json:"finding,omitempty"`
+	GeoidModel        *string             `json:"geoidModel,omitempty"`
+	HorizontalDatum   *string             `json:"horizontalDatum,omitempty"`
+	Id                *openapi_types.UUID `json:"id,omitempty"`
+	Included          *bool               `json:"included,omitempty"`
+	Instrument        *string             `json:"instrument,omitempty"`
+	IsPrimary         *bool               `json:"isPrimary,omitempty"`
+	Jurisdiction      *string             `json:"jurisdiction,omitempty"`
+	Kind              *string             `json:"kind,omitempty"`
+	Label             *string             `json:"label,omitempty"`
+	Lot               *string             `json:"lot,omitempty"`
+	LotSqft           *string             `json:"lotSqft,omitempty"`
+	Marker            *string             `json:"marker,omitempty"`
+	Northing          *string             `json:"northing,omitempty"`
+	ObservedOn        *openapi_types.Date `json:"observedOn,omitempty"`
+	OwnerName         *string             `json:"ownerName,omitempty"`
+	Page              *string             `json:"page,omitempty"`
+	ParcelReference   *string             `json:"parcelReference,omitempty"`
+	PointNumber       *string             `json:"pointNumber,omitempty"`
+	Position          *int32              `json:"position,omitempty"`
+	RecordType        string              `json:"recordType"`
+	RecordedOn        *openapi_types.Date `json:"recordedOn,omitempty"`
+	RecordingId       *openapi_types.UUID `json:"recordingId,omitempty"`
+	ScaleFactor       *string             `json:"scaleFactor,omitempty"`
+	Source            *string             `json:"source,omitempty"`
+	Status            *string             `json:"status,omitempty"`
+	Subdivision       *string             `json:"subdivision,omitempty"`
+	SurfaceId         *openapi_types.UUID `json:"surfaceId,omitempty"`
+	Symbol            *string             `json:"symbol,omitempty"`
+	SystemName        *string             `json:"systemName,omitempty"`
+	Topic             *string             `json:"topic,omitempty"`
+	Units             *string             `json:"units,omitempty"`
+	VerticalDatum     *string             `json:"verticalDatum,omitempty"`
+	Watershed         *string             `json:"watershed,omitempty"`
+	Zoning            *string             `json:"zoning,omitempty"`
+}
+
+// ProductionSummary defines model for ProductionSummary.
+type ProductionSummary struct {
+	Area *AreaTotals `json:"area,omitempty"`
+
+	// Readiness Percentage of applicable research items complete
+	Readiness *string            `json:"readiness,omitempty"`
+	Records   []ProductionRecord `json:"records"`
+}
+
 // ProjectDetail defines model for ProjectDetail.
 type ProjectDetail struct {
-	Assignments          []Assigned   `json:"assignments"`
-	DocumentVersionCount *int         `json:"documentVersionCount,omitempty"`
-	History              []StageEvent `json:"history"`
-	Job                  Job          `json:"job"`
+	Assignments          []Assigned         `json:"assignments"`
+	DocumentVersionCount *int               `json:"documentVersionCount,omitempty"`
+	Effort               *EffortTotals      `json:"effort,omitempty"`
+	History              []StageEvent       `json:"history"`
+	Job                  Job                `json:"job"`
+	Production           *ProductionSummary `json:"production,omitempty"`
 
 	// Proposals Coordinator-only revision history in descending revision order
 	Proposals *[]ProposalRevision `json:"proposals,omitempty"`
 	Tasks     []WorkTask          `json:"tasks"`
+
+	// TimeEntries Personal entries including voids and linked corrections in descending start order
+	TimeEntries *[]TimeEntry `json:"timeEntries,omitempty"`
+	Visits      *[]Visit     `json:"visits,omitempty"`
 }
 
 // ProposalRevision defines model for ProposalRevision.
@@ -482,11 +782,54 @@ type StorageStatus struct {
 	Version  int64            `json:"version"`
 }
 
+// TimeEntry defines model for TimeEntry.
+type TimeEntry struct {
+	Activity   TimeEntryActivity   `json:"activity"`
+	Billable   bool                `json:"billable"`
+	EndedAt    time.Time           `json:"endedAt"`
+	Id         openapi_types.UUID  `json:"id"`
+	Minutes    int64               `json:"minutes"`
+	Note       *string             `json:"note,omitempty"`
+	ReplacesId *openapi_types.UUID `json:"replacesId,omitempty"`
+	StartedAt  time.Time           `json:"startedAt"`
+	VoidReason *string             `json:"voidReason,omitempty"`
+	VoidedAt   *time.Time          `json:"voidedAt,omitempty"`
+}
+
+// TimeEntryActivity defines model for TimeEntry.Activity.
+type TimeEntryActivity string
+
 // UploadForm defines model for UploadForm.
 type UploadForm struct {
 	DocumentId *string            `json:"documentId,omitempty"`
 	File       openapi_types.File `json:"file"`
 	Title      string             `json:"title"`
+}
+
+// Visit defines model for Visit.
+type Visit struct {
+	Activity  string             `json:"activity"`
+	AllDay    bool               `json:"allDay"`
+	EndsAt    time.Time          `json:"endsAt"`
+	Held      bool               `json:"held"`
+	Id        openapi_types.UUID `json:"id"`
+	JobNumber string             `json:"jobNumber"`
+	Location  *string            `json:"location,omitempty"`
+
+	// Notes Private coordinator notes
+	Notes     *string              `json:"notes,omitempty"`
+	ProjectId openapi_types.UUID   `json:"projectId"`
+	StaffIds  []openapi_types.UUID `json:"staffIds"`
+	StartsAt  time.Time            `json:"startsAt"`
+	Status    string               `json:"status"`
+	Title     string               `json:"title"`
+}
+
+// VisitPage defines model for VisitPage.
+type VisitPage struct {
+	NextCursor *string `json:"nextCursor,omitempty"`
+	Rows       []Visit `json:"rows"`
+	Total      int     `json:"total"`
 }
 
 // WorkCommand defines model for WorkCommand.
@@ -498,44 +841,70 @@ type WorkCommand struct {
 
 // WorkInput defines model for WorkInput.
 type WorkInput struct {
-	AssigneeId            *openapi_types.UUID `json:"assigneeId,omitempty"`
-	Assignments           *[]Assignment       `json:"assignments,omitempty"`
-	BillingAddress        *string             `json:"billingAddress,omitempty"`
-	Channel               *string             `json:"channel,omitempty"`
-	ClientId              *openapi_types.UUID `json:"clientId,omitempty"`
-	ClientName            *string             `json:"clientName,omitempty"`
-	Company               *string             `json:"company,omitempty"`
-	County                *string             `json:"county,omitempty"`
-	DecidedAt             *time.Time          `json:"decidedAt,omitempty"`
-	DecisionMaker         *string             `json:"decisionMaker,omitempty"`
-	DueAt                 *time.Time          `json:"dueAt,omitempty"`
-	Email                 *string             `json:"email,omitempty"`
-	EstimatedFee          *string             `json:"estimatedFee,omitempty"`
-	EstimatedFieldMinutes *int                `json:"estimatedFieldMinutes,omitempty"`
-	EstimatedPoints       *int                `json:"estimatedPoints,omitempty"`
-	EvidenceVersionId     *openapi_types.UUID `json:"evidenceVersionId,omitempty"`
-	HappenedAt            *time.Time          `json:"happenedAt,omitempty"`
-	Kind                  *string             `json:"kind,omitempty"`
-	Name                  *string             `json:"name,omitempty"`
-	NextFollowupAt        *time.Time          `json:"nextFollowupAt,omitempty"`
-	Note                  *string             `json:"note,omitempty"`
-	Notes                 *string             `json:"notes,omitempty"`
-	Outcome               *string             `json:"outcome,omitempty"`
-	OwnerId               *openapi_types.UUID `json:"ownerId,omitempty"`
-	Phone                 *string             `json:"phone,omitempty"`
-	Primary               *bool               `json:"primary,omitempty"`
-	Priority              *string             `json:"priority,omitempty"`
-	Proposal              *bool               `json:"proposal,omitempty"`
-	ProspectName          *string             `json:"prospectName,omitempty"`
-	Reason                *string             `json:"reason,omitempty"`
-	Service               *string             `json:"service,omitempty"`
-	SiteAddress           *string             `json:"siteAddress,omitempty"`
-	Source                *string             `json:"source,omitempty"`
-	Stage                 *string             `json:"stage,omitempty"`
-	Status                *string             `json:"status,omitempty"`
-	TargetDate            *string             `json:"targetDate,omitempty"`
-	Terms                 *ProposalTerms      `json:"terms,omitempty"`
-	Title                 *string             `json:"title,omitempty"`
+	Activity              *string               `json:"activity,omitempty"`
+	Actual                *string               `json:"actual,omitempty"`
+	AllDay                *bool                 `json:"allDay,omitempty"`
+	Amount                *string               `json:"amount,omitempty"`
+	AssigneeId            *openapi_types.UUID   `json:"assigneeId,omitempty"`
+	Assignments           *[]Assignment         `json:"assignments,omitempty"`
+	Billable              *bool                 `json:"billable,omitempty"`
+	BillingAddress        *string               `json:"billingAddress,omitempty"`
+	Channel               *string               `json:"channel,omitempty"`
+	ClientId              *openapi_types.UUID   `json:"clientId,omitempty"`
+	ClientName            *string               `json:"clientName,omitempty"`
+	CollectedPoints       *int32                `json:"collectedPoints,omitempty"`
+	Company               *string               `json:"company,omitempty"`
+	County                *string               `json:"county,omitempty"`
+	DecidedAt             *time.Time            `json:"decidedAt,omitempty"`
+	DecisionMaker         *string               `json:"decisionMaker,omitempty"`
+	Description           *string               `json:"description,omitempty"`
+	DueAt                 *time.Time            `json:"dueAt,omitempty"`
+	DueOn                 *openapi_types.Date   `json:"dueOn,omitempty"`
+	Email                 *string               `json:"email,omitempty"`
+	EndedAt               *time.Time            `json:"endedAt,omitempty"`
+	EndsAt                *time.Time            `json:"endsAt,omitempty"`
+	EstimatedFee          *string               `json:"estimatedFee,omitempty"`
+	EstimatedFieldMinutes *int                  `json:"estimatedFieldMinutes,omitempty"`
+	EstimatedPoints       *int                  `json:"estimatedPoints,omitempty"`
+	EvidenceVersionId     *openapi_types.UUID   `json:"evidenceVersionId,omitempty"`
+	Expected              *string               `json:"expected,omitempty"`
+	HappenedAt            *time.Time            `json:"happenedAt,omitempty"`
+	InvoiceNumber         *string               `json:"invoiceNumber,omitempty"`
+	IssuedOn              *openapi_types.Date   `json:"issuedOn,omitempty"`
+	Kind                  *string               `json:"kind,omitempty"`
+	Location              *string               `json:"location,omitempty"`
+	Minutes               *int32                `json:"minutes,omitempty"`
+	Module                *string               `json:"module,omitempty"`
+	Name                  *string               `json:"name,omitempty"`
+	NextFollowupAt        *time.Time            `json:"nextFollowupAt,omitempty"`
+	Note                  *string               `json:"note,omitempty"`
+	Notes                 *string               `json:"notes,omitempty"`
+	Outcome               *string               `json:"outcome,omitempty"`
+	OwnerId               *openapi_types.UUID   `json:"ownerId,omitempty"`
+	PaidOn                *openapi_types.Date   `json:"paidOn,omitempty"`
+	Phone                 *string               `json:"phone,omitempty"`
+	Primary               *bool                 `json:"primary,omitempty"`
+	Priority              *string               `json:"priority,omitempty"`
+	ProjectId             *openapi_types.UUID   `json:"projectId,omitempty"`
+	Proposal              *bool                 `json:"proposal,omitempty"`
+	ProspectName          *string               `json:"prospectName,omitempty"`
+	Reason                *string               `json:"reason,omitempty"`
+	Recipient             *string               `json:"recipient,omitempty"`
+	Record                *ProductionRecord     `json:"record,omitempty"`
+	Reference             *string               `json:"reference,omitempty"`
+	Reproduction          *string               `json:"reproduction,omitempty"`
+	Resolution            *string               `json:"resolution,omitempty"`
+	Service               *string               `json:"service,omitempty"`
+	SiteAddress           *string               `json:"siteAddress,omitempty"`
+	Source                *string               `json:"source,omitempty"`
+	StaffIds              *[]openapi_types.UUID `json:"staffIds,omitempty"`
+	Stage                 *string               `json:"stage,omitempty"`
+	StartedAt             *time.Time            `json:"startedAt,omitempty"`
+	StartsAt              *time.Time            `json:"startsAt,omitempty"`
+	Status                *string               `json:"status,omitempty"`
+	TargetDate            *string               `json:"targetDate,omitempty"`
+	Terms                 *ProposalTerms        `json:"terms,omitempty"`
+	Title                 *string               `json:"title,omitempty"`
 }
 
 // WorkResult defines model for WorkResult.
@@ -567,6 +936,19 @@ type ListEventsParams struct {
 	OfficeId OfficeFilter `form:"officeId" json:"officeId"`
 }
 
+// GetBillableEffortParams defines parameters for GetBillableEffort.
+type GetBillableEffortParams struct {
+	OfficeId  OfficeFilter       `form:"officeId" json:"officeId"`
+	ProjectId openapi_types.UUID `form:"projectId" json:"projectId"`
+}
+
+// GetBillingParams defines parameters for GetBilling.
+type GetBillingParams struct {
+	OfficeId OfficeFilter `form:"officeId" json:"officeId"`
+	Q        *string      `form:"q,omitempty" json:"q,omitempty"`
+	Cursor   *string      `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
 // ListClientsParams defines parameters for ListClients.
 type ListClientsParams struct {
 	OfficeId OfficeFilter `form:"officeId" json:"officeId"`
@@ -585,6 +967,14 @@ type GetDashboardParams struct {
 	Hold     *string            `form:"hold,omitempty" json:"hold,omitempty"`
 	Limit    *int               `form:"limit,omitempty" json:"limit,omitempty"`
 	Cursor   *string            `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// ListIssuesParams defines parameters for ListIssues.
+type ListIssuesParams struct {
+	OfficeId  OfficeFilter        `form:"officeId" json:"officeId"`
+	Queue     *string             `form:"queue,omitempty" json:"queue,omitempty"`
+	ProjectId *openapi_types.UUID `form:"projectId,omitempty" json:"projectId,omitempty"`
+	Cursor    *string             `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
 // ListLeadsParams defines parameters for ListLeads.
@@ -666,6 +1056,17 @@ type ManageStorageParams struct {
 	XCSRFToken     string             `json:"X-CSRF-Token"`
 	IfMatch        string             `json:"If-Match"`
 	IdempotencyKey openapi_types.UUID `json:"Idempotency-Key"`
+}
+
+// ListVisitsParams defines parameters for ListVisits.
+type ListVisitsParams struct {
+	OfficeId  OfficeFilter        `form:"officeId" json:"officeId"`
+	Queue     *string             `form:"queue,omitempty" json:"queue,omitempty"`
+	ProjectId *openapi_types.UUID `form:"projectId,omitempty" json:"projectId,omitempty"`
+	From      *time.Time          `form:"from,omitempty" json:"from,omitempty"`
+	Until     *time.Time          `form:"until,omitempty" json:"until,omitempty"`
+	Cursor    *string             `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit     *int                `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // ListWorkersParams defines parameters for ListWorkers.
@@ -755,12 +1156,21 @@ type ServerInterface interface {
 	// ListEvents Read the most recent events in an office with audit.read
 	// (GET /api/v1/audit)
 	ListEvents(w http.ResponseWriter, r *http.Request, params ListEventsParams)
+	// GetBillableEffort Read active billable effort for one project with the office billing grant
+	// (GET /api/v1/billable-effort)
+	GetBillableEffort(w http.ResponseWriter, r *http.Request, params GetBillableEffortParams)
+	// GetBilling Billing-only office performance and a page of jobs with invoice ledgers
+	// (GET /api/v1/billing)
+	GetBilling(w http.ResponseWriter, r *http.Request, params GetBillingParams)
 	// ListClients Search office clients and their contacts
 	// (GET /api/v1/clients)
 	ListClients(w http.ResponseWriter, r *http.Request, params ListClientsParams)
 	// GetDashboard Read work in a permitted office
 	// (GET /api/v1/dashboard)
 	GetDashboard(w http.ResponseWriter, r *http.Request, params GetDashboardParams)
+	// ListIssues Read permitted employee reports and their triage history
+	// (GET /api/v1/issues)
+	ListIssues(w http.ResponseWriter, r *http.Request, params ListIssuesParams)
 	// ListLeads Coordinator follow-up queue and inquiry history
 	// (GET /api/v1/leads)
 	ListLeads(w http.ResponseWriter, r *http.Request, params ListLeadsParams)
@@ -776,7 +1186,7 @@ type ServerInterface interface {
 	// ListMembers List current and ended memberships in an office with grants.manage
 	// (GET /api/v1/members)
 	ListMembers(w http.ResponseWriter, r *http.Request, params ListMembersParams)
-	// RunCommand Execute one authorized directory, lead or project command
+	// RunCommand Execute one authorized office command
 	// (POST /api/v1/offices/{officeId}/commands/{action})
 	RunCommand(w http.ResponseWriter, r *http.Request, officeId openapi_types.UUID, action string, params RunCommandParams)
 	// ChangeRoles Replace the roles of an existing member in this office
@@ -803,6 +1213,9 @@ type ServerInterface interface {
 
 	// (POST /api/v1/storage)
 	ManageStorage(w http.ResponseWriter, r *http.Request, params ManageStorageParams)
+	// ListVisits Page through the assigned agenda or a coordinator's office queue
+	// (GET /api/v1/visits)
+	ListVisits(w http.ResponseWriter, r *http.Request, params ListVisitsParams)
 	// ListWorkers List eligible office employees
 	// (GET /api/v1/workers)
 	ListWorkers(w http.ResponseWriter, r *http.Request, params ListWorkersParams)
@@ -817,6 +1230,18 @@ func (_ Unimplemented) ListEvents(w http.ResponseWriter, r *http.Request, params
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// GetBillableEffort Read active billable effort for one project with the office billing grant
+// (GET /api/v1/billable-effort)
+func (_ Unimplemented) GetBillableEffort(w http.ResponseWriter, r *http.Request, params GetBillableEffortParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetBilling Billing-only office performance and a page of jobs with invoice ledgers
+// (GET /api/v1/billing)
+func (_ Unimplemented) GetBilling(w http.ResponseWriter, r *http.Request, params GetBillingParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ListClients Search office clients and their contacts
 // (GET /api/v1/clients)
 func (_ Unimplemented) ListClients(w http.ResponseWriter, r *http.Request, params ListClientsParams) {
@@ -826,6 +1251,12 @@ func (_ Unimplemented) ListClients(w http.ResponseWriter, r *http.Request, param
 // GetDashboard Read work in a permitted office
 // (GET /api/v1/dashboard)
 func (_ Unimplemented) GetDashboard(w http.ResponseWriter, r *http.Request, params GetDashboardParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListIssues Read permitted employee reports and their triage history
+// (GET /api/v1/issues)
+func (_ Unimplemented) ListIssues(w http.ResponseWriter, r *http.Request, params ListIssuesParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -859,7 +1290,7 @@ func (_ Unimplemented) ListMembers(w http.ResponseWriter, r *http.Request, param
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// RunCommand Execute one authorized directory, lead or project command
+// RunCommand Execute one authorized office command
 // (POST /api/v1/offices/{officeId}/commands/{action})
 func (_ Unimplemented) RunCommand(w http.ResponseWriter, r *http.Request, officeId openapi_types.UUID, action string, params RunCommandParams) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -907,6 +1338,12 @@ func (_ Unimplemented) ManageStorage(w http.ResponseWriter, r *http.Request, par
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ListVisits Page through the assigned agenda or a coordinator's office queue
+// (GET /api/v1/visits)
+func (_ Unimplemented) ListVisits(w http.ResponseWriter, r *http.Request, params ListVisitsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ListWorkers List eligible office employees
 // (GET /api/v1/workers)
 func (_ Unimplemented) ListWorkers(w http.ResponseWriter, r *http.Request, params ListWorkersParams) {
@@ -946,6 +1383,111 @@ func (siw *ServerInterfaceWrapper) ListEvents(w http.ResponseWriter, r *http.Req
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListEvents(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetBillableEffort operation middleware
+func (siw *ServerInterfaceWrapper) GetBillableEffort(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetBillableEffortParams
+
+	// ------------- Required query parameter "officeId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "officeId", r.URL.Query(), &params.OfficeId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "officeId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "officeId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Required query parameter "projectId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "projectId", r.URL.Query(), &params.ProjectId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "projectId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetBillableEffort(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetBilling operation middleware
+func (siw *ServerInterfaceWrapper) GetBilling(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetBillingParams
+
+	// ------------- Required query parameter "officeId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "officeId", r.URL.Query(), &params.OfficeId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "officeId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "officeId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetBilling(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1142,6 +1684,78 @@ func (siw *ServerInterfaceWrapper) GetDashboard(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetDashboard(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListIssues operation middleware
+func (siw *ServerInterfaceWrapper) ListIssues(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListIssuesParams
+
+	// ------------- Required query parameter "officeId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "officeId", r.URL.Query(), &params.OfficeId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "officeId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "officeId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "queue" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "queue", r.URL.Query(), &params.Queue, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "queue"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "queue", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "projectId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "projectId", r.URL.Query(), &params.ProjectId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "projectId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListIssues(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2165,6 +2779,117 @@ func (siw *ServerInterfaceWrapper) ManageStorage(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
+// ListVisits operation middleware
+func (siw *ServerInterfaceWrapper) ListVisits(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListVisitsParams
+
+	// ------------- Required query parameter "officeId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "officeId", r.URL.Query(), &params.OfficeId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "officeId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "officeId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "queue" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "queue", r.URL.Query(), &params.Queue, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "queue"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "queue", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "projectId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "projectId", r.URL.Query(), &params.ProjectId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "projectId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "from", r.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "until" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "until", r.URL.Query(), &params.Until, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "until"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "until", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListVisits(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListWorkers operation middleware
 func (siw *ServerInterfaceWrapper) ListWorkers(w http.ResponseWriter, r *http.Request) {
 
@@ -2349,7 +3074,13 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Get(options.BaseURL+"/api/v1/audit", wrapper.ListEvents)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/visits", wrapper.ListVisits)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/clients", wrapper.ListClients)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/billable-effort", wrapper.GetBillableEffort)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/workers", wrapper.ListWorkers)
@@ -2358,10 +3089,16 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Get(options.BaseURL+"/api/v1/projects/{projectId}", wrapper.GetProject)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/issues", wrapper.ListIssues)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/leads", wrapper.ListLeads)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/leads/{id}/conversion", wrapper.ConvertLead)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/billing", wrapper.GetBilling)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/offices/{officeId}/commands/{action}", wrapper.RunCommand)

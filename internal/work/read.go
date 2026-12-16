@@ -13,11 +13,13 @@ import (
 
 	"github.com/TechSolvd/SurveyOS-go/internal/access"
 	"github.com/TechSolvd/SurveyOS-go/internal/access/postgres"
+	"github.com/TechSolvd/SurveyOS-go/internal/production"
 	"github.com/jackc/pgx/v5"
 )
 
 // Filter binds a page to one office and one set of filters.
 type Filter struct {
+	From, Until, ProjectID                             string
 	OfficeID, Q, Queue, Stage, Duty, Due, Hold, Cursor string
 	Limit                                              int
 }
@@ -39,22 +41,31 @@ type Job struct {
 	County                *string    `json:"county,omitempty"`
 	EstimatedFieldMinutes *int32     `json:"estimatedFieldMinutes,omitempty"`
 	EstimatedPoints       *int32     `json:"estimatedPoints,omitempty"`
+	CollectedPoints       *int32     `json:"collectedPoints,omitempty"`
 	OpenTasks             int        `json:"openTasks"`
 	NextDueAt             *time.Time `json:"nextDueAt,omitempty"`
+	ArchivedAt            *time.Time `json:"archivedAt,omitempty"`
+	HoldReason            *string    `json:"holdReason,omitempty"`
+	OpenVisits            int        `json:"openVisits"`
 }
 
 type Dashboard struct {
-	DueLeadCount  *int           `json:"dueLeadCount,omitempty"`
-	LeadReminders []LeadReminder `json:"leadReminders,omitempty"`
-	OfficeID      string         `json:"officeId"`
-	AsOf          time.Time      `json:"asOf"`
-	Rows          []Job          `json:"rows"`
-	Recent        []Job          `json:"recent"`
-	NextCursor    string         `json:"nextCursor,omitempty"`
-	Total         int            `json:"total"`
-	Overdue       int            `json:"overdue"`
-	DueNow        int            `json:"dueNow"`
-	Upcoming      int            `json:"upcoming"`
+	HeldCount      int            `json:"heldCount"`
+	OpenVisits     int            `json:"openVisits"`
+	OngoingVisits  []Visit        `json:"ongoingVisits,omitempty"`
+	NextVisit      *Visit         `json:"nextVisit,omitempty"`
+	PersonalEffort *EffortTotals  `json:"personalEffort,omitempty"`
+	DueLeadCount   *int           `json:"dueLeadCount,omitempty"`
+	LeadReminders  []LeadReminder `json:"leadReminders,omitempty"`
+	OfficeID       string         `json:"officeId"`
+	AsOf           time.Time      `json:"asOf"`
+	Rows           []Job          `json:"rows"`
+	Recent         []Job          `json:"recent"`
+	NextCursor     string         `json:"nextCursor,omitempty"`
+	Total          int            `json:"total"`
+	Overdue        int            `json:"overdue"`
+	DueNow         int            `json:"dueNow"`
+	Upcoming       int            `json:"upcoming"`
 }
 
 type Worker struct {
@@ -79,12 +90,16 @@ type StageEvent struct {
 	OccurredAt time.Time `json:"occurredAt"`
 }
 type Detail struct {
-	Proposals            []Proposal   `json:"proposals,omitempty"`
-	DocumentVersionCount int          `json:"documentVersionCount"`
-	Job                  Job          `json:"job"`
-	Assignments          []Assigned   `json:"assignments"`
-	Tasks                []Task       `json:"tasks"`
-	History              []StageEvent `json:"history"`
+	Visits               []Visit             `json:"visits,omitempty"`
+	Effort               *EffortTotals       `json:"effort,omitempty"`
+	TimeEntries          []TimeEntry         `json:"timeEntries,omitempty"`
+	Proposals            []Proposal          `json:"proposals,omitempty"`
+	DocumentVersionCount int                 `json:"documentVersionCount"`
+	Job                  Job                 `json:"job"`
+	Assignments          []Assigned          `json:"assignments"`
+	Tasks                []Task              `json:"tasks"`
+	History              []StageEvent        `json:"history"`
+	Production           *production.Summary `json:"production,omitempty"`
 }
 type Contact struct {
 	ID      string `json:"id"`

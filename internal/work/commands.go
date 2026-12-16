@@ -11,10 +11,17 @@ import (
 
 	"github.com/TechSolvd/SurveyOS-go/internal/access"
 	"github.com/TechSolvd/SurveyOS-go/internal/access/postgres"
+	"github.com/TechSolvd/SurveyOS-go/internal/billing"
+	"github.com/TechSolvd/SurveyOS-go/internal/production"
+	"github.com/TechSolvd/SurveyOS-go/internal/support"
 	"github.com/jackc/pgx/v5"
 )
 
+type SaveProduction func(context.Context, pgx.Tx, string, production.Record) (string, error)
+
 type writer struct {
+	recordEffort   RecordEffort
+	saveProduction SaveProduction
 	Command
 	convert      ConvertLead
 	tx           pgx.Tx
@@ -22,16 +29,18 @@ type writer struct {
 	coordinator  bool
 	facts        map[string]any
 	decisionTime *time.Time
+	lockedCrew   []string
+	issueOwner   string
 }
 
 // Apply validates and runs one authorized office mutation on the caller's
 // transaction. The caller supplies the cross-owner conversion policy.
-func Apply(ctx context.Context, tx pgx.Tx, hash [32]byte, c Command, convert ConvertLead) (Result, error) {
+func Apply(ctx context.Context, tx pgx.Tx, hash [32]byte, c Command, convert ConvertLead, recordEffort RecordEffort, saveProduction SaveProduction) (Result, error) {
 	digest, err := commandDigest(c)
 	if err != nil {
 		return Result{}, err
 	}
-	w := writer{Command: c, tx: tx, facts: make(map[string]any), convert: convert}
+	w := writer{Command: c, tx: tx, facts: make(map[string]any), convert: convert, recordEffort: recordEffort, saveProduction: saveProduction}
 	return w.execute(ctx, hash, digest)
 }
 
@@ -40,17 +49,33 @@ func (w *writer) authorize(ctx context.Context, hash [32]byte) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	if billing.Action(w.Action) {
+		if !p.Allows(w.OfficeID, "billing.read") {
+			return "", access.ErrForbidden
+		}
+		return p.StaffID, nil
+	}
 	if !p.Allows(w.OfficeID, "dashboard.read") {
 		return "", access.ErrForbidden
 	}
 	w.coordinator = false
+	if timeAction(w.Action) {
+		// Even a coordinator needs an employee grant and current assignment
+		// to log their own effort. Never allow recording another person's time.
+		for _, g := range p.Grants {
+			if g.OfficeID == w.OfficeID && g.Role == "employee" && g.Permission == "dashboard.read" {
+				return p.StaffID, nil
+			}
+		}
+		return "", access.ErrForbidden
+	}
 	for _, g := range p.Grants {
 		if g.OfficeID == w.OfficeID && g.Role == "coordinator" && g.Permission == "dashboard.read" {
 			w.coordinator = true
 			break
 		}
 	}
-	if !w.coordinator && w.Action != "project.view" && !(w.Action == "task.status" && w.Input.Status == "done") {
+	if !w.coordinator && w.Action != "issue.create" && w.Action != "project.view" && !(w.Action == "task.status" && w.Input.Status == "done") {
 		return "", access.ErrForbidden
 	}
 	return p.StaffID, nil
@@ -72,6 +97,15 @@ func (w *writer) lock(ctx context.Context, hash [32]byte) error {
 		return err
 	}
 	staff := []string{actor}
+	if w.Action == "issue.assign" || w.Action == "issue.status" {
+		w.issueOwner, err = support.Owner(ctx, w.tx, w.OfficeID, w.ID)
+		if err != nil {
+			return err
+		}
+		if w.issueOwner != "" {
+			staff = append(staff, w.issueOwner)
+		}
+	}
 	if w.Input.OwnerID != "" {
 		staff = append(staff, w.Input.OwnerID)
 	}
@@ -81,10 +115,26 @@ func (w *writer) lock(ctx context.Context, hash [32]byte) error {
 	for _, a := range w.Input.Assignments {
 		staff = append(staff, a.StaffID)
 	}
-	_, err = w.tx.Exec(ctx, `SELECT s.id FROM staff s JOIN memberships m ON s.id=m.staff_id
+	switch w.Action {
+	case "visit.create", "visit.edit", "visit.status":
+		rows, queryErr := w.tx.Query(ctx, `SELECT s.id::text FROM staff s JOIN memberships m ON s.id=m.staff_id
+          WHERE m.office_id=$1 AND (s.id=ANY($2::text[]::uuid[]) OR s.id IN
+            (SELECT a.staff_id FROM event_assignments a JOIN schedule_events e ON e.id=a.event_id
+             JOIN projects p ON p.id=e.project_id
+             WHERE p.office_id=$1 AND p.id=$3 AND e.id=NULLIF($4,'')::uuid))
+          ORDER BY s.id FOR UPDATE OF s`, w.OfficeID, append(staff, w.Input.StaffIDs...), w.ID, w.ChildID)
+		if queryErr != nil {
+			return queryErr
+		}
+		w.lockedCrew, err = pgx.CollectRows(rows, pgx.RowTo[string])
+	case "time.create", "time.correct", "time.void":
+		_, err = w.tx.Exec(ctx, "SELECT id FROM staff WHERE id=$1 FOR UPDATE", actor)
+	default:
+		_, err = w.tx.Exec(ctx, `SELECT s.id FROM staff s JOIN memberships m ON s.id=m.staff_id
 		WHERE m.office_id=$1 AND (s.id=ANY($2::text[]::uuid[]) OR s.id IN
 		    (SELECT staff_id FROM project_assignments WHERE office_id=$1 AND project_id=NULLIF($3,'')::uuid))
 		ORDER BY s.id FOR SHARE OF s`, w.OfficeID, staff, w.ID)
+	}
 	if err != nil {
 		return err
 	}
@@ -136,8 +186,18 @@ func (w *writer) execute(ctx context.Context, hash, digest [32]byte) (Result, er
 	// On replay, recheck project and employee task scope before disclosing
 	// the original result. Replaying never reapplies the old precondition.
 	switch w.Action {
-	case "project.view", "project.assign", "task.create", "task.edit", "task.status",
-		"project.stage", "proposal.draft", "proposal.send", "proposal.decide":
+	case "issue.create", "issue.assign", "issue.status":
+		r, err = w.changeIssue(ctx, r, replay)
+		if replay {
+			return r, err
+		}
+	case "project.hold", "project.resume", "project.archive", "project.restore":
+		r, err = w.lifecycle(ctx, r, replay)
+		if replay {
+			return r, err
+		}
+	case "time.create", "time.correct", "time.void", "project.points", "project.view", "project.assign", "task.create", "task.edit", "task.status",
+		"visit.create", "visit.edit", "visit.status", "project.production", "project.stage", "proposal.draft", "proposal.send", "proposal.decide":
 		if replay {
 			_, err = w.lockProject(ctx, true)
 			return r, err
@@ -148,6 +208,8 @@ func (w *writer) execute(ctx context.Context, hash, digest [32]byte) (Result, er
 			return r, nil
 		}
 		switch w.Action {
+		case "invoice.create", "invoice.send", "invoice.void", "payment.record", "payment.reverse":
+			r, err = w.changeInvoice(ctx)
 		case "project.create":
 			if err = w.lockClient(ctx, w.Input.ClientID); err != nil {
 				return Result{}, err
@@ -168,6 +230,10 @@ func (w *writer) execute(ctx context.Context, hash, digest [32]byte) (Result, er
 func (w *writer) record(ctx context.Context, r Result, digest [32]byte) error {
 	kind := "project"
 	switch w.Action {
+	case "invoice.create", "invoice.send", "invoice.void", "payment.record", "payment.reverse":
+		kind = "invoice"
+	case "issue.create", "issue.assign", "issue.status":
+		kind = "issue"
 	case "client.create", "client.edit", "client.archive", "contact.create", "contact.edit", "contact.primary", "contact.retire":
 		kind = "client"
 	case "lead.create", "lead.edit", "lead.followup", "lead.status", "lead.archive", "lead.convert":
@@ -182,7 +248,7 @@ func (w *writer) record(ctx context.Context, r Result, digest [32]byte) error {
 	}
 	status := 200
 	switch w.Action {
-	case "client.create", "project.create", "lead.create", "lead.convert":
+	case "issue.create", "client.create", "project.create", "lead.create", "lead.convert", "invoice.create", "payment.record":
 		status = 201
 	}
 	_, err := w.tx.Exec(ctx, `INSERT INTO command_receipts(staff_id,operation,request_key,request_hash,resource_id,result_version,status_code)
@@ -201,6 +267,9 @@ func (w *writer) audit(ctx context.Context, kind string, r Result) error {
 		w.RequestID, w.actor, w.OfficeID, w.Action, kind, r.ID, r.Version, facts, w.decisionTime).Scan(&event)
 	if err != nil {
 		return err
+	}
+	if kind == "issue" {
+		return support.Record(ctx, w.tx, r.ID, r.Version, event)
 	}
 	if kind == "project" && w.Action != "project.view" {
 		tag, err := w.tx.Exec(ctx, `INSERT INTO project_history(project_id,version,event_id,stage,held,archived,reason)

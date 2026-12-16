@@ -31,19 +31,23 @@ func (w *writer) createProject(ctx context.Context, leadID string) (Result, erro
 
 func (w *writer) lockProject(ctx context.Context, replay bool) (int64, error) {
 	var version int64
-	var closed bool
-	err := w.tx.QueryRow(ctx, `SELECT version,held_at IS NOT NULL OR stage IN ('complete','cancelled')
-		FROM projects WHERE office_id=$1 AND id=$2 AND archived_at IS NULL FOR UPDATE`, w.OfficeID, w.ID).Scan(&version, &closed)
+	var held, closed bool
+	err := w.tx.QueryRow(ctx, `SELECT version,held_at IS NOT NULL,stage IN ('complete','cancelled')
+		FROM projects WHERE office_id=$1 AND id=$2 AND archived_at IS NULL FOR UPDATE`, w.OfficeID, w.ID).Scan(&version, &held, &closed)
 	if err != nil {
 		return 0, err
 	}
 	// Use a fresh snapshot after waiting for any concurrent assignment edit.
 	if !w.coordinator {
+		var taskID string
+		if w.Action == "task.status" {
+			taskID = w.ChildID
+		}
 		tag, err := w.tx.Exec(ctx, `SELECT 1 FROM project_assignments a
 			WHERE a.office_id=$1 AND a.project_id=$2 AND a.staff_id=$3
 			AND ($4='' OR EXISTS (SELECT FROM tasks t WHERE t.office_id=a.office_id
 			    AND t.project_id=a.project_id AND t.id=NULLIF($4,'')::uuid AND t.assignee_id=a.staff_id))`,
-			w.OfficeID, w.ID, w.actor, w.ChildID)
+			w.OfficeID, w.ID, w.actor, taskID)
 		if err != nil {
 			return 0, err
 		}
@@ -55,7 +59,7 @@ func (w *writer) lockProject(ctx context.Context, replay bool) (int64, error) {
 		if version != w.Version {
 			return 0, access.ErrStale
 		}
-		if closed {
+		if closed || (held && !(w.Action == "visit.status" && w.Input.Status == "cancelled")) {
 			return 0, access.ErrConflict
 		}
 	}
@@ -72,6 +76,28 @@ func (w *writer) changeProject(ctx context.Context) (Result, error) {
 		_, err = w.tx.Exec(ctx, `INSERT INTO recent_projects(office_id,staff_id,project_id) VALUES($1,$2,$3)
 			ON CONFLICT (staff_id,project_id) DO UPDATE SET viewed_at=EXCLUDED.viewed_at`, w.OfficeID, w.actor, w.ID)
 		return Result{ID: w.ID, Version: version}, err
+	case "visit.create", "visit.edit", "visit.status":
+		err = w.changeVisit(ctx)
+	case "time.create", "time.correct", "time.void":
+		err = w.changeTime(ctx)
+	case "project.points":
+		_, err = w.tx.Exec(ctx, `UPDATE projects SET collected_points=$3 WHERE office_id=$1 AND id=$2`, w.OfficeID, w.ID, *w.Input.CollectedPoints)
+		w.facts["collectedPoints"] = *w.Input.CollectedPoints
+	case "project.production":
+		var active bool
+		err = w.tx.QueryRow(ctx, "SELECT stage<>'quote' FROM projects WHERE office_id=$1 AND id=$2", w.OfficeID, w.ID).Scan(&active)
+		if err != nil {
+			return Result{}, err
+		}
+		if !active {
+			return Result{}, access.ErrConflict
+		}
+		r := *w.Input.Record
+		w.facts["recordType"] = r.RecordType
+		w.facts["recordId"], err = w.saveProduction(ctx, w.tx, w.ID, r)
+		if r.RecordType == "link" {
+			w.facts["recordingId"] = r.RecordingID
+		}
 	case "project.stage":
 		err = w.transition(ctx)
 	case "proposal.draft":
