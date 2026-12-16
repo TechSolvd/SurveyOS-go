@@ -11,7 +11,7 @@ import (
 // One scoped relation supplies the page, totals, detail and recents. Joining
 // only one task aggregate avoids multiplying projects by duties or tasks.
 const jobs = `WITH visible AS (
- SELECT p.id,p.job_number,p.name,p.site_address,p.service,c.name AS client_name,p.stage,
+ SELECT CASE WHEN @all THEN p.lead_id::text END AS lead_id,p.id,p.job_number,p.name,p.site_address,p.service,c.name AS client_name,p.stage,
  p.created_at,p.stage_entered_at,p.version,p.held_at IS NOT NULL AS held,
  to_char(p.target_date,'YYYY-MM-DD') AS target_date,p.county,p.estimated_field_minutes,p.estimated_points,
  t.open_tasks,t.next_due_at,t.overdue,t.due_now,t.upcoming,t.today
@@ -28,7 +28,7 @@ const jobs = `WITH visible AS (
  SELECT FROM project_assignments a WHERE a.project_id=p.id AND a.staff_id=@actor))
 )`
 
-const columns = `v.id::text,v.job_number,v.name,v.site_address,v.service,v.client_name,v.stage,
+const columns = `v.lead_id,v.id::text,v.job_number,v.name,v.site_address,v.service,v.client_name,v.stage,
  v.created_at,v.stage_entered_at,v.version,v.held,v.target_date,v.county,v.estimated_field_minutes,
  v.estimated_points,v.open_tasks,v.next_due_at`
 
@@ -100,6 +100,9 @@ func (s *Store) Dashboard(ctx context.Context, hash [32]byte, f Filter) (Dashboa
 		d.Recent, err = collect[Job](ctx, sc.tx, jobs+" SELECT "+columns+`
  FROM visible v JOIN recent_projects r ON r.project_id=v.id
  WHERE r.staff_id=@actor AND r.office_id=@office ORDER BY r.viewed_at DESC,v.id LIMIT 10`, sc.args(sc.coordinator))
+		if err == nil && f.Queue == "office" {
+			return sc.leadPreview(ctx, &d)
+		}
 		return err
 	})
 	return d, err

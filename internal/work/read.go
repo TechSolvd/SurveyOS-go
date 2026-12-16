@@ -23,6 +23,7 @@ type Filter struct {
 }
 
 type Job struct {
+	LeadID                *string    `json:"leadId,omitempty"`
 	ID                    string     `json:"id"`
 	JobNumber             string     `json:"jobNumber"`
 	Name                  string     `json:"name"`
@@ -43,15 +44,17 @@ type Job struct {
 }
 
 type Dashboard struct {
-	OfficeID   string    `json:"officeId"`
-	AsOf       time.Time `json:"asOf"`
-	Rows       []Job     `json:"rows"`
-	Recent     []Job     `json:"recent"`
-	NextCursor string    `json:"nextCursor,omitempty"`
-	Total      int       `json:"total"`
-	Overdue    int       `json:"overdue"`
-	DueNow     int       `json:"dueNow"`
-	Upcoming   int       `json:"upcoming"`
+	DueLeadCount  *int           `json:"dueLeadCount,omitempty"`
+	LeadReminders []LeadReminder `json:"leadReminders,omitempty"`
+	OfficeID      string         `json:"officeId"`
+	AsOf          time.Time      `json:"asOf"`
+	Rows          []Job          `json:"rows"`
+	Recent        []Job          `json:"recent"`
+	NextCursor    string         `json:"nextCursor,omitempty"`
+	Total         int            `json:"total"`
+	Overdue       int            `json:"overdue"`
+	DueNow        int            `json:"dueNow"`
+	Upcoming      int            `json:"upcoming"`
 }
 
 type Worker struct {
