@@ -683,6 +683,10 @@ func lcForeignValue(key string) string {
 		return `true`
 	case "assignments":
 		return `[]`
+	case "estimatedPoints", "estimatedFieldMinutes":
+		// Integer fields: a string would be rejected for its type even if the
+		// member were wrongly allowlisted, masking the regression.
+		return `1`
 	}
 	return `"x"`
 }
