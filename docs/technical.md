@@ -290,7 +290,10 @@ required details. Terminal records are read-only except dedicated archive.
 GET /api/v1/leads requires officeId. queue defaults to open. Also support due,
 terminal and archived. Due means a non-null next contact at or before the
 snapshot instant on an open lead. Order by high, normal, low then earliest
-due time with nulls last, then UUID. Use E2 cursor paging. Each row includes
+due time with nulls last, then UUID. Use E2 cursor paging. A due cursor
+binds the first page's cutoff to avoid shifting rows as time advances.
+A fresh queue refreshes that cutoff. Each page checks live permissions and
+record state. Each row includes
 its original inquiry, attempts and any project link. The coordinator dashboard
 shows the count and first five due reminders with access to the full queue.
 

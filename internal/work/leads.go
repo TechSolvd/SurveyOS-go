@@ -2,9 +2,12 @@ package work
 
 import (
 	"context"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/TechSolvd/SurveyOS-go/internal/access"
+	"github.com/jackc/pgx/v5"
 )
 
 // Inquiry is the coordinator-only contact snapshot. Keep the initial values
@@ -68,19 +71,21 @@ type LeadReminder struct {
 // identical predicates, priority ranks, and the database snapshot clock.
 const (
 	openLeads = "l.archived_at IS NULL AND l.status NOT IN ('lost','converted')"
-	dueLeads  = openLeads + " AND l.next_followup_at IS NOT NULL AND l.next_followup_at<=transaction_timestamp()"
+	clock     = "coalesce(@cutoff::timestamptz,transaction_timestamp())"
+	dueLeads  = openLeads + " AND l.next_followup_at IS NOT NULL AND l.next_followup_at<=" + clock
 	leadOrder = " ORDER BY CASE l.priority WHEN 'high' THEN 1 WHEN 'normal' THEN 2 ELSE 3 END,l.next_followup_at NULLS LAST,l.id"
 )
 
 func (sc scope) leadPreview(ctx context.Context, d *Dashboard) error {
 	var count int
-	const from = " FROM leads l WHERE l.office_id=$1 AND " + dueLeads
-	if err := sc.tx.QueryRow(ctx, "SELECT count(*)"+from, sc.office).Scan(&count); err != nil {
+	const from = " FROM leads l WHERE l.office_id=@office AND " + dueLeads
+	args := pgx.NamedArgs{"office": sc.office, "cutoff": d.AsOf}
+	if err := sc.tx.QueryRow(ctx, "SELECT count(*)"+from, args).Scan(&count); err != nil {
 		return err
 	}
 	d.DueLeadCount = &count
 	var err error
-	d.LeadReminders, err = collect[LeadReminder](ctx, sc.tx, "SELECT l.id::text,l.prospect_name,l.service,l.priority,l.next_followup_at"+from+leadOrder+" LIMIT 5", sc.office)
+	d.LeadReminders, err = collect[LeadReminder](ctx, sc.tx, "SELECT l.id::text,l.prospect_name,l.service,l.priority,l.next_followup_at"+from+leadOrder+" LIMIT 5", args)
 	return err
 }
 
@@ -103,14 +108,33 @@ func (s *Store) Leads(ctx context.Context, hash [32]byte, f Filter) (LeadPage, e
 		return page, access.ErrInvalid
 	}
 	err := s.read(ctx, hash, f.OfficeID, true, func(sc scope) error {
-		offset, err := pageOffset(f, sc.staff, "leads")
+		// Retain the first page's due cutoff. Reauthorize and reread live
+		// lead state on every request. The MAC also binds the cutoff.
+		resource := "leads"
+		var cutoff *time.Time
+		if f.Queue == "due" && f.Cursor != "" {
+			stamp, token, ok := strings.Cut(f.Cursor, ".")
+			micros, err := strconv.ParseInt(stamp, 10, 64)
+			if !ok || token == "" || err != nil {
+				return access.ErrInvalid
+			}
+			f.Cursor = token
+			resource += ":" + stamp
+			instant := time.UnixMicro(micros).UTC()
+			cutoff = &instant
+		}
+		offset, err := pageOffset(f, sc.staff, resource)
 		if err != nil {
 			return err
 		}
-		where := " WHERE l.office_id=$1 AND " + predicate
-		if err = sc.tx.QueryRow(ctx, "SELECT transaction_timestamp(),count(*) FROM leads l"+where, sc.office).Scan(&page.AsOf, &page.Total); err != nil {
+		where := " WHERE l.office_id=@office AND " + predicate
+		args := pgx.NamedArgs{"office": sc.office, "cutoff": cutoff}
+		// The first page uses the transaction clock for both the count
+		// and row queries. Later due pages supply the signed instant.
+		if err := sc.tx.QueryRow(ctx, "SELECT "+clock+",count(*) FROM leads l"+where, args).Scan(&page.AsOf, &page.Total); err != nil {
 			return err
 		}
+		args["pageSize"], args["offset"] = pageSize, int64(offset)
 		page.Rows, err = collect[Lead](ctx, sc.tx, `SELECT l.id::text,l.version,l.created_at,l.status,
  l.prospect_name,l.service,l.priority,l.company,l.email,l.phone,l.site_address,l.county,l.source,
  l.owner_id::text,l.estimated_fee::text,l.notes,l.next_followup_at,o.display_name,p.id::text,l.archived_at,l.original_inquiry,
@@ -119,9 +143,15 @@ func (s *Store) Leads(ctx context.Context, hash [32]byte, f Filter) (LeadPage, e
  ORDER BY a.happened_at DESC,a.id) FROM followups a JOIN staff actor ON actor.id=a.staff_id
  WHERE a.lead_id=l.id),'[]'::jsonb)
  FROM leads l LEFT JOIN staff o ON o.id=l.owner_id
- LEFT JOIN projects p ON p.office_id=l.office_id AND p.lead_id=l.id`+where+leadOrder+" LIMIT $2 OFFSET $3", sc.office, pageSize, int64(offset))
+ LEFT JOIN projects p ON p.office_id=l.office_id AND p.lead_id=l.id`+where+leadOrder+" LIMIT @pageSize OFFSET @offset", args)
 		if err == nil && int(offset)+len(page.Rows) < page.Total {
-			page.NextCursor = pageToken(f, sc.staff, "leads", offset+pageSize)
+			prefix := ""
+			if f.Queue == "due" {
+				stamp := strconv.FormatInt(page.AsOf.UnixMicro(), 10)
+				prefix = stamp + "."
+				resource = "leads:" + stamp
+			}
+			page.NextCursor = prefix + pageToken(f, sc.staff, resource, offset+pageSize)
 		}
 		return err
 	})

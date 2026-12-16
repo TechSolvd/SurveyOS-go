@@ -6,18 +6,70 @@ import { JobFields } from "./Project";
 
 type Props = { lead: Lead; close: () => void };
 
-function Reminder({ zone, initial }: { zone: string; initial?: string }) {
+function OfficeTime({
+  zone,
+  initial,
+  name,
+}: {
+  zone: string;
+  initial?: string;
+  name: "next" | "happenedAt";
+}) {
+  const [value, setValue] = useState(() => (initial ? localInput(initial, zone) : ""));
+  const occurrences = possibleInstants(value, zone);
+  const preferred =
+    initial &&
+    occurrences.find((iso) => Date.parse(iso) === Math.floor(Date.parse(initial) / 1000) * 1000);
   return (
-    <label className="field">
-      Next contact ({zone}, optional)
-      <input
-        name="next"
-        type="datetime-local"
-        step={1}
-        defaultValue={initial && localInput(initial, zone)}
-      />
-    </label>
+    <>
+      <label className="field">
+        {name === "next" ? "Next contact (" + zone + ", optional)" : "Attempt time (" + zone + ")"}
+        <input
+          type="datetime-local"
+          step={1}
+          name={name}
+          required={name === "happenedAt"}
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+        />
+      </label>
+      {occurrences.length > 1 && (
+        <label className="field">
+          {name === "next" ? "Which occurrence for next contact?" : "Which occurrence for attempt?"}
+          <select key={value} name={name + "Occurrence"} required defaultValue={preferred ?? ""}>
+            <option value="" disabled>
+              Choose the time offset
+            </option>
+            {occurrences.map((iso, i) => (
+              <option key={iso} value={iso}>
+                {i === 0 ? "First" : "Second"} ·{" "}
+                {new Date(iso).toLocaleTimeString("en-US", {
+                  timeZone: zone,
+                  timeZoneName: "shortOffset",
+                })}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+    </>
   );
+}
+
+function officeInstant(
+  form: FormData,
+  name: "next" | "happenedAt",
+  zone: string,
+  initial?: string,
+) {
+  const selected = field(form, name + "Occurrence");
+  const original =
+    initial &&
+    (!selected ||
+      Math.floor(Date.parse(initial) / 1000) === Math.floor(Date.parse(selected) / 1000))
+      ? initial
+      : selected;
+  return dueInstant(field(form, name), zone, original);
 }
 
 export function Intake({ lead, close }: { lead?: Lead; close: () => void }) {
@@ -62,7 +114,7 @@ export function Intake({ lead, close }: { lead?: Lead; close: () => void }) {
             ownerId: get("ownerId"),
             estimatedFee: get("estimatedFee"),
             notes: get("notes"),
-            nextFollowupAt: dueInstant(field(form, "next"), zone, lead?.nextFollowupAt),
+            nextFollowupAt: officeInstant(form, "next", zone, lead?.nextFollowupAt),
           };
         }}
       >
@@ -139,7 +191,7 @@ export function Intake({ lead, close }: { lead?: Lead; close: () => void }) {
               defaultValue={lead?.estimatedFee}
             />
           </label>
-          <Reminder zone={zone} initial={lead?.nextFollowupAt} />
+          <OfficeTime name="next" zone={zone} initial={lead?.nextFollowupAt} />
         </div>
         <label className="field">
           Notes
@@ -154,8 +206,6 @@ export function Attempt({ lead, close }: Props) {
   const { office } = useOffice();
   const zone = office.timeZone ?? "America/New_York";
   const [now] = useState(() => new Date(Math.floor(Date.now() / 1000) * 1000).toISOString());
-  const [attempt, setAttempt] = useState(() => localInput(now, zone));
-  const occurrences = possibleInstants(attempt, zone);
   return (
     <Editor
       action="lead.followup"
@@ -167,8 +217,8 @@ export function Attempt({ lead, close }: Props) {
         channel: field(form, "channel"),
         outcome: field(form, "outcome"),
         note: field(form, "note") || undefined,
-        happenedAt: dueInstant(field(form, "happenedAt"), zone, field(form, "occurrence") || now),
-        nextFollowupAt: dueInstant(field(form, "next"), zone),
+        happenedAt: officeInstant(form, "happenedAt", zone, now),
+        nextFollowupAt: officeInstant(form, "next", zone),
       })}
     >
       <h3>Contact attempt</h3>
@@ -182,42 +232,8 @@ export function Attempt({ lead, close }: Props) {
           Outcome
           <input required name="outcome" />
         </label>
-        <label className="field">
-          Attempt time ({zone})
-          <input
-            type="datetime-local"
-            required
-            step={1}
-            name="happenedAt"
-            value={attempt}
-            onChange={(e) => setAttempt(e.target.value)}
-          />
-        </label>
-        {occurrences.length > 1 && (
-          <label className="field">
-            Which occurrence?
-            <select
-              key={attempt}
-              name="occurrence"
-              required
-              defaultValue={occurrences.includes(now) ? now : ""}
-            >
-              <option value="" disabled>
-                Choose the time offset
-              </option>
-              {occurrences.map((iso, i) => (
-                <option key={iso} value={iso}>
-                  {i === 0 ? "First" : "Second"} ·{" "}
-                  {new Date(iso).toLocaleTimeString("en-US", {
-                    timeZone: zone,
-                    timeZoneName: "shortOffset",
-                  })}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-        <Reminder zone={zone} />
+        <OfficeTime zone={zone} name="happenedAt" initial={now} />
+        <OfficeTime name="next" zone={zone} />
       </div>
       <label className="field">
         Note

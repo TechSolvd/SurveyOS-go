@@ -163,7 +163,15 @@ func TestLeadQueue(t *testing.T) {
 	}
 	cursor := "&cursor=" + *first.NextCursor
 	b.get(t, u+"&queue=open"+cursor, 422, nil)
+	// Simulate the clock advancing past a high-priority reminder.
+	if _, err := owner.Exec(t.Context(), `UPDATE leads SET next_followup_at=$1::timestamptz+interval '1 microsecond' WHERE prospect_name='Not yet'`, first.AsOf); err != nil {
+		t.Fatal(err)
+	}
 	b.get(t, u+"&queue=due"+cursor, 200, &second)
+	if !second.AsOf.Equal(first.AsOf) {
+		t.Fatal("due cutoff changed")
+	}
+	b.get(t, u+"&queue=due&cursor=0"+*first.NextCursor, 422, nil)
 	if second.Total != 28 || len(second.Rows) != 3 || second.NextCursor != nil || second.Rows[2].ProspectName != "Low early" {
 		t.Fatal("unexpected second page")
 	}
@@ -176,11 +184,16 @@ func TestLeadQueue(t *testing.T) {
 	}
 	var dash Dashboard
 	b.get(t, "/api/v1/dashboard?officeId="+office, 200, &dash)
-	if dash.DueLeadCount == nil || *dash.DueLeadCount != 28 || dash.LeadReminders == nil || len(*dash.LeadReminders) != 5 {
+	if dash.DueLeadCount == nil || *dash.DueLeadCount != 29 || dash.LeadReminders == nil || len(*dash.LeadReminders) != 5 {
 		t.Fatal("missing scoped reminders")
 	}
+	var refreshed LeadPage
+	b.get(t, u+"&queue=due", 200, &refreshed)
+	if refreshed.Total != 29 || len(refreshed.Rows) < 5 {
+		t.Fatal("fresh queue missed newly due lead")
+	}
 	for i, r := range *dash.LeadReminders {
-		if r.Id != first.Rows[i].Id {
+		if r.Id != refreshed.Rows[i].Id {
 			t.Fatal("inconsistent preview")
 		}
 	}

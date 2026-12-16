@@ -455,8 +455,17 @@ it("records a chosen occurrence of a repeated office hour", async () => {
   fireEvent.change(screen.getByLabelText(/which occurrence/i), {
     target: { value: "2026-11-01T06:30:00.000Z" },
   });
+  fireEvent.change(screen.getByLabelText(/^Next contact/i), {
+    target: { value: "2026-11-01T01:55" },
+  });
+  fireEvent.change(screen.getByLabelText(/which occurrence for next contact/i), {
+    target: { value: "2026-11-01T06:55:00.000Z" },
+  });
   await click(/^save attempt$/i);
   await screen.findByText("Welcome back");
+  expect(JSON.parse(read.mock.calls[3]?.[1]?.body as string).input.nextFollowupAt).toBe(
+    "2026-11-01T06:55:00.000Z",
+  );
   expect(JSON.parse(read.mock.calls[3]?.[1]?.body as string).input.happenedAt).toBe(
     "2026-11-01T06:30:00.000Z",
   );
