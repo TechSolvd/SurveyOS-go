@@ -14,6 +14,17 @@ and issues before implementation.
 | When does an offer expire? | Use the owning office’s calendar. Both the external decision and its recording must precede the start of the day after the validity date. | A delayed expiry job cannot extend validity. An earlier decision date cannot rescue a late entry. |
 | Who can cancel? | The authorized coordinator applies the existing B3 project cancellation rules. Supersede open offers on cancellation. Preserve accepted terms and evidence. | Reject cancellation from delivery onward or with open tasks or visits. A client rejection alone leaves the job in quote. |
 
+The proposed authority check extends F06.B. The coordinator would review
+the evidence for authority to act for this client before recording either
+outcome. The system would check the recorder’s grant and the evidence version.
+It would make no automated determination of the signer’s authority.
+If approved, add this staff responsibility to F06.B.
+
+For a new decision, use database time sampled after obtaining the project
+and evidence locks and rechecking access. Use the same instant for expiry
+validation and audit entry time. Keep the external decision time separate.
+A replay of a prior committed decision follows A3.
+
 The coordinator records an external decision. Phase 1 sends no email,
 publishes no document and creates no portal account, invoice or payment.
 Explicit client sharing and online assent stay in Phase 2.
@@ -35,7 +46,9 @@ Explicit client sharing and online assent stay in Phase 2.
   otherwise valid decision recorded at 23:59:59 on June 30. Reject a fresh
   entry at 00:00 on July 1 even if the client decided on June 30. Reject
   decisions before issue, in the future, on hold or against withdrawn terms.
-  Recheck at office midnight across a daylight-saving transition.
+  If the request arrives at 23:59:59 but waits for the project lock until
+  00:00, reject the new decision and leave the quote unchanged. Repeat on
+  an office-local day with a daylight-saving transition.
 - Require a ready, unretired proposal evidence version for the same job
   for either outcome. Deny cross-office, wrong-category and quarantined
   evidence. A failure after linking evidence rolls back the link, decision,
