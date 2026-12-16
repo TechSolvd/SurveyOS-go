@@ -124,7 +124,7 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	fileCommand := r.Method == http.MethodPost && strings.HasPrefix(r.URL.Path, "/api/v1/offices/") && strings.Contains(r.URL.Path, "/documents/")
 	upload := fileCommand && !strings.HasSuffix(r.URL.Path, "/retire")
 	timeout := 30 * time.Second
-	if upload {
+	if upload || (r.Method == http.MethodGet && strings.Contains(r.URL.Path, "/documents/")) {
 		timeout = 3 * time.Minute
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), timeout)

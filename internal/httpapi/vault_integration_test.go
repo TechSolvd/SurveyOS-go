@@ -167,7 +167,11 @@ func TestVaultMigration(t *testing.T) {
 	f.exec("DELETE FROM document_uploads")
 	job := f.change(start)
 	f.conflict(start)
+	// An operator pause during the last permitted copy must not spend it.
+	f.exec("UPDATE storage_jobs SET attempts=4,lease=gen_random_uuid() WHERE id=$1", job)
 	f.change(vault.Command{Action: "pause", ID: job})
+	require.Equal(t, 3, f.status().Jobs[0].Attempts)
+	f.exec("UPDATE storage_jobs SET attempts=0 WHERE id=$1", job)
 	f.conflict(vault.Command{Action: "disable", ID: dst})
 	f.conflict(vault.Command{Action: "retire", ID: src})
 	require.NoError(t, f.service.Migrate(ctx))

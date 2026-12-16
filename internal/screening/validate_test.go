@@ -59,7 +59,7 @@ func TestValidate(t *testing.T) {
 		data []byte
 		mime string
 	}{
-		{"概要.PnG", p, "image/png"}, {"photo 1.jpg", j, "image/jpeg"}, {"photo.JPEG", j, "image/jpeg"},
+		{"map\u202fscan.png", p, "image/png"}, {"概要.PnG", p, "image/png"}, {"photo 1.jpg", j, "image/jpeg"}, {"photo.JPEG", j, "image/jpeg"},
 		{"plan.pdf", doc, "application/pdf"}, {"fake.pdf", p, ""}, {"fake.png", j, ""}, {"fake.jpeg", doc, ""},
 		{"empty.png", nil, ""}, {"bad.png", p[:len(p)-1], ""}, {"bad.jpg", j[:len(j)-2], ""},
 		{"bad.pdf", []byte("%PDF-1.5\nrandom\n%%EOF"), ""},

@@ -224,12 +224,23 @@ func (s *server) DownloadDocument(w http.ResponseWriter, r *http.Request, office
 		workResponse(w, 200, nil, err)
 		return
 	}
+	if deadline, ok := r.Context().Deadline(); ok {
+		err = http.NewResponseController(w).SetWriteDeadline(deadline)
+		if err != nil && !errors.Is(err, http.ErrNotSupported) {
+			fail(w, 503)
+			s.finishDownload(r, q, f, false)
+			return
+		}
+	}
 	w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": f.Filename}))
 	w.Header().Set("Content-Type", "application/octet-stream")
 	w.Header().Set("Content-Length", strconv.Itoa(len(f.Data)))
 	w.WriteHeader(200)
 	n, err := w.Write(f.Data)
-	complete := err == nil && n == len(f.Data) && http.NewResponseController(w).Flush() == nil && r.Context().Err() == nil
+	complete := err == nil && n == len(f.Data) && http.NewResponseController(w).Flush() == nil
+	s.finishDownload(r, q, f, complete)
+}
+func (s *server) finishDownload(r *http.Request, q documents.Query, f documents.File, complete bool) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 2*time.Second)
 	defer cancel()
 	if s.files.Finish(ctx, q, f, complete) != nil {
@@ -285,6 +296,11 @@ func (s *server) ManageStorage(w http.ResponseWriter, r *http.Request, _ ManageS
 	}
 	b, err := io.ReadAll(r.Body)
 	if err != nil {
+		var large *http.MaxBytesError
+		if errors.As(err, &large) {
+			fail(w, 413)
+			return
+		}
 		fail(w, 400)
 		return
 	}

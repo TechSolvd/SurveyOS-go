@@ -58,7 +58,7 @@ func Validate(name string, data []byte) (string, error) {
 func validName(s string) bool {
 	return len(s) <= 255 && len(s) > len(path.Ext(s)) && utf8.ValidString(s) &&
 		strings.TrimSpace(s) == s && !strings.ContainsAny(s, "/\\:") &&
-		strings.IndexFunc(s, func(r rune) bool { return !unicode.IsPrint(r) }) == -1
+		strings.IndexFunc(s, func(r rune) bool { return !unicode.IsPrint(r) && !unicode.Is(unicode.Zs, r) }) == -1
 }
 
 // Block embedded archive signatures too, including self-extracting ZIP forms.

@@ -187,6 +187,11 @@ func TestDocumentHTTP(t *testing.T) {
 	denied.Header.Set("Content-Type", "application/json")
 	t.Setenv("SURVEYOS_STORAGE_KEY", base64.StdEncoding.EncodeToString(make([]byte, 32)))
 	send(denied, 403)
+	large := request("POST", "/api/v1/storage", bytes.NewReader(make([]byte, 65537)))
+	large.ContentLength = -1
+	large.TransferEncoding = []string{"chunked"}
+	large.Header.Set("Content-Type", "application/json")
+	send(large, 413)
 	check("SELECT count(*)=1 FROM audit_events a WHERE action='storage.rotate' AND outcome='denied' AND row_to_json(a)::text NOT LIKE '%rotation-canary%'")
 	valid := func() *http.Request { return upload(filename, data.Bytes(), "") }
 	r := valid()

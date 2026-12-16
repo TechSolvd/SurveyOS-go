@@ -55,7 +55,7 @@ func apply(ctx context.Context, tx pgx.Tx, c Command, id string, p prepared) err
  AND NOT EXISTS(SELECT FROM document_uploads WHERE backend_id=s.id)
  AND NOT EXISTS(SELECT FROM storage_jobs WHERE (source IN (s.id,d.id) OR destination IN (s.id,d.id)) AND state<>'complete')`, id, c.ID, c.Destination)
 	case "pause":
-		return update("UPDATE storage_jobs SET state='paused',lease=NULL WHERE id=$1 AND state='running'", id)
+		return update("UPDATE storage_jobs SET state='paused',attempts=CASE WHEN lease IS NULL THEN attempts ELSE greatest(0,attempts-1) END,lease=NULL WHERE id=$1 AND state='running'", id)
 	case "retry", "resume":
 		from := "paused"
 		if c.Action == "retry" {

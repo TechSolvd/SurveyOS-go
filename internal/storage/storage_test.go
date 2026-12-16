@@ -1,6 +1,7 @@
 package storage
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -194,6 +195,62 @@ func TestS3ProbeAndUpload(t *testing.T) {
 			got, err := s.Get(t.Context(), "document", 7)
 			require.NoError(t, err)
 			require.Equal(t, []byte("private"), got)
+		})
+	}
+}
+
+// Exercise the same public contract without relying on network access.
+// The synthetic object service rejects conditional collisions like S3.
+func TestPrivateObjectContract(t *testing.T) {
+	t.Setenv("SURVEYOS_STORAGE_ROOT", t.TempDir())
+	disk, err := Open(Config{Kind: "local", Bucket: "contract"})
+	require.NoError(t, err)
+	objects := map[string][]byte{}
+	client := &http.Client{Transport: transport(func(req *http.Request) (*http.Response, error) {
+		if err := req.Context().Err(); err != nil {
+			return nil, err
+		}
+		name := req.URL.Path
+		var data []byte
+		status := 200
+		switch {
+		case req.Header.Get("Authorization") == "":
+			status = 403
+		case req.Method == "PUT":
+			if objects[name] != nil || req.Header.Get("If-None-Match") != "*" {
+				status = 412
+				break
+			}
+			b, err := io.ReadAll(req.Body)
+			if err != nil {
+				return nil, err
+			}
+			objects[name] = b
+		case req.Method == "GET":
+			data = objects[name]
+			if data == nil {
+				status = 404
+			}
+		case req.Method == "DELETE":
+			delete(objects, name)
+		}
+		return &http.Response{StatusCode: status, Header: make(http.Header), Body: io.NopCloser(bytes.NewReader(data)), ContentLength: int64(len(data)), Request: req}, nil
+	})}
+	for name, adapter := range map[string]Store{"local": disk, "s3": newS3(testConfig(), client)} {
+		t.Run(name, func(t *testing.T) {
+			ctx := t.Context()
+			_, err := adapter.Get(ctx, "missing", 20)
+			require.Error(t, err)
+			canceled, cancel := context.WithCancel(ctx)
+			cancel()
+			require.Error(t, adapter.Put(canceled, "record", []byte("lost")))
+			require.NoError(t, adapter.Put(ctx, "record", []byte("safe")))
+			require.Error(t, adapter.Put(ctx, "record", []byte("lost")))
+			_, err = adapter.Get(canceled, "record", 4)
+			require.Error(t, err)
+			got, err := adapter.Get(ctx, "record", 4)
+			require.NoError(t, err)
+			require.Equal(t, "safe", string(got))
 		})
 	}
 }
