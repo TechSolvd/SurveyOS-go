@@ -4,6 +4,96 @@
  * SurveyOS employee API
  * OpenAPI spec version: 1.0.0
  */
+export interface StorageBackend {
+  id: string;
+  name: string;
+  kind: string;
+  endpoint: string;
+  region: string;
+  bucket: string;
+  pathStyle: boolean;
+  enabled: boolean;
+  primary: boolean;
+  health: string;
+}
+
+export interface MigrationJob {
+  id: string;
+  source: string;
+  destination: string;
+  state: string;
+  total: number;
+  completed: number;
+  attempts: number;
+  failure: string;
+}
+
+export interface StorageStatus {
+  version: number;
+  backends: StorageBackend[];
+  jobs: MigrationJob[];
+}
+
+export type StorageCommandAction = (typeof StorageCommandAction)[keyof typeof StorageCommandAction];
+
+export const StorageCommandAction = {
+  create: "create",
+  rotate: "rotate",
+  probe: "probe",
+  enable: "enable",
+  disable: "disable",
+  primary: "primary",
+  retire: "retire",
+  migrate: "migrate",
+  pause: "pause",
+  resume: "resume",
+  retry: "retry",
+} as const;
+
+export interface StorageCommand {
+  action: StorageCommandAction;
+  id?: string;
+  destination?: string;
+  name?: string;
+  kind?: string;
+  endpoint?: string;
+  region?: string;
+  bucket?: string;
+  pathStyle?: boolean;
+  accessKey?: string;
+  secretKey?: string;
+}
+
+export interface DocumentResult {
+  state?: string;
+  id: string;
+  version: number;
+}
+
+export interface DocumentVersion {
+  id: string;
+  documentId: string;
+  title: string;
+  filename: string;
+  category: string;
+  state: string;
+  number: number;
+  size: number;
+  createdAt: string;
+  retired: boolean;
+}
+
+export interface DocumentHistory {
+  version: number;
+  versions: DocumentVersion[];
+}
+
+export interface UploadForm {
+  title: string;
+  documentId?: string;
+  file: Blob | File;
+}
+
 export interface Office {
   id: string;
   name: string;
@@ -14,6 +104,7 @@ export interface Office {
 }
 
 export interface Employee {
+  storageAdmin?: boolean;
   staffId?: string;
   userId: string;
   displayName: string;
@@ -114,6 +205,7 @@ export interface StageEvent {
 }
 
 export interface ProjectDetail {
+  documentVersionCount?: number;
   job: Job;
   assignments: Assigned[];
   tasks: WorkTask[];
@@ -197,6 +289,24 @@ export interface WorkResult {
 export type FailureResponse = Failure;
 
 export type OfficeFilterParameter = string;
+
+export type ManageStorageHeaders = {
+  "X-CSRF-Token": string;
+  "If-Match": string;
+  "Idempotency-Key": string;
+};
+
+export type UploadDocumentHeaders = {
+  "X-CSRF-Token": string;
+  "If-Match": string;
+  "Idempotency-Key": string;
+};
+
+export type RetireDocumentHeaders = {
+  "X-CSRF-Token": string;
+  "If-Match": string;
+  "Idempotency-Key": string;
+};
 
 export type GetDashboardParams = {
   officeId: string;
@@ -336,6 +446,420 @@ const getHeaders = (
     RequestInit["headers"],
     Record<string, unknown>
   >;
+};
+
+export type getStorageResponse200 = {
+  data: StorageStatus;
+  status: 200;
+};
+
+export type getStorageResponseDefault = {
+  data: FailureResponse;
+  status: Exclude<HTTPStatusCodes, 200>;
+};
+
+export type getStorageResponseSuccess = getStorageResponse200 & {
+  headers: Headers;
+};
+export type getStorageResponseError = getStorageResponseDefault & {
+  headers: Headers;
+};
+
+export type getStorageResponse = getStorageResponseSuccess | getStorageResponseError;
+
+export const getGetStorageUrl = () => {
+  return `/api/v1/storage`;
+};
+
+export const getStorage = async (options?: RequestInit): Promise<getStorageResponse> => {
+  const res = await fetch(getGetStorageUrl(), {
+    ...options,
+    method: "GET",
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: getStorageResponse["data"] = body ? JSON.parse(body) : {};
+  return { data, status: res.status, headers: res.headers } as getStorageResponse;
+};
+
+export type manageStorageResponse200 = {
+  data: DocumentResult;
+  status: 200;
+};
+
+export type manageStorageResponseDefault = {
+  data: FailureResponse;
+  status: Exclude<HTTPStatusCodes, 200>;
+};
+
+export type manageStorageResponseSuccess = manageStorageResponse200 & {
+  headers: Headers;
+};
+export type manageStorageResponseError = manageStorageResponseDefault & {
+  headers: Headers;
+};
+
+export type manageStorageResponse = manageStorageResponseSuccess | manageStorageResponseError;
+
+export const getManageStorageUrl = () => {
+  return `/api/v1/storage`;
+};
+
+export const manageStorage = async (
+  storageCommand: StorageCommand,
+  headers: ManageStorageHeaders,
+  options?: RequestInit,
+): Promise<manageStorageResponse> => {
+  const res = await fetch(getManageStorageUrl(), {
+    ...options,
+    method: "POST",
+    headers: getHeaders({ "Content-Type": "application/json" }, headers, options?.headers),
+    body: JSON.stringify(storageCommand),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: manageStorageResponse["data"] = body ? JSON.parse(body) : {};
+  return { data, status: res.status, headers: res.headers } as manageStorageResponse;
+};
+
+export type listDocumentsResponse200 = {
+  data: DocumentHistory;
+  status: 200;
+};
+
+export type listDocumentsResponseDefault = {
+  data: FailureResponse;
+  status: Exclude<HTTPStatusCodes, 200>;
+};
+
+export type listDocumentsResponseSuccess = listDocumentsResponse200 & {
+  headers: Headers;
+};
+export type listDocumentsResponseError = listDocumentsResponseDefault & {
+  headers: Headers;
+};
+
+export type listDocumentsResponse = listDocumentsResponseSuccess | listDocumentsResponseError;
+
+export const getListDocumentsUrl = (officeId: string, projectId: string, category: string) => {
+  return `/api/v1/offices/${officeId}/projects/${projectId}/documents/${category}`;
+};
+
+export const listDocuments = async (
+  officeId: string,
+  projectId: string,
+  category: string,
+  options?: RequestInit,
+): Promise<listDocumentsResponse> => {
+  const res = await fetch(getListDocumentsUrl(officeId, projectId, category), {
+    ...options,
+    method: "GET",
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: listDocumentsResponse["data"] = body ? JSON.parse(body) : {};
+  return { data, status: res.status, headers: res.headers } as listDocumentsResponse;
+};
+
+export type uploadDocumentResponse202 = {
+  data: DocumentResult;
+  status: 202;
+};
+
+export type uploadDocumentResponse400 = {
+  data: FailureResponse;
+  status: 400;
+};
+
+export type uploadDocumentResponse401 = {
+  data: FailureResponse;
+  status: 401;
+};
+
+export type uploadDocumentResponse403 = {
+  data: FailureResponse;
+  status: 403;
+};
+
+export type uploadDocumentResponse404 = {
+  data: FailureResponse;
+  status: 404;
+};
+
+export type uploadDocumentResponse409 = {
+  data: FailureResponse;
+  status: 409;
+};
+
+export type uploadDocumentResponse412 = {
+  data: FailureResponse;
+  status: 412;
+};
+
+export type uploadDocumentResponse413 = {
+  data: FailureResponse;
+  status: 413;
+};
+
+export type uploadDocumentResponse415 = {
+  data: FailureResponse;
+  status: 415;
+};
+
+export type uploadDocumentResponse422 = {
+  data: FailureResponse;
+  status: 422;
+};
+
+export type uploadDocumentResponse428 = {
+  data: FailureResponse;
+  status: 428;
+};
+
+export type uploadDocumentResponse503 = {
+  data: FailureResponse;
+  status: 503;
+};
+
+export type uploadDocumentResponseDefault = {
+  data: FailureResponse;
+  status: Exclude<
+    HTTPStatusCodes,
+    202 | 400 | 401 | 403 | 404 | 409 | 412 | 413 | 415 | 422 | 428 | 503
+  >;
+};
+
+export type uploadDocumentResponseSuccess = uploadDocumentResponse202 & {
+  headers: Headers;
+};
+export type uploadDocumentResponseError = (
+  | uploadDocumentResponse400
+  | uploadDocumentResponse401
+  | uploadDocumentResponse403
+  | uploadDocumentResponse404
+  | uploadDocumentResponse409
+  | uploadDocumentResponse412
+  | uploadDocumentResponse413
+  | uploadDocumentResponse415
+  | uploadDocumentResponse422
+  | uploadDocumentResponse428
+  | uploadDocumentResponse503
+  | uploadDocumentResponseDefault
+) & {
+  headers: Headers;
+};
+
+export type uploadDocumentResponse = uploadDocumentResponseSuccess | uploadDocumentResponseError;
+
+export const getUploadDocumentUrl = (officeId: string, projectId: string, category: string) => {
+  return `/api/v1/offices/${officeId}/projects/${projectId}/documents/${category}`;
+};
+
+export const uploadDocument = async (
+  officeId: string,
+  projectId: string,
+  category: string,
+  uploadForm: UploadForm,
+  headers: UploadDocumentHeaders,
+  options?: RequestInit,
+): Promise<uploadDocumentResponse> => {
+  const formData = new FormData();
+  formData.append(`title`, uploadForm.title);
+  if (uploadForm.documentId !== undefined) {
+    formData.append(`documentId`, uploadForm.documentId);
+  }
+  formData.append(`file`, uploadForm.file);
+
+  const res = await fetch(getUploadDocumentUrl(officeId, projectId, category), {
+    ...options,
+    method: "POST",
+    headers: getHeaders(headers, options?.headers),
+    body: formData,
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: uploadDocumentResponse["data"] = body ? JSON.parse(body) : {};
+  return { data, status: res.status, headers: res.headers } as uploadDocumentResponse;
+};
+
+export type downloadDocumentResponse200 = {
+  data: Blob;
+  status: 200;
+};
+
+export type downloadDocumentResponse400 = {
+  data: FailureResponse;
+  status: 400;
+};
+
+export type downloadDocumentResponse401 = {
+  data: FailureResponse;
+  status: 401;
+};
+
+export type downloadDocumentResponse403 = {
+  data: FailureResponse;
+  status: 403;
+};
+
+export type downloadDocumentResponse404 = {
+  data: FailureResponse;
+  status: 404;
+};
+
+export type downloadDocumentResponse409 = {
+  data: FailureResponse;
+  status: 409;
+};
+
+export type downloadDocumentResponse412 = {
+  data: FailureResponse;
+  status: 412;
+};
+
+export type downloadDocumentResponse413 = {
+  data: FailureResponse;
+  status: 413;
+};
+
+export type downloadDocumentResponse415 = {
+  data: FailureResponse;
+  status: 415;
+};
+
+export type downloadDocumentResponse422 = {
+  data: FailureResponse;
+  status: 422;
+};
+
+export type downloadDocumentResponse428 = {
+  data: FailureResponse;
+  status: 428;
+};
+
+export type downloadDocumentResponse503 = {
+  data: FailureResponse;
+  status: 503;
+};
+
+export type downloadDocumentResponseDefault = {
+  data: FailureResponse;
+  status: Exclude<
+    HTTPStatusCodes,
+    200 | 400 | 401 | 403 | 404 | 409 | 412 | 413 | 415 | 422 | 428 | 503
+  >;
+};
+
+export type downloadDocumentResponseSuccess = downloadDocumentResponse200 & {
+  headers: Headers;
+};
+export type downloadDocumentResponseError = (
+  | downloadDocumentResponse400
+  | downloadDocumentResponse401
+  | downloadDocumentResponse403
+  | downloadDocumentResponse404
+  | downloadDocumentResponse409
+  | downloadDocumentResponse412
+  | downloadDocumentResponse413
+  | downloadDocumentResponse415
+  | downloadDocumentResponse422
+  | downloadDocumentResponse428
+  | downloadDocumentResponse503
+  | downloadDocumentResponseDefault
+) & {
+  headers: Headers;
+};
+
+export type downloadDocumentResponse =
+  | downloadDocumentResponseSuccess
+  | downloadDocumentResponseError;
+
+export const getDownloadDocumentUrl = (
+  officeId: string,
+  projectId: string,
+  category: string,
+  documentId: string,
+  versionId: string,
+) => {
+  return `/api/v1/offices/${officeId}/projects/${projectId}/documents/${category}/${documentId}/${versionId}`;
+};
+
+export const downloadDocument = async (
+  officeId: string,
+  projectId: string,
+  category: string,
+  documentId: string,
+  versionId: string,
+  options?: RequestInit,
+): Promise<downloadDocumentResponse> => {
+  const res = await fetch(
+    getDownloadDocumentUrl(officeId, projectId, category, documentId, versionId),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.blob();
+  const data: downloadDocumentResponse["data"] = body as downloadDocumentResponse["data"];
+  return { data, status: res.status, headers: res.headers } as downloadDocumentResponse;
+};
+
+export type retireDocumentResponse200 = {
+  data: DocumentResult;
+  status: 200;
+};
+
+export type retireDocumentResponseDefault = {
+  data: FailureResponse;
+  status: Exclude<HTTPStatusCodes, 200>;
+};
+
+export type retireDocumentResponseSuccess = retireDocumentResponse200 & {
+  headers: Headers;
+};
+export type retireDocumentResponseError = retireDocumentResponseDefault & {
+  headers: Headers;
+};
+
+export type retireDocumentResponse = retireDocumentResponseSuccess | retireDocumentResponseError;
+
+export const getRetireDocumentUrl = (
+  officeId: string,
+  projectId: string,
+  category: string,
+  documentId: string,
+  versionId: string,
+) => {
+  return `/api/v1/offices/${officeId}/projects/${projectId}/documents/${category}/${documentId}/${versionId}/retire`;
+};
+
+export const retireDocument = async (
+  officeId: string,
+  projectId: string,
+  category: string,
+  documentId: string,
+  versionId: string,
+  headers: RetireDocumentHeaders,
+  options?: RequestInit,
+): Promise<retireDocumentResponse> => {
+  const res = await fetch(
+    getRetireDocumentUrl(officeId, projectId, category, documentId, versionId),
+    {
+      ...options,
+      method: "POST",
+      headers: getHeaders(headers, options?.headers),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: retireDocumentResponse["data"] = body ? JSON.parse(body) : {};
+  return { data, status: res.status, headers: res.headers } as retireDocumentResponse;
 };
 
 export type getMeResponse200 = {

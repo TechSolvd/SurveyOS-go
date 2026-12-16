@@ -329,7 +329,7 @@ audit: _ready
 
 # Stream the pinned executable and synthetic probes without a shared volume.
 _migration-archive:
-    @{{ run }} -T acceptance bash -ec 'CGO_ENABLED=0 GOPROXY=off go test -c -tags=integration -o /tmp/employee.test ./internal/httpapi; CGO_ENABLED=0 GOPROXY=off go test -c -tags=integration -o /tmp/access.test ./internal/access/postgres; CGO_ENABLED=0 GOPROXY=off go test -c -tags=integration -o /tmp/work.test ./internal/work; bash tests/acceptance/numbering.sh --emit-sql >/tmp/numbering.sql; tar -cf - -C /tmp employee.test access.test work.test numbering.sql -C /home/developer/.local/bin goose -C /workspace/db migrations tests runtime.sql operator'
+    @{{ run }} -T acceptance bash -ec 'CGO_ENABLED=0 GOPROXY=off go test -c -tags=integration -o /tmp/employee.test ./internal/httpapi; CGO_ENABLED=0 GOPROXY=off go test -c -tags=integration -o /tmp/access.test ./internal/access/postgres; CGO_ENABLED=0 GOPROXY=off go test -c -tags=integration -o /tmp/work.test ./internal/work; bash tests/acceptance/numbering.sh --emit-sql >/tmp/numbering.sql; bash tests/acceptance/documents.sh --emit-sql >/tmp/documents.sql; tar -cf - -C /tmp employee.test access.test work.test numbering.sql documents.sql -C /home/developer/.local/bin goose -C /workspace/db migrations tests runtime.sql operator'
 
 test-integration: _ready
     just -f dev/justfile test-integration
