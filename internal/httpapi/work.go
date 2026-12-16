@@ -149,7 +149,11 @@ var shapes = map[string]shape{
 	"contact.edit":    {"id childId input", "name", "email phone primary"},
 	"contact.retire":  {"id childId input", "", ""},
 	"contact.primary": {"id childId input", "", ""},
-	"project.create":  {"input", "clientId name siteAddress service proposal", "county targetDate estimatedFieldMinutes estimatedPoints assignments"},
+	"project.create":  {"input", "clientId name siteAddress service proposal", "county targetDate estimatedFieldMinutes estimatedPoints assignments terms"},
+	"proposal.draft":  {"id input", "terms", ""},
+	"proposal.send":   {"id childId input", "", ""},
+	"proposal.decide": {"id childId input", "outcome decisionMaker decidedAt evidenceVersionId", ""},
+	"project.stage":   {"id input", "stage", "reason outcome"},
 	"project.assign":  {"id input", "assignments", ""},
 	"project.view":    {"id input", "", ""},
 	"task.create":     {"id input", "title", "dueAt assigneeId"},
@@ -213,6 +217,11 @@ func decodeCommand(action string, body []byte) (work.Command, error) {
 			if (inputs[field] != nil) == existing {
 				return work.Command{}, access.ErrInvalid
 			}
+		}
+	}
+	if raw := inputs["terms"]; raw != nil {
+		if _, err := fields(raw, "recipient scope deliverables timeline fee deposit validUntil", "assumptions exclusions"); err != nil {
+			return work.Command{}, err
 		}
 	}
 	if raw := inputs["assignments"]; raw != nil {

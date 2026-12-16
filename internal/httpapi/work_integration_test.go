@@ -26,7 +26,11 @@ func (b *runtimeBrowser) command(t *testing.T, action, body string, version int6
 		req.Header.Set("If-Match", fmt.Sprintf(`"%d"`, version))
 	}
 	var result work.Result
-	b.send(t, req, status, &result)
+	if status >= 400 {
+		b.send(t, req, status, &Failure{})
+	} else {
+		b.send(t, req, status, &result)
+	}
 	return result
 }
 

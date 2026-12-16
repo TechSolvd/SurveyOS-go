@@ -21,6 +21,11 @@ func (w *writer) createProject(ctx context.Context, leadID string) (Result, erro
 		return Result{}, err
 	}
 	w.facts["stage"] = stage
+	if in.Terms != nil {
+		if err = w.draftProposal(ctx, r.ID); err != nil {
+			return Result{}, err
+		}
+	}
 	return r, w.addDuties(ctx, r.ID)
 }
 
@@ -67,6 +72,14 @@ func (w *writer) changeProject(ctx context.Context) (Result, error) {
 		_, err = w.tx.Exec(ctx, `INSERT INTO recent_projects(office_id,staff_id,project_id) VALUES($1,$2,$3)
 			ON CONFLICT (staff_id,project_id) DO UPDATE SET viewed_at=EXCLUDED.viewed_at`, w.OfficeID, w.actor, w.ID)
 		return Result{ID: w.ID, Version: version}, err
+	case "project.stage":
+		err = w.transition(ctx)
+	case "proposal.draft":
+		err = w.draftProposal(ctx, w.ID)
+	case "proposal.send":
+		err = w.sendProposal(ctx)
+	case "proposal.decide":
+		err = w.decideProposal(ctx)
 	case "project.assign":
 		err = w.replaceDuties(ctx)
 	default:

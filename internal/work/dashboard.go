@@ -121,6 +121,12 @@ func (s *Store) Project(ctx context.Context, hash [32]byte, office, id string) (
 			return access.ErrNotFound
 		}
 		d.Job = result[0]
+		if sc.coordinator {
+			d.Proposals, err = sc.proposals(ctx, id)
+			if err != nil {
+				return err
+			}
+		}
 		// The project lookup already enforces assignment for employees.
 		// Count exactly the versions visible in the corresponding lists.
 		err = sc.tx.QueryRow(ctx, `SELECT count(*) FROM documents d JOIN document_versions v ON v.document_id=d.id
