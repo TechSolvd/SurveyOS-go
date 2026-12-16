@@ -28,6 +28,7 @@ type Workspace interface {
 	Dashboard(context.Context, [32]byte, work.Filter) (work.Dashboard, error)
 	Project(context.Context, [32]byte, string, string) (work.Detail, error)
 	Workers(context.Context, [32]byte, string) ([]work.Worker, error)
+	Leads(context.Context, [32]byte, work.Filter) (work.LeadPage, error)
 	Clients(context.Context, [32]byte, work.Filter) (work.ClientPage, error)
 }
 
@@ -119,11 +120,28 @@ func (s *server) ListClients(w http.ResponseWriter, r *http.Request, p ListClien
 	workResponse(w, 200, items, err)
 }
 
+func (s *server) ListLeads(w http.ResponseWriter, r *http.Request, p ListLeadsParams) {
+	f, ok := s.workFilter(w, r, p.OfficeId, "cursor", "queue")
+	if !ok {
+		return
+	}
+	page, err := s.work.Leads(r.Context(), sessionHash(r), f)
+	workResponse(w, 200, page, err)
+}
+
+const intakeOptions = "email phone company siteAddress county source ownerId priority estimatedFee notes nextFollowupAt"
+
 // Required and optional input names are exact. The business service checks
 // eligibility, allowed values, relationships and versions.
 type shape struct{ envelope, required, optional string }
 
 var shapes = map[string]shape{
+	"lead.create":     {"input", "prospectName service", intakeOptions},
+	"lead.edit":       {"id input", "prospectName service", intakeOptions},
+	"lead.followup":   {"id input", "channel happenedAt outcome", "note nextFollowupAt"},
+	"lead.status":     {"id input", "status", ""},
+	"lead.archive":    {"id input", "", ""},
+	"lead.convert":    {"id input", "name proposal", "clientId kind clientName billingAddress"},
 	"client.create":   {"input", "kind name billingAddress", ""},
 	"client.edit":     {"id input", "kind name billingAddress", ""},
 	"client.archive":  {"id input", "", ""},
@@ -187,6 +205,14 @@ func decodeCommand(action string, body []byte) (work.Command, error) {
 	if err != nil {
 		return work.Command{}, err
 	}
+	if strings.HasPrefix(action, "lead.") {
+		// Empty UUID or client fields cannot silently change the selection.
+		for key, raw := range inputs {
+			if key != "proposal" && string(raw) == `""` {
+				return work.Command{}, access.ErrInvalid
+			}
+		}
+	}
 	if raw := inputs["assignments"]; raw != nil {
 		var rows []json.RawMessage
 		if json.Unmarshal(raw, &rows) != nil {
@@ -212,7 +238,7 @@ func decodeCommand(action string, body []byte) (work.Command, error) {
 
 func commandVersion(r *http.Request, action string) (int64, int) {
 	tags := r.Header.Values("If-Match")
-	if action == "client.create" || action == "project.create" || action == "project.view" {
+	if action == "client.create" || action == "project.create" || action == "lead.create" || action == "project.view" {
 		if len(tags) > 0 {
 			return 0, 400
 		}
@@ -233,6 +259,16 @@ func commandVersion(r *http.Request, action string) (int64, int) {
 }
 
 func (s *server) RunCommand(w http.ResponseWriter, r *http.Request, office uuid.UUID, action string, p RunCommandParams) {
+	s.runWork(w, r, office, action, p, "")
+}
+
+// Both routes use the same command, receipt scope and validated payload.
+// The resource route takes its lead ID exclusively from the path.
+func (s *server) ConvertLead(w http.ResponseWriter, r *http.Request, id uuid.UUID, p ConvertLeadParams) {
+	s.runWork(w, r, p.OfficeId, "lead.convert", RunCommandParams{IdempotencyKey: p.IdempotencyKey, XCSRFToken: p.XCSRFToken}, id.String())
+}
+
+func (s *server) runWork(w http.ResponseWriter, r *http.Request, office uuid.UUID, action string, p RunCommandParams, pathLead string) {
 	if !s.authorized(w, r, office, "dashboard.read") {
 		return
 	}
@@ -250,7 +286,17 @@ func (s *server) RunCommand(w http.ResponseWriter, r *http.Request, office uuid.
 		return
 	}
 	key := p.IdempotencyKey
-	if r.URL.RawQuery != "" || key.Version() != 4 || key.Variant() != uuid.RFC4122 || key.String() != r.Header.Get("Idempotency-Key") {
+	if pathLead != "" {
+		q := r.URL.Query()
+		if len(q) != 1 || len(q["officeId"]) != 1 {
+			fail(w, 400)
+			return
+		}
+	} else if r.URL.RawQuery != "" {
+		fail(w, 400)
+		return
+	}
+	if key.Version() != 4 || key.Variant() != uuid.RFC4122 || key.String() != r.Header.Get("Idempotency-Key") {
 		fail(w, 400)
 		return
 	}
@@ -269,6 +315,16 @@ func (s *server) RunCommand(w http.ResponseWriter, r *http.Request, office uuid.
 		}
 		return
 	}
+	if pathLead != "" {
+		members, err := fields(body, "input", "")
+		if err != nil {
+			fail(w, 400)
+			return
+		}
+		// The path value is canonical UUID text. Preserve the input bytes so
+		// the same duplicate-key and casing checks apply to both routes.
+		body = fmt.Appendf(nil, `{"id":"%s","input":%s}`, pathLead, members["input"])
+	}
 	cmd, err := decodeCommand(action, body)
 	if err != nil {
 		fail(w, 400)
@@ -281,7 +337,10 @@ func (s *server) RunCommand(w http.ResponseWriter, r *http.Request, office uuid.
 	cmd.OfficeID, cmd.Version, cmd.Key, cmd.RequestID = office.String(), version, key.String(), w.Header().Get("X-Request-ID")
 	result, err := s.work.Execute(r.Context(), sessionHash(r), cmd)
 	status = 200
-	if action == "client.create" || action == "project.create" {
+	if action == "lead.convert" && err == nil {
+		w.Header().Set("Location", "/api/v1/projects/"+result.ID+"?officeId="+office.String())
+	}
+	if action == "lead.create" || action == "lead.convert" || action == "client.create" || action == "project.create" {
 		status = 201
 	}
 	workResponse(w, status, result, err)
