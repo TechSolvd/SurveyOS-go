@@ -62,11 +62,17 @@ changing sessions or signing out clears this information. Check the latest
 history before submitting again after a reload. A conflict requires review
 of current values before applying a draft to the latest version.
 
+While an outcome is unknown, new changes in that category or storage panel
+stay locked. If the service is unavailable, wait for recovery and retry the
+same request. You can still download authorized ready versions.
+
 System administrators can open **Manage storage** to add a backend, check
 connectivity, enable it, change the primary, replace credentials and migrate
-existing files. S3 credentials are write-only. The form keeps them in memory
-during a submission or retry and excludes them from browser storage, query
-keys and mutation variables. Close settings to discard an unsent draft.
+existing files. S3 credentials are write-only. Closing settings discards
+an unsent draft. Credentials submitted in an unresolved request remain in
+workspace memory even after settings close, until a definitive response,
+page reload or session end. They stay out of browser storage, query keys
+and mutation variables.
 The UI polls running migrations and pending scans every five seconds while
 the view is active. **Refresh** requests the latest authorized state.
 

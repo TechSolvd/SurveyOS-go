@@ -499,3 +499,106 @@ it("finishes the original editor when another billing panel retries its command"
   expect(send.mock.calls[1]).toEqual(send.mock.calls[0]);
   expect(done).toHaveBeenCalledTimes(1);
 });
+
+it("honors Retry-After across storage panel remounts", async () => {
+  const initial = { ...storage, backends: [source] };
+  const { fetch } = start([
+    { ...employee, storageAdmin: true },
+    initial,
+    Response.json({ code: "limited" }, { status: 429, headers: { "Retry-After": "60" } }),
+    initial,
+    initial,
+    { id: source.id, version: 6 },
+    { ...initial, version: 6 },
+  ]);
+  const now = Date.now();
+  const clock = vi.spyOn(Date, "now").mockReturnValue(now);
+  try {
+    await click("Manage storage");
+    await click("Check connection");
+    await screen.findByText(/Please wait/);
+    await click("Close settings");
+    clock.mockReturnValue(now + 30000);
+    await click("Manage storage");
+    const retry = await screen.findByRole("button", { name: "Retry" });
+    expect(retry.matches(":disabled")).toBe(true);
+    fireEvent.click(retry);
+    expect(fetch).toHaveBeenCalledTimes(4);
+    await click("Close settings");
+    clock.mockReturnValue(now + 60000);
+    await click("Manage storage");
+    await click("Retry");
+    await screen.findByText("Saved.");
+    expect(fetch.mock.calls[5]).toEqual(fetch.mock.calls[2]);
+  } finally {
+    clock.mockRestore();
+  }
+});
+
+it("refreshes reopened storage after a late success without issuing another command", async () => {
+  const initial = { ...storage, backends: [source] };
+  const { fetch } = start([
+    { ...employee, storageAdmin: true },
+    initial,
+    initial,
+    { ...initial, version: 6, backends: [{ ...source, name: "Updated" }] },
+  ]);
+  await click("Manage storage");
+  await screen.findByText("Archive");
+  let finish!: (response: Response) => void;
+  fetch.mockImplementationOnce(
+    () =>
+      new Promise<Response>((resolve) => {
+        finish = resolve;
+      }),
+  );
+  await click("Check connection");
+  await screen.findByText("Saving…");
+  await click("Close settings");
+  await click("Manage storage");
+  await screen.findByText("Saving…");
+  finish(Response.json({ id: source.id, version: 6 }));
+  await screen.findByText("Updated");
+  expect(screen.queryByText("Saving…")).toBeNull();
+  expect(screen.queryByText("Retry")).toBeNull();
+  expect(fetch.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(1);
+});
+
+it("keeps the original retry available after a transient read failure on return", async () => {
+  const initial = { ...storage, backends: [source] };
+  const { fetch } = start([
+    { ...employee, storageAdmin: true },
+    initial,
+    Response.json({ code: "unknown" }, { status: 503 }),
+    Response.json({ code: "unavailable" }, { status: 503 }),
+    { id: source.id, version: 6 },
+    { ...initial, version: 6 },
+  ]);
+  await click("Manage storage");
+  await click("Check connection");
+  await screen.findByText(/Outcome unknown/);
+  await click("Close settings");
+  await click("Manage storage");
+  await screen.findByText(/Unable to load records/);
+  await click("Retry");
+  await screen.findByText("Saved.");
+  await screen.findByText("Archive");
+  expect(fetch.mock.calls[4]).toEqual(fetch.mock.calls[2]);
+});
+
+it("withholds retry if storage access was revoked while settings were closed", async () => {
+  const { fetch } = start([
+    { ...employee, storageAdmin: true },
+    { ...storage, backends: [source] },
+    Response.json({ code: "unknown" }, { status: 503 }),
+    Response.json({ code: "denied" }, { status: 403 }),
+  ]);
+  await click("Manage storage");
+  await click("Check connection");
+  await screen.findByText(/Outcome unknown/);
+  await click("Close settings");
+  await click("Manage storage");
+  await screen.findByText(/records are unavailable/);
+  expect(screen.queryByText("Retry")).toBeNull();
+  expect(fetch.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(1);
+});

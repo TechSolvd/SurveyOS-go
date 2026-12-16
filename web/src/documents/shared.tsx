@@ -235,7 +235,7 @@ export function Records<T>({
           </p>
         )}
       </div>
-      {list.data && actions.feedback}
+      {!list.isPending && actions.feedback}
       {list.data && children(list.data, actions)}
       {!list.data && list.isError && resetPage && (
         <button className="button" onClick={resetPage}>
