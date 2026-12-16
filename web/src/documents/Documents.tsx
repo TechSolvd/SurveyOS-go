@@ -125,7 +125,10 @@ function Upload({
           File (PDF, JPEG or PNG)
           <input name="file" type="file" required accept=".pdf,.png,.jpg,.jpeg" />
         </label>
-        <p>Files remain in quarantine until validation and malware scanning finish.</p>
+        <p>
+          Images may contain up to 16 megapixels. Files stay in quarantine until validation and
+          malware scanning finish.
+        </p>
         {expected !== version && (
           <button type="button" className="button" onClick={() => setExpected(version)}>
             Apply my draft to version {version}

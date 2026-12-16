@@ -121,7 +121,13 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// Bound pool waits and transaction retries, leaving time for failure audit.
-	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+	fileCommand := r.Method == http.MethodPost && strings.HasPrefix(r.URL.Path, "/api/v1/offices/") && strings.Contains(r.URL.Path, "/documents/")
+	upload := fileCommand && !strings.HasSuffix(r.URL.Path, "/retire")
+	timeout := 30 * time.Second
+	if upload {
+		timeout = 3 * time.Minute
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), timeout)
 	defer cancel()
 	r = r.WithContext(ctx)
 	out := &responseStatus{ResponseWriter: w}
@@ -129,18 +135,13 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w = out
 	put := r.Method == http.MethodPut
 	command := r.Method == http.MethodPost && strings.HasPrefix(r.URL.Path, "/api/v1/offices/") && strings.Contains(r.URL.Path, "/commands/")
-	fileCommand := r.Method == http.MethodPost && strings.HasPrefix(r.URL.Path, "/api/v1/offices/") && strings.Contains(r.URL.Path, "/documents/")
 	command = command || fileCommand || (r.Method == http.MethodPost && r.URL.Path == "/api/v1/storage")
 	var limit int64 = 4096
 	if command {
 		limit = 65536
 	}
-	if fileCommand && !strings.HasSuffix(r.URL.Path, "/retire") {
+	if upload {
 		limit = screening.Limit() + (32 << 10)
-	}
-	if command && (fileCommand || r.URL.Path == "/api/v1/storage") && len(r.Header.Values("If-Match")) == 0 && r.Header.Get("X-CSRF-Token") != "" {
-		fail(w, 428)
-		return
 	}
 	if len(r.RequestURI) > 8192 || r.ContentLength > limit || (!put && !command && (r.ContentLength != 0 || len(r.TransferEncoding) > 0)) {
 		fail(w, 413)
@@ -160,7 +161,7 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			fail(w, 403)
 			return
 		}
-		if put && len(r.Header.Values("If-Match")) == 0 {
+		if (put || fileCommand || r.URL.Path == "/api/v1/storage") && len(r.Header.Values("If-Match")) == 0 {
 			fail(w, 428)
 			return
 		}

@@ -176,6 +176,16 @@ func (s *server) UploadDocument(w http.ResponseWriter, r *http.Request, office, 
 	defer func() { <-s.transfers }()
 	q := documentQuery(w, r, office, project, category)
 	q.Expected = expected
+	// Extend the transport deadlines only for authenticated, bounded uploads.
+	controller := http.NewResponseController(w)
+	if deadline, ok := r.Context().Deadline(); ok {
+		for _, err := range []error{controller.SetReadDeadline(deadline.Add(-time.Minute)), controller.SetWriteDeadline(deadline.Add(5 * time.Second))} {
+			if err != nil && !errors.Is(err, http.ErrNotSupported) {
+				fail(w, 503)
+				return
+			}
+		}
+	}
 	data, status := readUpload(r, &q)
 	if status != 0 {
 		fail(w, status)

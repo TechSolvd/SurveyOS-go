@@ -34,7 +34,7 @@ no browser storage credentials, bucket links, presigned URLs or customer routes.
 4. Install Linux qpdf 11+ and util-linux prlimit in the runtime. Provide
    /proc/self/fd and private temporary space outside served directories.
    The PDF parser uses an unlinked descriptor, a five-second deadline,
-   resource limits and an 8 MiB structural metadata ceiling. Images are
+   resource limits and an 8 MiB structural metadata ceiling. Authenticated uploads have two minutes to transfer and three minutes overall. Images are
    limited to 16 megapixels. `SURVEYOS_UPLOAD_MAX_BYTES` accepts 1 through
    26214400, default 26214400. Invalid configuration closes intake. Size
    the TLS edge for the file plus 32 KiB of multipart overhead. Allow for
