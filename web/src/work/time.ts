@@ -33,9 +33,7 @@ export function dueInstant(value: string, zone: string, original?: string) {
   if (original && localInput(original, zone) === local) return original;
   const matches = possibleInstants(local, zone);
   if (matches.length !== 1)
-    throw Error(
-      "Enter a valid office date and time. Check for skipped or repeated hours.",
-    );
+    throw Error("Enter a valid office date and time. Check for skipped or repeated hours.");
   return matches[0];
 }
 
