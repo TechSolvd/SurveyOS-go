@@ -53,6 +53,11 @@ func run(ctx context.Context) error {
 		return errors.New("cannot initialize employee sign-in or web assets")
 	}
 	cancel()
+	stopWorkers, err := workers(ctx, pool)
+	if err != nil {
+		return err
+	}
+	defer stopWorkers()
 	address := os.Getenv("SURVEYOS_LISTEN")
 	if address == "" {
 		address = "127.0.0.1:8080"

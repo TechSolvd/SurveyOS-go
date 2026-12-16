@@ -325,3 +325,17 @@ with duplicate primary contacts and incompatible values in synthetic fixtures.
 Fail the upgrade with counts, never silently choose winners or log row data.
 No import from the legacy database is authorized. Review every migration
 alongside this diagram, grant changes, affected queries and rollback evidence.
+
+### A4 storage and release records
+
+Goose 00006 serializes storage configuration and administrator revocation
+through storage_settings. A partial unique index caps primary selection at
+one. Commands select the first enabled backend and refuse to strand enabled
+secondaries. Backend coordinates are immutable to the runtime. The runtime
+has no system grant write access. Goose 00007 binds upload reservations
+and version rows to their own backend. History triggers guard identity,
+immutable contents and terminal scan results. The scanner role alone has
+release grants. Evidence references require a matching proposal document
+and an available version through composite foreign keys. A migration changes
+only the location. Its lease, progress, retained copy and audit trail are
+durable. See [reconciliation](storage.md#migration-and-recovery).

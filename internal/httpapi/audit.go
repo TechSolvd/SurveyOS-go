@@ -19,8 +19,11 @@ type Audit interface {
 
 type responseStatus struct {
 	http.ResponseWriter
-	status int
+	status        int
+	storageAction string
 }
+
+func (w *responseStatus) Unwrap() http.ResponseWriter { return w.ResponseWriter }
 
 func (w *responseStatus) WriteHeader(status int) {
 	w.status = status
@@ -53,6 +56,11 @@ func (s *server) observe(r *http.Request, w *responseStatus) {
 			return
 		}
 		f.Action = "session.read"
+	case "/api/v1/storage":
+		f.Action = "storage.access"
+		if w.storageAction != "" {
+			f.Action = "storage." + w.storageAction
+		}
 	case "/api/v1/clients":
 		f.Action = "clients.read"
 	case "/api/v1/workers":
@@ -65,6 +73,11 @@ func (s *server) observe(r *http.Request, w *responseStatus) {
 		f.Action = "audit.read"
 	default:
 		parts := strings.Split(r.URL.Path, "/")
+		if len(parts) >= 9 && parts[3] == "offices" && parts[7] == "documents" {
+			f.Action = "document.access"
+			f.OfficeID = localID(parts[4])
+			break
+		}
 		if len(parts) == 5 && strings.HasPrefix(r.URL.Path, "/api/v1/projects/") {
 			f.Action = "project.read"
 			break

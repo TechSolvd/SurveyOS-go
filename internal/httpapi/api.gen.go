@@ -14,6 +14,51 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for StorageCommandAction.
+const (
+	Create  StorageCommandAction = "create"
+	Disable StorageCommandAction = "disable"
+	Enable  StorageCommandAction = "enable"
+	Migrate StorageCommandAction = "migrate"
+	Pause   StorageCommandAction = "pause"
+	Primary StorageCommandAction = "primary"
+	Probe   StorageCommandAction = "probe"
+	Resume  StorageCommandAction = "resume"
+	Retire  StorageCommandAction = "retire"
+	Retry   StorageCommandAction = "retry"
+	Rotate  StorageCommandAction = "rotate"
+)
+
+// Valid indicates whether the value is a known member of the StorageCommandAction enum.
+func (e StorageCommandAction) Valid() bool {
+	switch e {
+	case Create:
+		return true
+	case Disable:
+		return true
+	case Enable:
+		return true
+	case Migrate:
+		return true
+	case Pause:
+		return true
+	case Primary:
+		return true
+	case Probe:
+		return true
+	case Resume:
+		return true
+	case Retire:
+		return true
+	case Retry:
+		return true
+	case Rotate:
+		return true
+	default:
+		return false
+	}
+}
+
 // Assigned defines model for Assigned.
 type Assigned struct {
 	DisplayName string             `json:"displayName"`
@@ -75,13 +120,43 @@ type Dashboard struct {
 	Upcoming   *int               `json:"upcoming,omitempty"`
 }
 
+// DocumentHistory defines model for DocumentHistory.
+type DocumentHistory struct {
+	NextCursor *string           `json:"nextCursor,omitempty"`
+	Version    int64             `json:"version"`
+	Versions   []DocumentVersion `json:"versions"`
+}
+
+// DocumentResult defines model for DocumentResult.
+type DocumentResult struct {
+	Id      string  `json:"id"`
+	State   *string `json:"state,omitempty"`
+	Version int64   `json:"version"`
+}
+
+// DocumentVersion defines model for DocumentVersion.
+type DocumentVersion struct {
+	Category     string `json:"category"`
+	CreatedAt    string `json:"createdAt"`
+	CurrentReady *bool  `json:"currentReady,omitempty"`
+	DocumentId   string `json:"documentId"`
+	Filename     string `json:"filename"`
+	Id           string `json:"id"`
+	Number       int64  `json:"number"`
+	Retired      bool   `json:"retired"`
+	Size         int64  `json:"size"`
+	State        string `json:"state"`
+	Title        string `json:"title"`
+}
+
 // Employee defines model for Employee.
 type Employee struct {
-	CsrfToken   string              `json:"csrfToken"`
-	DisplayName string              `json:"displayName"`
-	Offices     []Office            `json:"offices"`
-	StaffId     *openapi_types.UUID `json:"staffId,omitempty"`
-	UserId      openapi_types.UUID  `json:"userId"`
+	CsrfToken    string              `json:"csrfToken"`
+	DisplayName  string              `json:"displayName"`
+	Offices      []Office            `json:"offices"`
+	StaffId      *openapi_types.UUID `json:"staffId,omitempty"`
+	StorageAdmin *bool               `json:"storageAdmin,omitempty"`
+	UserId       openapi_types.UUID  `json:"userId"`
 }
 
 // Failure defines model for Failure.
@@ -122,6 +197,18 @@ type Member struct {
 	Version int64              `json:"version"`
 }
 
+// MigrationJob defines model for MigrationJob.
+type MigrationJob struct {
+	Attempts    int64  `json:"attempts"`
+	Completed   int64  `json:"completed"`
+	Destination string `json:"destination"`
+	Failure     string `json:"failure"`
+	Id          string `json:"id"`
+	Source      string `json:"source"`
+	State       string `json:"state"`
+	Total       int64  `json:"total"`
+}
+
 // Office defines model for Office.
 type Office struct {
 	Coordinator *bool              `json:"coordinator,omitempty"`
@@ -134,10 +221,11 @@ type Office struct {
 
 // ProjectDetail defines model for ProjectDetail.
 type ProjectDetail struct {
-	Assignments []Assigned   `json:"assignments"`
-	History     []StageEvent `json:"history"`
-	Job         Job          `json:"job"`
-	Tasks       []WorkTask   `json:"tasks"`
+	Assignments          []Assigned   `json:"assignments"`
+	DocumentVersionCount *int         `json:"documentVersionCount,omitempty"`
+	History              []StageEvent `json:"history"`
+	Job                  Job          `json:"job"`
+	Tasks                []WorkTask   `json:"tasks"`
 }
 
 // RoleChange defines model for RoleChange.
@@ -155,6 +243,58 @@ type RoleResult struct {
 type StageEvent struct {
 	OccurredAt time.Time `json:"occurredAt"`
 	Stage      string    `json:"stage"`
+}
+
+// StorageBackend defines model for StorageBackend.
+type StorageBackend struct {
+	Bucket         string `json:"bucket"`
+	Corrupt        *int64 `json:"corrupt,omitempty"`
+	Enabled        bool   `json:"enabled"`
+	Endpoint       string `json:"endpoint"`
+	Health         string `json:"health"`
+	Id             string `json:"id"`
+	Kind           string `json:"kind"`
+	Name           string `json:"name"`
+	Orphans        *int64 `json:"orphans,omitempty"`
+	PathStyle      bool   `json:"pathStyle"`
+	PendingUploads *int64 `json:"pendingUploads,omitempty"`
+	Primary        bool   `json:"primary"`
+	References     *int64 `json:"references,omitempty"`
+	Region         string `json:"region"`
+	Unavailable    *int64 `json:"unavailable,omitempty"`
+	Verified       *int64 `json:"verified,omitempty"`
+}
+
+// StorageCommand defines model for StorageCommand.
+type StorageCommand struct {
+	AccessKey   *string              `json:"accessKey,omitempty"`
+	Action      StorageCommandAction `json:"action"`
+	Bucket      *string              `json:"bucket,omitempty"`
+	Destination *string              `json:"destination,omitempty"`
+	Endpoint    *string              `json:"endpoint,omitempty"`
+	Id          *string              `json:"id,omitempty"`
+	Kind        *string              `json:"kind,omitempty"`
+	Name        *string              `json:"name,omitempty"`
+	PathStyle   *bool                `json:"pathStyle,omitempty"`
+	Region      *string              `json:"region,omitempty"`
+	SecretKey   *string              `json:"secretKey,omitempty"`
+}
+
+// StorageCommandAction defines model for StorageCommand.Action.
+type StorageCommandAction string
+
+// StorageStatus defines model for StorageStatus.
+type StorageStatus struct {
+	Backends []StorageBackend `json:"backends"`
+	Jobs     []MigrationJob   `json:"jobs"`
+	Version  int64            `json:"version"`
+}
+
+// UploadForm defines model for UploadForm.
+type UploadForm struct {
+	DocumentId *string            `json:"documentId,omitempty"`
+	File       openapi_types.File `json:"file"`
+	Title      string             `json:"title"`
 }
 
 // WorkCommand defines model for WorkCommand.
@@ -262,9 +402,36 @@ type ChangeRolesParams struct {
 	XCSRFToken     string             `json:"X-CSRF-Token"`
 }
 
+// ListDocumentsParams defines parameters for ListDocuments.
+type ListDocumentsParams struct {
+	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// UploadDocumentParams defines parameters for UploadDocument.
+type UploadDocumentParams struct {
+	XCSRFToken     string             `json:"X-CSRF-Token"`
+	IfMatch        string             `json:"If-Match"`
+	IdempotencyKey openapi_types.UUID `json:"Idempotency-Key"`
+}
+
+// RetireDocumentParams defines parameters for RetireDocument.
+type RetireDocumentParams struct {
+	XCSRFToken     string             `json:"X-CSRF-Token"`
+	IfMatch        string             `json:"If-Match"`
+	IdempotencyKey openapi_types.UUID `json:"Idempotency-Key"`
+}
+
 // GetProjectParams defines parameters for GetProject.
 type GetProjectParams struct {
 	OfficeId OfficeFilter `form:"officeId" json:"officeId"`
+}
+
+// ManageStorageParams defines parameters for ManageStorage.
+type ManageStorageParams struct {
+	XCSRFToken     string             `json:"X-CSRF-Token"`
+	IfMatch        string             `json:"If-Match"`
+	IdempotencyKey openapi_types.UUID `json:"Idempotency-Key"`
 }
 
 // ListWorkersParams defines parameters for ListWorkers.
@@ -277,6 +444,12 @@ type RunCommandJSONRequestBody = WorkCommand
 
 // ChangeRolesJSONRequestBody defines body for ChangeRoles for application/json ContentType.
 type ChangeRolesJSONRequestBody = RoleChange
+
+// UploadDocumentMultipartRequestBody defines body for UploadDocument for multipart/form-data ContentType.
+type UploadDocumentMultipartRequestBody = UploadForm
+
+// ManageStorageJSONRequestBody defines body for ManageStorage for application/json ContentType.
+type ManageStorageJSONRequestBody = StorageCommand
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
@@ -304,9 +477,27 @@ type ServerInterface interface {
 	// ChangeRoles Replace the roles of an existing member in this office
 	// (PUT /api/v1/offices/{officeId}/members/{staffId}/roles)
 	ChangeRoles(w http.ResponseWriter, r *http.Request, officeId openapi_types.UUID, staffId openapi_types.UUID, params ChangeRolesParams)
+
+	// (GET /api/v1/offices/{officeId}/projects/{projectId}/documents/{category})
+	ListDocuments(w http.ResponseWriter, r *http.Request, officeId openapi_types.UUID, projectId openapi_types.UUID, category string, params ListDocumentsParams)
+
+	// (POST /api/v1/offices/{officeId}/projects/{projectId}/documents/{category})
+	UploadDocument(w http.ResponseWriter, r *http.Request, officeId openapi_types.UUID, projectId openapi_types.UUID, category string, params UploadDocumentParams)
+
+	// (GET /api/v1/offices/{officeId}/projects/{projectId}/documents/{category}/{documentId}/{versionId})
+	DownloadDocument(w http.ResponseWriter, r *http.Request, officeId openapi_types.UUID, projectId openapi_types.UUID, category string, documentId openapi_types.UUID, versionId openapi_types.UUID)
+
+	// (POST /api/v1/offices/{officeId}/projects/{projectId}/documents/{category}/{documentId}/{versionId}/retire)
+	RetireDocument(w http.ResponseWriter, r *http.Request, officeId openapi_types.UUID, projectId openapi_types.UUID, category string, documentId openapi_types.UUID, versionId openapi_types.UUID, params RetireDocumentParams)
 	// GetProject Read a permitted project
 	// (GET /api/v1/projects/{projectId})
 	GetProject(w http.ResponseWriter, r *http.Request, projectId openapi_types.UUID, params GetProjectParams)
+
+	// (GET /api/v1/storage)
+	GetStorage(w http.ResponseWriter, r *http.Request)
+
+	// (POST /api/v1/storage)
+	ManageStorage(w http.ResponseWriter, r *http.Request, params ManageStorageParams)
 	// ListWorkers List eligible office employees
 	// (GET /api/v1/workers)
 	ListWorkers(w http.ResponseWriter, r *http.Request, params ListWorkersParams)
@@ -363,9 +554,39 @@ func (_ Unimplemented) ChangeRoles(w http.ResponseWriter, r *http.Request, offic
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// (GET /api/v1/offices/{officeId}/projects/{projectId}/documents/{category})
+func (_ Unimplemented) ListDocuments(w http.ResponseWriter, r *http.Request, officeId openapi_types.UUID, projectId openapi_types.UUID, category string, params ListDocumentsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (POST /api/v1/offices/{officeId}/projects/{projectId}/documents/{category})
+func (_ Unimplemented) UploadDocument(w http.ResponseWriter, r *http.Request, officeId openapi_types.UUID, projectId openapi_types.UUID, category string, params UploadDocumentParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (GET /api/v1/offices/{officeId}/projects/{projectId}/documents/{category}/{documentId}/{versionId})
+func (_ Unimplemented) DownloadDocument(w http.ResponseWriter, r *http.Request, officeId openapi_types.UUID, projectId openapi_types.UUID, category string, documentId openapi_types.UUID, versionId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (POST /api/v1/offices/{officeId}/projects/{projectId}/documents/{category}/{documentId}/{versionId}/retire)
+func (_ Unimplemented) RetireDocument(w http.ResponseWriter, r *http.Request, officeId openapi_types.UUID, projectId openapi_types.UUID, category string, documentId openapi_types.UUID, versionId openapi_types.UUID, params RetireDocumentParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // GetProject Read a permitted project
 // (GET /api/v1/projects/{projectId})
 func (_ Unimplemented) GetProject(w http.ResponseWriter, r *http.Request, projectId openapi_types.UUID, params GetProjectParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (GET /api/v1/storage)
+func (_ Unimplemented) GetStorage(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (POST /api/v1/storage)
+func (_ Unimplemented) ManageStorage(w http.ResponseWriter, r *http.Request, params ManageStorageParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -919,6 +1140,395 @@ func (siw *ServerInterfaceWrapper) ChangeRoles(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
+// ListDocuments operation middleware
+func (siw *ServerInterfaceWrapper) ListDocuments(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "officeId" -------------
+	var officeId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "officeId", chi.URLParam(r, "officeId"), &officeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "officeId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "projectId" -------------
+	var projectId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectId", chi.URLParam(r, "projectId"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "category" -------------
+	var category string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "category", chi.URLParam(r, "category"), &category, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "category", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListDocumentsParams
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListDocuments(w, r, officeId, projectId, category, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UploadDocument operation middleware
+func (siw *ServerInterfaceWrapper) UploadDocument(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "officeId" -------------
+	var officeId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "officeId", chi.URLParam(r, "officeId"), &officeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "officeId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "projectId" -------------
+	var projectId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectId", chi.URLParam(r, "projectId"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "category" -------------
+	var category string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "category", chi.URLParam(r, "category"), &category, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "category", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params UploadDocumentParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "X-CSRF-Token" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-CSRF-Token")]; found {
+		var XCSRFToken string
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-CSRF-Token", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-CSRF-Token", valueList[0], &XCSRFToken, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-CSRF-Token", Err: err})
+			return
+		}
+
+		params.XCSRFToken = XCSRFToken
+
+	} else {
+		err := fmt.Errorf("Header parameter X-CSRF-Token is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "X-CSRF-Token", Err: err})
+		return
+	}
+
+	// ------------- Required header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch string
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = IfMatch
+
+	} else {
+		err := fmt.Errorf("Header parameter If-Match is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "If-Match", Err: err})
+		return
+	}
+
+	// ------------- Required header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey openapi_types.UUID
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: "uuid"})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = IdempotencyKey
+
+	} else {
+		err := fmt.Errorf("Header parameter Idempotency-Key is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Idempotency-Key", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UploadDocument(w, r, officeId, projectId, category, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DownloadDocument operation middleware
+func (siw *ServerInterfaceWrapper) DownloadDocument(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "officeId" -------------
+	var officeId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "officeId", chi.URLParam(r, "officeId"), &officeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "officeId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "projectId" -------------
+	var projectId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectId", chi.URLParam(r, "projectId"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "category" -------------
+	var category string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "category", chi.URLParam(r, "category"), &category, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "category", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "documentId" -------------
+	var documentId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "documentId", chi.URLParam(r, "documentId"), &documentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "documentId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "versionId" -------------
+	var versionId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "versionId", chi.URLParam(r, "versionId"), &versionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "versionId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DownloadDocument(w, r, officeId, projectId, category, documentId, versionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RetireDocument operation middleware
+func (siw *ServerInterfaceWrapper) RetireDocument(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "officeId" -------------
+	var officeId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "officeId", chi.URLParam(r, "officeId"), &officeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "officeId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "projectId" -------------
+	var projectId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectId", chi.URLParam(r, "projectId"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "category" -------------
+	var category string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "category", chi.URLParam(r, "category"), &category, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "category", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "documentId" -------------
+	var documentId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "documentId", chi.URLParam(r, "documentId"), &documentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "documentId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "versionId" -------------
+	var versionId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "versionId", chi.URLParam(r, "versionId"), &versionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "versionId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params RetireDocumentParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "X-CSRF-Token" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-CSRF-Token")]; found {
+		var XCSRFToken string
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-CSRF-Token", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-CSRF-Token", valueList[0], &XCSRFToken, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-CSRF-Token", Err: err})
+			return
+		}
+
+		params.XCSRFToken = XCSRFToken
+
+	} else {
+		err := fmt.Errorf("Header parameter X-CSRF-Token is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "X-CSRF-Token", Err: err})
+		return
+	}
+
+	// ------------- Required header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch string
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = IfMatch
+
+	} else {
+		err := fmt.Errorf("Header parameter If-Match is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "If-Match", Err: err})
+		return
+	}
+
+	// ------------- Required header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey openapi_types.UUID
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: "uuid"})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = IdempotencyKey
+
+	} else {
+		err := fmt.Errorf("Header parameter Idempotency-Key is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Idempotency-Key", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RetireDocument(w, r, officeId, projectId, category, documentId, versionId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetProject operation middleware
 func (siw *ServerInterfaceWrapper) GetProject(w http.ResponseWriter, r *http.Request) {
 
@@ -952,6 +1562,111 @@ func (siw *ServerInterfaceWrapper) GetProject(w http.ResponseWriter, r *http.Req
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetProject(w, r, projectId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetStorage operation middleware
+func (siw *ServerInterfaceWrapper) GetStorage(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetStorage(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ManageStorage operation middleware
+func (siw *ServerInterfaceWrapper) ManageStorage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ManageStorageParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "X-CSRF-Token" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-CSRF-Token")]; found {
+		var XCSRFToken string
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-CSRF-Token", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-CSRF-Token", valueList[0], &XCSRFToken, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-CSRF-Token", Err: err})
+			return
+		}
+
+		params.XCSRFToken = XCSRFToken
+
+	} else {
+		err := fmt.Errorf("Header parameter X-CSRF-Token is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "X-CSRF-Token", Err: err})
+		return
+	}
+
+	// ------------- Required header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch string
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = IfMatch
+
+	} else {
+		err := fmt.Errorf("Header parameter If-Match is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "If-Match", Err: err})
+		return
+	}
+
+	// ------------- Required header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey openapi_types.UUID
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: "uuid"})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = IdempotencyKey
+
+	} else {
+		err := fmt.Errorf("Header parameter Idempotency-Key is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Idempotency-Key", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ManageStorage(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1108,6 +1823,24 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		ErrorHandlerFunc:   options.ErrorHandlerFunc,
 	}
 
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/storage", wrapper.GetStorage)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/storage", wrapper.ManageStorage)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/offices/{officeId}/projects/{projectId}/documents/{category}", wrapper.ListDocuments)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/offices/{officeId}/projects/{projectId}/documents/{category}", wrapper.UploadDocument)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/offices/{officeId}/projects/{projectId}/documents/{category}/{documentId}/{versionId}", wrapper.DownloadDocument)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/offices/{officeId}/projects/{projectId}/documents/{category}/{documentId}/{versionId}/retire", wrapper.RetireDocument)
+	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/me", wrapper.GetMe)
 	})

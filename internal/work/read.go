@@ -76,10 +76,11 @@ type StageEvent struct {
 	OccurredAt time.Time `json:"occurredAt"`
 }
 type Detail struct {
-	Job         Job          `json:"job"`
-	Assignments []Assigned   `json:"assignments"`
-	Tasks       []Task       `json:"tasks"`
-	History     []StageEvent `json:"history"`
+	DocumentVersionCount int          `json:"documentVersionCount"`
+	Job                  Job          `json:"job"`
+	Assignments          []Assigned   `json:"assignments"`
+	Tasks                []Task       `json:"tasks"`
+	History              []StageEvent `json:"history"`
 }
 type Contact struct {
 	ID      string `json:"id"`
@@ -104,9 +105,9 @@ type ClientPage struct {
 }
 
 type scope struct {
-	tx                    pgx.Tx
-	office, staff, zone   string
-	coordinator, employee bool
+	tx                             pgx.Tx
+	office, staff, zone            string
+	coordinator, employee, billing bool
 }
 
 // Use one repeatable snapshot for authorization, totals, page and child reads.
@@ -116,7 +117,7 @@ func (s *Store) read(ctx context.Context, hash [32]byte, office string, director
 		if err != nil {
 			return err
 		}
-		sc := scope{tx: tx, office: office, staff: p.StaffID}
+		sc := scope{tx: tx, office: office, staff: p.StaffID, billing: p.Allows(office, "billing.read")}
 		for _, g := range p.Grants {
 			if g.OfficeID == office && g.Permission == "dashboard.read" {
 				sc.zone = g.TimeZone

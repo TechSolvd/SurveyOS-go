@@ -51,6 +51,7 @@ test-integration: check-db
         export GOOSE_DRIVER=postgres GOOSE_DBSTRING="host=/var/run/postgresql user=postgres dbname=surveyos sslmode=disable"
         ./goose -dir migrations up
         psql -X -v ON_ERROR_STOP=1 -U postgres -d surveyos -f numbering.sql
+        psql -X -v ON_ERROR_STOP=1 -U postgres -d surveyos -f documents.sql
         psql -X -v ON_ERROR_STOP=1 -U postgres -d surveyos -f tests/work.sql
         psql -X -v ON_ERROR_STOP=1 -U postgres -d surveyos -f tests/access.sql
         ./employee.test -test.v -test.timeout=90s
