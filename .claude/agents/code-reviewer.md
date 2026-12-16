@@ -45,6 +45,9 @@ Evaluate changes against:
 - Verify that remediation preserves the approved architecture and
   security controls without introducing unnecessary dependencies or layers.
 - Evaluate whether acceptance criteria have been satisfied.
+- Apply Decision management in AGENTS.md. Distinguish implementation
+  review from business or architectural approval. A merge alone cannot
+  establish that an unresolved choice was approved.
 - Check that regression tests cover the defect class and earlier variants.
 - Distinguish confirmed defects from potential risks.
 - Give technical reasons for rejecting findings. Omit style feedback

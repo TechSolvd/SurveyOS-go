@@ -4,7 +4,9 @@ E0 landed in PR #2. E1 landed in PR #3. E2 landed in PR #32. E3 landed in PR #33
 E4 passed [final acceptance](https://github.com/TechSolvd/SurveyOS-go/issues/41)
 after PRs #43 and #44. Keep [production readiness](https://github.com/TechSolvd/SurveyOS-go/issues/42)
 separate. The [private feedback follow-up](https://github.com/TechSolvd/SurveyOS-go/issues/46)
-can proceed while the maintainer reviews [B2](b2-proposal-release.md) for E5.
+can proceed independently of [B2](b2-proposal-release.md) for E5.
+Use [decision management](../AGENTS.md#decision-management) for unresolved
+choices. A merged proposal does not make dependent work ready.
 Project management [reconciles merged work](../AGENTS.md#post-merge-reconciliation)
 against the [live roadmap](https://github.com/orgs/TechSolvd/projects/1/views/4).
 IDs identify dependencies, not sprint dates.
