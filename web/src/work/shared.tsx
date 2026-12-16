@@ -94,7 +94,7 @@ export function useRead<T>(
             : "Unable to load your workspace"}
         </h2>
         <p>Check your connection and try again.</p>
-        <button className="button" onClick={() => void result.refetch()}>
+        <button type="button" className="button" onClick={() => void result.refetch()}>
           Retry
         </button>
       </div>
@@ -169,7 +169,7 @@ export function useWrite(done: (result: WorkResult) => void) {
         (action !== "project.view" && [200, 201, 409, 412].includes(response.status))
       )
         // Conversion removes the source row. Keep its editor mounted until
-        // the success callback opens the new quote. Returning to the queue
+        // the success callback opens the new project. Returning to the queue
         // fetches a fresh page. If the user already left the editor,
         // refresh whichever view is now active.
         await client.invalidateQueries({
@@ -328,6 +328,7 @@ export function usePage() {
       (next || cursors.length > 0) && (
         <div className="line justify-end">
           <button
+            type="button"
             className="button"
             disabled={!cursors.length}
             onClick={() => set(cursors.slice(0, -1))}
@@ -336,6 +337,7 @@ export function usePage() {
           </button>
           <span>Page {cursors.length + 1}</span>
           <button
+            type="button"
             className="button"
             disabled={!next}
             onClick={() => next && set([...cursors, next])}

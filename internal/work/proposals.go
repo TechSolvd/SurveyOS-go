@@ -120,7 +120,7 @@ func (w *writer) decideProposal(ctx context.Context) error {
 	var decision string
 	err := w.tx.QueryRow(ctx, `INSERT INTO document_evidence(decision_id,project_id,document_id,version_id)
         SELECT gen_random_uuid(),d.project_id,d.id,v.id FROM documents d JOIN document_versions v ON v.document_id=d.id
-        WHERE d.office_id=$1 AND d.project_id=$2 AND d.category='proposal' AND v.id=$3 AND v.available
+        WHERE d.office_id=$1 AND d.project_id=$2 AND d.category='proposal' AND v.id=$3 AND v.available AND v.integrity IN ('unchecked','verified')
         FOR SHARE OF v RETURNING decision_id::text`, w.OfficeID, w.ID, in.EvidenceVersionID).Scan(&decision)
 	if err == pgx.ErrNoRows {
 		return access.ErrConflict

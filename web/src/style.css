@@ -145,3 +145,21 @@
     @apply flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 py-3;
   }
 }
+
+@layer components {
+  .proposal-panel {
+    @apply space-y-3;
+  }
+  .proposal-panel summary {
+    @apply cursor-pointer py-2 font-semibold text-teal-900;
+  }
+  .proposal-terms {
+    @apply grid gap-3 sm:grid-cols-2;
+  }
+  .proposal-terms dt {
+    @apply text-sm font-semibold text-slate-600;
+  }
+  .proposal-terms dd {
+    @apply whitespace-pre-wrap;
+  }
+}

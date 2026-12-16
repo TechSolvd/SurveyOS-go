@@ -39,7 +39,10 @@ GRANT DELETE ON document_uploads TO :"runtime";
 GRANT UPDATE(last_number) ON documents TO :"runtime";
 GRANT INSERT(document_id,number,filename,mime,backend_id,object_key,sha256,size,created_by) ON document_versions TO :"runtime";
 GRANT UPDATE(backend_id,retired_at,check_after,check_lease,integrity) ON document_versions TO :"runtime";
-GRANT SELECT, INSERT ON proposal_revisions, document_evidence TO :"runtime";
+GRANT SELECT ON proposal_revisions, document_evidence TO :"runtime";
+GRANT INSERT(project_id,proposal_number,revision,recipient,scope,deliverables,timeline,fee,deposit,
+             valid_until,assumptions,exclusions) ON proposal_revisions TO :"runtime";
+GRANT INSERT(decision_id,project_id,document_id,version_id) ON document_evidence TO :"runtime";
 GRANT UPDATE(status,sent_at,decision_id,decision_maker,decided_at,recorded_by,recorded_at) ON proposal_revisions TO :"runtime";
 GRANT EXECUTE ON FUNCTION accept_proposal_number(uuid,bigint) TO :"runtime";
 COMMIT;

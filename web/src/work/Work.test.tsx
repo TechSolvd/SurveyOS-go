@@ -22,7 +22,7 @@ const job = {
   clientName: "Marker",
   name: "Bay",
   siteAddress: "Test Lane",
-  stage: "quote",
+  stage: "research",
   service: "Boundary",
   version: 3,
   held: false,
@@ -365,7 +365,7 @@ it("rejects oversized manual client searches and accepts 200 UTF-8 bytes", async
   );
 });
 
-it("converts a qualified lead once and opens the returned quote after a retry", async () => {
+it("converts a qualified lead once and opens the returned direct project after a retry", async () => {
   const read = start(
     coordinator,
     home,
@@ -381,7 +381,7 @@ it("converts a qualified lead once and opens the returned quote after a retry", 
   expect(screen.queryByText(/Old Co/)).toBeNull();
   fireEvent.change(screen.getByLabelText("Job name"), { target: { value: job.name } });
   fireEvent.change(screen.getByLabelText("Number format"), { target: { value: "direct" } });
-  await click(/^create quote$/i);
+  await click(/^create project$/i);
   await click(/^retry$/i);
   await screen.findByText("Check plats");
   expect(read.mock.calls[4]?.[0]).toContain("lead.convert");
@@ -408,7 +408,7 @@ it("refreshes the active queue when a conversion finishes after navigation", asy
     finish = resolve;
   });
   read.mockImplementationOnce(() => pending);
-  await click(/^create quote$/i);
+  await click(/^create project$/i);
   await screen.findByText("Saving…");
   await click(/^jobs$/i);
   await screen.findByText(job.name);
@@ -464,10 +464,10 @@ it("blocks conversion after a stale record loses qualification and allows a fres
   fireEvent.click(await screen.findByLabelText(/Marker/));
   fireEvent.change(screen.getByLabelText("Job name"), { target: { value: "Project draft" } });
   fireEvent.change(screen.getByLabelText("Number format"), { target: { value: "proposal" } });
-  await click(/^create quote$/i);
+  await click(/^create project$/i);
   await screen.findByText(/no longer qualified/i);
   expect(screen.getByDisplayValue("Project draft")).toBeDefined();
-  const submit = screen.getByRole("button", { name: "Create quote" });
+  const submit = screen.getByRole("button", { name: "Create project" });
   expect(submit.matches(":disabled")).toBe(true);
   fireEvent.submit(submit.closest("form")!);
   await click(/^cancel$/i);
@@ -592,4 +592,130 @@ it("retains the draft across background page removal, blocks a terminal lead and
   await screen.findByText("No dashboard access");
   expect(screen.queryByDisplayValue("Unsent notes")).toBeNull();
   expect(screen.queryByText(lead.prospectName)).toBeNull();
+});
+
+const proposalJob = { ...job, jobNumber: "P-260001", stage: "quote" };
+const terms = {
+  recipient: "Ada Example",
+  scope: "Southeast boundary",
+  timeline: "Two weeks",
+  deliverables: "Plat",
+  validUntil: "2026-06-30",
+  fee: "975.25",
+  deposit: "100",
+};
+const draft = {
+  id: "revision1",
+  number: proposalJob.jobNumber,
+  revision: 1,
+  status: "draft",
+  terms,
+  createdAt: home.asOf,
+};
+const quote = { ...detail, job: proposalJob, proposals: [draft] };
+
+it("submits optional initial terms atomically and preserves money precision", async () => {
+  const read = start(
+    coordinator,
+    home,
+    { rows: [record] },
+    [],
+    Response.json({ id: job.id, version: 1 }, { status: 201 }),
+    { rows: [record] },
+    [],
+    quote,
+  );
+  await click(/^clients$/i);
+  await click(/^new project$/i);
+  const number = await screen.findByLabelText("Number format");
+  fireEvent.change(number, { target: { value: "direct" } });
+  expect(screen.queryByLabelText("Include initial proposal draft")).toBeNull();
+  fireEvent.change(number, { target: { value: "proposal" } });
+  fireEvent.click(screen.getByLabelText("Include initial proposal draft"));
+  const form = number.closest("form")!;
+  const fill = (name: string, value: string) =>
+    fireEvent.change(form.querySelector("[name=" + name + "]")!, { target: { value } });
+  fill("name", job.name);
+  fill("service", job.service);
+  fill("siteAddress", job.siteAddress);
+  for (const [name, value] of Object.entries(terms)) fill(name, value);
+  fill("deposit", "975.26");
+  await click(/^create project$/i);
+  await screen.findByText(/deposit cannot exceed/i);
+  fill("deposit", "100.001");
+  await click(/^create project$/i);
+  await screen.findByText(/two decimal places/i);
+  expect(read.mock.calls).toHaveLength(4);
+  fill("deposit", terms.deposit);
+  await click(/^create project$/i);
+  await screen.findByText(/Revision 1 · draft/);
+  expect(JSON.parse(read.mock.calls[4]?.[1]?.body as string)).toEqual({
+    input: {
+      clientId: record.id,
+      proposal: true,
+      name: job.name,
+      service: job.service,
+      siteAddress: job.siteAddress,
+      assignments: [],
+      terms,
+    },
+  });
+});
+
+it("keeps proposal terms and stage controls out of the employee workspace", async () => {
+  start(employee, home, { id: job.id, version: 3 }, quote);
+  await click(/260001/);
+  await screen.findByText("Check plats");
+  expect(screen.queryByText(terms.recipient)).toBeNull();
+  expect(
+    screen.queryByRole("button", { name: /change stage|mark as sent|new revision/i }),
+  ).toBeNull();
+});
+
+it("pins a sent confirmation to its original revision after a concurrent replacement", async () => {
+  const read = start(coordinator, home, { id: job.id, version: 3 }, quote, failure(412), {
+    ...quote,
+    job: { ...proposalJob, version: 4 },
+    proposals: [
+      { ...draft, id: "revision2", revision: 2 },
+      { ...draft, status: "superseded" },
+    ],
+  });
+  await click(/260001/);
+  await click(/^mark as sent$/i);
+  await click(/^confirm sent$/i);
+  await screen.findByText(/Revision 2 · draft/);
+  await screen.findByText(/action is no longer available/i);
+  const submit = screen.getByRole("button", { name: "Confirm sent" });
+  expect(submit.matches(":disabled")).toBe(true);
+  fireEvent.submit(submit.closest("form")!);
+  expect(read.mock.calls.filter(([path]) => path.includes("proposal.send"))).toHaveLength(1);
+  expect(JSON.parse(read.mock.calls[4]?.[1]?.body as string)).toEqual({
+    id: job.id,
+    childId: draft.id,
+    input: {},
+  });
+});
+
+it("requires a reason for rework and records the review outcome with the stage", async () => {
+  const read = start(
+    coordinator,
+    home,
+    { id: job.id, version: 3 },
+    { ...detail, job: { ...job, stage: "review" } },
+    { id: job.id, version: 4 },
+    { ...detail, job: { ...job, stage: "drafting", version: 4 } },
+  );
+  await click(/260001/);
+  await click(/^change stage$/i);
+  fireEvent.change(screen.getByLabelText("Next stage"), { target: { value: "drafting" } });
+  await click(/^save stage$/i);
+  expect(read.mock.calls).toHaveLength(4);
+  fireEvent.change(screen.getByLabelText("Rework reason"), { target: { value: "Revise legend" } });
+  await click(/^save stage$/i);
+  await screen.findByText(/260001 · drafting/);
+  expect(JSON.parse(read.mock.calls[4]?.[1]?.body as string)).toEqual({
+    id: job.id,
+    input: { stage: "drafting", reason: "Revise legend", outcome: "rework" },
+  });
 });
