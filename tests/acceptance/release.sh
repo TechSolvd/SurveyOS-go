@@ -86,7 +86,7 @@ CREATE FUNCTION pg_temp.project_sql(id uuid, proposal boolean, stage text, lead 
 RETURNS text LANGUAGE plpgsql AS $fn$
 DECLARE
     cols text := 'id, office_id, client_id, job_number, name, service, site_address';
-    vals text := format('%L, %L, %L, allocate_job_number_at(%s, timestamptz %L), %L, %L, %L',
+    vals text := format('%L, %L, %L, allocate_job_number_at(%L::boolean, timestamptz %L), %L, %L, %L',
         id, 'e5000000-0000-4000-8000-00000000000a', 'e5000000-0000-4000-8000-0000000000a3',
         proposal, instant, 'E5 job', 'boundary', 'Fixture');
 BEGIN
