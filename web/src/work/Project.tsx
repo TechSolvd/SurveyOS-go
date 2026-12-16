@@ -110,20 +110,7 @@ export function Setup({
       <h3>New project</h3>
       <p>The system assigns the next job number. Both types start in quote.</p>
       <div className="fields">
-        <label className="field">
-          Number format
-          <select name="number" required defaultValue="">
-            <option value="" disabled>
-              Choose a type
-            </option>
-            <option value="proposal">Proposed work · P-YY####</option>
-            <option value="direct">Direct project · YY####</option>
-          </select>
-        </label>
-        <label className="field">
-          Job name
-          <input required name="name" />
-        </label>
+        <JobFields />
         <label className="field">
           Service
           <input required name="service" />
@@ -371,6 +358,27 @@ export function Project({ id, back }: { id: string; back: () => void }) {
           </section>
         </>
       )}
+    </>
+  );
+}
+
+export function JobFields() {
+  return (
+    <>
+      <label className="field">
+        Number format
+        <select name="number" required defaultValue="">
+          <option value="" disabled>
+            Choose a type
+          </option>
+          <option value="proposal">Proposed work · P-YY####</option>
+          <option value="direct">Direct project · YY####</option>
+        </select>
+      </label>
+      <label className="field">
+        Job name
+        <input required name="name" />
+      </label>
     </>
   );
 }

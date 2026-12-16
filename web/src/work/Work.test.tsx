@@ -290,3 +290,146 @@ it("stops a suspended tab from retrying beyond the replay window", async () => {
     now.mockRestore();
   }
 });
+
+const inquiry = {
+  prospectName: "Sam Example",
+  service: "Boundary",
+  email: "sam@example.test",
+  siteAddress: "Test Lane",
+};
+const lead = {
+  ...inquiry,
+  id: "lead",
+  priority: "high",
+  status: "qualified",
+  version: 5,
+  createdAt: home.asOf,
+  originalInquiry: { ...inquiry, prospectName: "Original inquiry" },
+  followups: [],
+  nextFollowupAt: home.asOf,
+};
+const reminderHome = { ...home, dueLeadCount: 1, leadReminders: [lead] };
+const queue = { rows: [lead], asOf: home.asOf, total: 1 };
+it("hides lead reminders and navigation from staff without coordinator access", async () => {
+  start(employee, reminderHome);
+  await screen.findByText("260001");
+  expect(screen.queryByText(lead.prospectName)).toBeNull();
+  expect(screen.queryByRole("button", { name: /leads/i })).toBeNull();
+});
+it("opens the due queue and records a dated attempt with no new reminder", async () => {
+  const read = start(coordinator, reminderHome, queue, failure(401));
+  await click(/^view due leads$/i);
+  await click(/^record attempt$/i);
+  expect(read.mock.calls[2]?.[0]).toContain("queue=due");
+  fireEvent.change(screen.getByLabelText("Channel"), { target: { value: "Phone" } });
+  fireEvent.change(screen.getByLabelText("Outcome"), { target: { value: "Reached" } });
+  fireEvent.change(screen.getByLabelText(/attempt time/i), {
+    target: { value: "2026-01-05T10:00" },
+  });
+  await click(/^save attempt$/i);
+  await screen.findByText("Welcome back");
+  expect(read.mock.calls[3]?.[0]).toContain("lead.followup");
+  expect(JSON.parse(read.mock.calls[3]?.[1]?.body as string)).toEqual({
+    id: lead.id,
+    input: { channel: "Phone", outcome: "Reached", happenedAt: "2026-01-05T15:00:00.000Z" },
+  });
+});
+it("converts a qualified lead once and opens the returned quote after a retry", async () => {
+  const read = start(
+    coordinator,
+    home,
+    queue,
+    { rows: [record, { ...record, id: "archived", name: "Old Co", archived: true }] },
+    failure(503),
+    Response.json({ id: job.id, version: 1 }, { status: 201 }),
+    detail,
+  );
+  await click(/^leads$/i);
+  await click(/^convert lead$/i);
+  fireEvent.click(await screen.findByLabelText(/Marker/));
+  expect(screen.queryByText(/Old Co/)).toBeNull();
+  fireEvent.change(screen.getByLabelText("Job name"), { target: { value: job.name } });
+  fireEvent.change(screen.getByLabelText("Number format"), { target: { value: "direct" } });
+  await click(/^create quote$/i);
+  await click(/^retry$/i);
+  await screen.findByText("Check plats");
+  expect(read.mock.calls[4]?.[0]).toContain("lead.convert");
+  expect(new Headers(read.mock.calls[4]?.[1]?.headers).get("If-Match")).toBe('"5"');
+  expect(JSON.parse(read.mock.calls[4]?.[1]?.body as string)).toEqual({
+    id: lead.id,
+    input: { name: job.name, proposal: false, clientId: record.id },
+  });
+  expect(read.mock.calls[5]).toEqual(read.mock.calls[4]);
+});
+it("presents lost leads as read-only except archive and retains attempt history", async () => {
+  const lost = {
+    ...lead,
+    status: "lost",
+    nextFollowupAt: undefined,
+    followups: [
+      {
+        id: "call",
+        channel: "Phone",
+        outcome: "Left message",
+        staffId: "staff",
+        displayName: "Ada Test",
+        happenedAt: home.asOf,
+      },
+    ],
+  };
+  const read = start(coordinator, home, queue, { ...queue, rows: [lost] }, failure(401));
+  await click(/^leads$/i);
+  await click(/^terminal$/i);
+  await screen.findByText(/Left message/);
+  expect(
+    screen.queryByRole("button", { name: /edit lead|convert lead|record attempt/i }),
+  ).toBeNull();
+  await click(/^archive lead$/i);
+  await click(/^confirm archive$/i);
+  await screen.findByText("Welcome back");
+  expect(read.mock.calls[4]?.[0]).toContain("lead.archive");
+  expect(JSON.parse(read.mock.calls[4]?.[1]?.body as string)).toEqual({ id: lead.id, input: {} });
+});
+
+it("blocks conversion after a stale record loses qualification and allows a fresh edit", async () => {
+  const read = start(
+    coordinator,
+    home,
+    queue,
+    { rows: [record] },
+    failure(412),
+    { ...queue, rows: [{ ...lead, status: "needs_details", version: 6 }] },
+    { rows: [record] },
+    [],
+  );
+  await click(/^leads$/i);
+  await click(/^convert lead$/i);
+  fireEvent.click(await screen.findByLabelText(/Marker/));
+  fireEvent.change(screen.getByLabelText("Job name"), { target: { value: "Project draft" } });
+  fireEvent.change(screen.getByLabelText("Number format"), { target: { value: "proposal" } });
+  await click(/^create quote$/i);
+  await screen.findByText(/no longer qualified/i);
+  expect(screen.getByDisplayValue("Project draft")).toBeDefined();
+  await click(/^cancel$/i);
+  await click(/^edit lead$/i);
+  await screen.findByLabelText("Prospect name");
+  expect(read.mock.calls.filter(([path]) => path.includes("lead.convert"))).toHaveLength(1);
+});
+it("resets lead pagination across queues and never archives an open lead", async () => {
+  const read = start(
+    coordinator,
+    home,
+    { ...queue, nextCursor: "second" },
+    { ...queue, rows: [{ ...lead, prospectName: "Second Page" }] },
+    { ...queue, rows: [], total: 0 },
+  );
+  await click(/^leads$/i);
+  await click(/^next$/i);
+  await screen.findByText("Second Page");
+  expect(screen.queryByRole("button", { name: /archive lead/i })).toBeNull();
+  expect(read.mock.calls[3]?.[0]).toContain("cursor=second");
+  await click(/^archived$/i);
+  await screen.findByText(/no leads on this page/i);
+  expect(read.mock.calls[4]?.[0]).toContain("queue=archived");
+  expect(read.mock.calls[4]?.[0]).not.toContain("cursor=");
+});
