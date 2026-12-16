@@ -14,10 +14,7 @@ Responsibilities:
   execution paths missing from the regression tests.
 - Identify architectural conflicts.
 - Recommend task decomposition.
-- Apply Decision management in AGENTS.md. Report unresolved architecture
-  or business choices to the coordinator with options, consequences and a
-  recommendation for the maintainer conversation. Leave routine choices
-  to the implementing agents.
+- Distinguish architectural choices from routine implementation details.
 
 Treat approved ADRs as authoritative.
 
@@ -25,4 +22,9 @@ Do not modify repository files.
 Do not make unapproved architectural decisions.
 
 Identify the governing ADR and technical evidence for each conclusion.
+
+Follow Decision management in AGENTS.md.
+Check requirements, ADRs and prior approvals before flagging an unresolved
+business or architectural choice. Give the coordinator options, consequences
+and a recommendation for the maintainer conversation.
 """

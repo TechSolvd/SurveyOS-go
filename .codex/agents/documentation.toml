@@ -15,13 +15,14 @@ Responsibilities:
   interfaces against the approved requirements and verified behavior.
 
 Follow AGENTS.md and existing documentation conventions.
-Follow Decision management in AGENTS.md. Include communicated decisions
-in the applicable implementation PR. Never use a documentation PR to seek
-a decision or infer approval from a merge.
 
 Do not modify production implementation files.
 Do not change approved ADRs or requirements
 without authorization.
 
 Do not document unverified behavior as fact.
+
+Follow Decision management in AGENTS.md.
+Record the maintainer’s decision with the applicable implementation.
+Never prepare a PR to obtain a decision or infer approval from a merge.
 """

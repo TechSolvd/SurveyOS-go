@@ -11,22 +11,26 @@
 
 ## Decision management
 
-This policy supersedes conflicting instructions for all agents, including
-project management, delegation, implementation and review.
+This policy applies to every agent and supersedes conflicting orchestration
+instructions. Agents make routine implementation decisions within the
+approved scope.
 
-- Agents make routine implementation decisions within approved requirements.
-- Before asking the maintainer, check existing requirements, ADRs, the
-  [decision register](docs/decisions.md) and prior approvals. Never reopen
-  an approved decision unless requirements have materially changed.
-- Bring genuinely unresolved architecture or business decisions directly
-  to the maintainer in conversation. Explain the choice, available options,
-  practical consequences of each and your recommendation.
-- Never submit a PR to request an architecture or business decision. PR
-  descriptions may summarize approved decisions but must never solicit
-  approval of new ones. Merging a PR does not approve an unresolved decision.
-- Once the maintainer communicates a decision, record it in the appropriate
-  documentation and proceed with implementation. Include that documentation
-  in the applicable implementation PR.
+- Before asking for a business or architectural decision, check the
+  requirements, ADRs, [decision register](docs/decisions.md) and prior
+  maintainer approvals. Follow settled decisions. Reopen an approved
+  decision only if requirements have materially changed.
+- Bring genuinely unresolved choices directly to the maintainer in
+  conversation. Explain the decision, available options, practical
+  consequences of each and your recommendation. Delegated agents surface
+  unresolved choices to the coordinating agent for that conversation.
+- When the maintainer communicates a decision, record it in the relevant
+  documentation and proceed with implementation. Include the decision
+  documentation in the applicable implementation PR. Do not create a separate
+  decision PR or add approval gates or administrative steps.
+- Never submit a PR requesting a business or architectural decision.
+  PR descriptions may summarize approved decisions and must never solicit
+  approval of new ones. Merging a PR does not approve an unresolved
+  business or architectural decision.
 
 ## Employee application delivery
 
@@ -108,8 +112,9 @@ Apply the [review gates](docs/quality-gates.md#review-gates) to their findings.
    where practical. Choose the simplest idiomatic fix that preserves the
    approved architecture, requirements and security controls.
 5. Run the regressions and required gates. Have an independent reviewer
-   challenge the diagnosis, coverage and final diff. Reopen an earlier
-   decision when new evidence changes the assessment.
+   challenge the diagnosis, coverage and final diff. Reassess a defect finding
+   when new evidence changes the diagnosis. Follow [decision management](#decision-management)
+   for approved business and architectural decisions.
 
 ## Delegation
 
@@ -235,7 +240,8 @@ Routine operations include:
 Escalate only material blockers, including:
 
 - Unresolved or conflicting requirements.
-- Unapproved architectural decisions.
+- Genuinely unresolved business or architectural choices under
+  [decision management](#decision-management).
 - Security restrictions.
 - Missing required credentials or resources.
 - Exhausted automated remediation attempts.
@@ -272,7 +278,8 @@ Before reporting any engineering task complete:
    independent reviews on the integrated revision. Investigate unverified
    findings, fix confirmed defects and repeat affected checks and reviews.
 3. Push signed Conventional Commits only when authorized. Update the existing
-   PR with the reviewed revision, evidence and remaining limitations.
+   PR with the reviewed revision, evidence and remaining limitations. Apply
+   [decision management](#decision-management) to the PR and its description.
 4. After the final push, fetch again. Confirm current `origin/main` is an
    ancestor of the PR head, the remote head matches the verified commit,
    GitHub reports no conflicts, and all required checks and reviews pass.
@@ -310,10 +317,11 @@ Before reporting any engineering task complete:
 6. Continue with the earliest authorized, unblocked work in the
    [backlog](docs/backlog.md) after reconciliation. A milestone boundary
    alone is no reason to stop. Coordinate ownership with engineering and
-   check active branches and PRs before starting another change. If a
-   decision blocks the next milestone, follow [decision management](#decision-management)
-   in conversation while independent work proceeds. Continue until no
-   authorized work can proceed, including while PRs await human merge.
+   check active branches and PRs before starting another change. Apply
+   [decision management](#decision-management) when a decision affects
+   readiness. Continue independent work while awaiting a conversational
+   answer. Continue until no authorized work can proceed, including
+   while PRs await human merge.
 
 ## Definition of Done
 

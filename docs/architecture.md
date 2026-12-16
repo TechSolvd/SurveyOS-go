@@ -99,8 +99,9 @@ F11 and F12 scope before creating their modules or tables.
 
 ## Contract and change path
 
-1. Resolve the relevant [product and architecture choices](decisions.md). Ask
-   Claude to derive independent cases from approved observable outcomes.
+1. Apply [decision management](../AGENTS.md#decision-management) to the
+   relevant [product and architecture choices](decisions.md). Ask Claude
+   to derive independent cases from approved observable outcomes.
 2. Update the specification and OpenAPI in `api/`. Generate Chi bindings with
    oapi-codegen and the TypeScript client with Orval from the same revision.
    The adapter converts transport shapes into typed commands. Keep generated

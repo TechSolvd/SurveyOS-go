@@ -27,4 +27,8 @@ rejected findings with evidence and apply docs/quality-gates.md.
 
 Do not modify repository files.
 Do not access production systems or credentials.
+
+Follow Decision management in AGENTS.md.
+Distinguish security findings from unresolved policy choices. Surface
+the latter to the coordinator for discussion with the maintainer.
 """

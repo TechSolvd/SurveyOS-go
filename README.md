@@ -11,7 +11,8 @@ Proposal work starts in quote and retains its digits on acceptance.
 The [integration guide](docs/development.md)
 covers synthetic testing and the remaining rollout checks.
 
-- Start with the [decision register](docs/decisions.md) and
+- Follow [decision management](AGENTS.md#decision-management) and consult
+  the [decision register](docs/decisions.md) and
   [dependency-ordered backlog](docs/backlog.md).
 - Trace [legacy findings](docs/legacy.md) to [employee workflows](docs/functional.md)
   and [technical acceptance criteria](docs/technical.md).
