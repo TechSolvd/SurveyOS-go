@@ -55,8 +55,11 @@ The summary counts all visible versions. Billing staff can also open a project
 by UUID in **Billing documents**, without requiring access to the work queue.
 Use **New document** for a titled record or **Add version** to retain its
 history. A pending or rejected replacement leaves earlier ready versions
-available. Keep the editor open if a request times out. **Retry** reuses
-the original input, operation key and version. A conflict requires review
+available. If a request times out, return to the same document category or
+storage settings and choose **Retry**. The employee workspace keeps the original
+input, operation key and version in memory across navigation. Reloading the tab,
+changing sessions or signing out clears this information. Check the latest
+history before submitting again after a reload. A conflict requires review
 of current values before applying a draft to the latest version.
 
 System administrators can open **Manage storage** to add a backend, check

@@ -6,6 +6,7 @@ import { getMe, logout, type Employee } from "./api.gen";
 import { endSession, request } from "./session";
 import { Work } from "./work/Work";
 import { BillingDocuments } from "./documents/Documents";
+import { PrivateCommands } from "./documents/shared";
 import { Storage } from "./documents/Storage";
 import { OfficeTools } from "./OfficeTools";
 
@@ -113,7 +114,7 @@ function Workspace({ employee }: { employee: Employee }) {
     onSuccess: (_, owner) => endSession(client, owner),
   });
   return (
-    <>
+    <PrivateCommands>
       <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
         <div>
           <p className="eyebrow mb-2 wrap-anywhere">{employee.displayName}</p>
@@ -183,7 +184,7 @@ function Workspace({ employee }: { employee: Employee }) {
       )}
       {employee.storageAdmin && <Storage employee={employee} scope={scope} />}
       {office && <OfficeTools scope={scope} key={office.id} office={office} employee={employee} />}
-    </>
+    </PrivateCommands>
   );
 }
 
