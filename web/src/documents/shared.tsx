@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import type { Employee, HTTPStatusCodes } from "../api.gen";
+import type { Employee, HTTPStatusCodes, Office } from "../api.gen";
 import { endSession, isCurrent, request } from "../session";
 
 type Read<T> = { status: 200; data: T } | { status: Exclude<HTTPStatusCodes, 200>; data: unknown };
@@ -33,16 +33,47 @@ type Pending = {
   started: number;
   retryAt?: number;
 };
+export type Category = "operational" | "proposal" | "billing";
+export function categories(office: Office, billingOnly = false) {
+  const permitted: Category[] = [];
+  if (!billingOnly && (office.coordinator || office.employee)) permitted.push("operational");
+  if (!billingOnly && office.coordinator) permitted.push("proposal");
+  if (office.permissions.includes("billing.read")) permitted.push("billing");
+  return permitted;
+}
+
+// A definitive failure replaces the entire request with its status alone.
+type Entry = Pending | number;
 type Registry = {
-  commands: Map<string, Pending>;
-  update: (key: string, value?: Pending) => void;
+  commands: Map<string, Entry>;
+  update: (key: string, value?: Entry) => void;
 };
 const SessionCommands = createContext<Registry | null>(null);
-export function PrivateCommands({ children }: { children: ReactNode }) {
-  const [commands] = useState(() => new Map<string, Pending>());
+export function PrivateCommands({
+  children,
+  employee,
+}: {
+  children: ReactNode;
+  employee?: Employee;
+}) {
+  const [commands] = useState(() => new Map<string, Entry>());
   const [, notify] = useReducer((generation: number) => generation + 1, 0);
   useEffect(() => () => commands.clear(), [commands]);
-  function update(key: string, value?: Pending) {
+  // A session refresh can remove a grant while its panel is closed.
+  useLayoutEffect(() => {
+    if (!employee) return;
+    for (const key of commands.keys()) {
+      const [resource, , officeId, , category] = JSON.parse(key);
+      const office = employee.offices.find((item) => item.id === officeId);
+      if (
+        resource === "storage"
+          ? !employee.storageAdmin
+          : !office || !categories(office).includes(category)
+      )
+        commands.delete(key);
+    }
+  }, [commands, employee]);
+  function update(key: string, value?: Entry) {
     if (value) commands.set(key, value);
     else commands.delete(key);
     notify();
@@ -64,8 +95,11 @@ function useCommand(
   if (!registry) throw Error("Missing private command owner");
   const { commands, update } = registry;
   const key = JSON.stringify(queryKey);
-  const pending = commands.get(key);
-  const [status, setStatus] = useState<number>();
+  const entry = commands.get(key);
+  const pending = typeof entry === "number" ? undefined : entry;
+  const [saved, setSaved] = useState(false);
+  // A different observer may have submitted the next command.
+  if (entry && saved) setSaved(false);
   // Local callbacks may only act on the editor that created the request.
   const completion = useRef<(() => void) | undefined>(undefined);
   const mounted = useRef(false);
@@ -115,15 +149,17 @@ function useCommand(
       return;
     }
     if (commands.get(key) !== attempt) return;
-    update(key);
+    const current = isCurrent(client, employee);
+    const rejected = current && code >= 300 && ![401, 403, 404].includes(code);
+    update(key, rejected ? code : undefined);
     const done = attempt.completion.current;
     attempt.completion.current = undefined;
-    if (!isCurrent(client, employee)) return;
+    if (!current) return;
     if (code === 401) return endSession(client, employee);
     if (code === 403 || code === 404) return deny();
     if (code < 300) done?.();
     if (mounted.current) {
-      setStatus(code);
+      setSaved(code < 300);
       if (code < 300) resetPage?.();
     }
     if (code < 300 && related) void refresh(related);
@@ -131,7 +167,8 @@ function useCommand(
   }
   return {
     submit(version, command, done) {
-      if (commands.has(key)) return;
+      const existing = commands.get(key);
+      if (existing && typeof existing !== "number") return;
       const headers = {
         "X-CSRF-Token": employee.csrfToken,
         "Idempotency-Key": crypto.randomUUID(),
@@ -141,7 +178,10 @@ function useCommand(
       completion.current = done;
       void issue({ send, completion, started: Date.now() });
     },
-    deny,
+    deny() {
+      if (commands.has(key)) update(key);
+      deny();
+    },
     locked: !!pending,
     feedback:
       pending && pending.retryAt === undefined ? (
@@ -162,15 +202,24 @@ function useCommand(
             Retry
           </button>
         </div>
-      ) : status && status >= 300 ? (
+      ) : typeof entry === "number" ? (
         <p role="alert" className="notice">
-          {status === 409 || status === 412
+          {entry === 409 || entry === 412
             ? "Conflict. Review the latest values and your draft before submitting again."
-            : status === 413
+            : entry === 413
               ? "This file exceeds the upload limit."
               : "Unable to save. Check your inputs and try again."}
+          <button
+            className="button"
+            type="button"
+            onClick={() => {
+              if (commands.get(key) === entry) update(key);
+            }}
+          >
+            Dismiss
+          </button>
         </p>
-      ) : status ? (
+      ) : saved ? (
         <p role="status">Saved.</p>
       ) : null,
   };
@@ -204,6 +253,7 @@ export function Records<T>({
     client.setQueriesData({ queryKey }, null);
     setDenied(true);
   }
+  const actions = useCommand(employee, queryKey, deny, resetPage, related);
   const list = useQuery({
     queryKey: cursor ? [...queryKey, cursor] : queryKey,
     enabled: !denied,
@@ -212,13 +262,12 @@ export function Records<T>({
     queryFn: async ({ signal }) => {
       const result = await load({ ...request, signal });
       if (result.status === 401) endSession(client, employee);
-      if (!signal.aborted && (result.status === 403 || result.status === 404)) deny();
+      if (!signal.aborted && (result.status === 403 || result.status === 404)) actions.deny();
       if (result.status !== 200) throw Error("Unavailable");
       return result.data;
     },
     refetchInterval: ({ state }) => (state.data && poll(state.data) ? 5000 : false),
   });
-  const actions = useCommand(employee, queryKey, deny, resetPage, related);
   if (denied || list.data === null)
     return <p role="alert">These records are unavailable. Check your access.</p>;
   return (

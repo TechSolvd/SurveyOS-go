@@ -13,10 +13,9 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
 import { isCurrent, request, endSession } from "../session";
 import { field, timestamp, usePage } from "../work/shared";
-import { Records, type Actions } from "./shared";
+import { categories, Records, type Actions, type Category } from "./shared";
 
 type Props = { workClosed?: boolean; employee: Employee; office: Office; scope: string };
-type Category = "operational" | "proposal" | "billing";
 const labels = { operational: "Operational", proposal: "Proposal evidence", billing: "Billing" };
 type Path = [officeId: string, projectId: string, category: Category];
 
@@ -318,10 +317,7 @@ export function Documents({
 }: Props & { projectId: string; versionCount?: number; billingOnly?: boolean }) {
   const { office } = props;
   const [category, choose] = useState<Category | undefined>(billingOnly ? "billing" : undefined);
-  const permitted: Category[] = [];
-  if (!billingOnly && (office.coordinator || office.employee)) permitted.push("operational");
-  if (!billingOnly && office.coordinator) permitted.push("proposal");
-  if (office.permissions.includes("billing.read")) permitted.push("billing");
+  const permitted = categories(office, billingOnly);
   if (!permitted.length) return null;
   const path: Path | undefined =
     category && permitted.includes(category) ? [office.id, projectId, category] : undefined;

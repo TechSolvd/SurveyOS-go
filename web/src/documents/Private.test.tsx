@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vite-plus/test";
+import { uploadDocument } from "../api.gen";
 import { App } from "../App";
 import { PrivateCommands, Records } from "./shared";
 import { Documents } from "./Documents";
@@ -56,8 +57,11 @@ function start(responses: unknown[], component = <App />) {
     return result instanceof Response ? result : Response.json(result);
   });
   vi.stubGlobal("fetch", fetch);
-  render(<QueryClientProvider client={client}>{component}</QueryClientProvider>);
-  return { fetch, client };
+  const wrap = (child: typeof component) => (
+    <QueryClientProvider client={client}>{child}</QueryClientProvider>
+  );
+  const { rerender } = render(wrap(component));
+  return { fetch, client, show: (child: typeof component) => rerender(wrap(child)) };
 }
 const click = async (name: string) => {
   const el = await screen.findByRole("button", { name });
@@ -638,3 +642,183 @@ it("discards a stale first read still in flight when the original command succee
   await screen.findByText("Updated");
   expect(screen.queryByText("Archive")).toBeNull();
 });
+
+function holdResponse(fetch: ReturnType<typeof start>["fetch"]) {
+  let finish!: (response: Response) => void;
+  const delayed = new Promise<Response>((resolve) => {
+    finish = resolve;
+  });
+  fetch.mockImplementationOnce(() => delayed);
+  return (response: Response) =>
+    act(async () => {
+      finish(response);
+      await delayed;
+    });
+}
+
+it.each(["application/json", "text/html"])(
+  "handles a delayed %s upload 413 without exposing the response or replaying automatically",
+  async (contentType) => {
+    const file = new File(["fixture"], "private-file.pdf", { type: "application/pdf" });
+    const panel = (
+      <PrivateCommands>
+        <Records
+          employee={employee}
+          queryKey={["documents", "scope", office.id, project, "billing"]}
+          load={async () => ({ status: 200 as const, data: { version: 1 } })}
+          poll={() => false}
+        >
+          {(_, actions) => (
+            <button
+              disabled={actions.locked}
+              onClick={() =>
+                actions.submit(1, (headers) =>
+                  uploadDocument(
+                    office.id,
+                    project,
+                    "billing",
+                    { title: "private-title", file },
+                    headers,
+                  ),
+                )
+              }
+            >
+              Send file
+            </button>
+          )}
+        </Records>
+      </PrivateCommands>
+    );
+    const { client, fetch, show } = start([], panel);
+    client.setQueryDefaults(["session"], { gcTime: Infinity });
+    client.setQueryData(["session"], employee);
+    const finish = holdResponse(fetch);
+    await click("Send file");
+    await screen.findByText("Saving…");
+    show(<PrivateCommands>{null}</PrivateCommands>);
+    const html = contentType === "text/html";
+    await finish(
+      new Response(
+        html ? "<html>private-detail</html>" : JSON.stringify({ code: "private-detail" }),
+        {
+          status: 413,
+          headers: { "Content-Type": contentType },
+        },
+      ),
+    );
+    show(panel);
+    await screen.findByText(html ? /Outcome unknown/ : /exceeds the upload limit/);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(document.body.textContent).not.toContain("private-");
+    expect(
+      JSON.stringify(
+        client
+          .getQueryCache()
+          .getAll()
+          .map((q) => [q.queryKey, q.state]),
+      ),
+    ).not.toContain("private-");
+    if (html) {
+      expect(screen.queryByText("Dismiss")).toBeNull();
+      fetch.mockResolvedValueOnce(Response.json({ code: "large" }, { status: 413 }));
+      await click("Retry");
+      await screen.findByText(/exceeds the upload limit/);
+      const keys = fetch.mock.calls.map(([, init]) =>
+        new Headers(init?.headers).get("Idempotency-Key"),
+      );
+      expect(keys[0]).toBeTruthy();
+      expect(keys[1]).toBe(keys[0]);
+    }
+    expect(screen.queryByText("Retry")).toBeNull();
+    await click("Dismiss");
+    show(<PrivateCommands>{null}</PrivateCommands>);
+    show(panel);
+    await screen.findByText("Send file");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(fetch).toHaveBeenCalledTimes(html ? 2 : 1);
+  },
+);
+
+it("limits rejection feedback to the affected project and category and shares dismissal", async () => {
+  const history = { version: 1, versions: [item] };
+  const view = (projectId: string, duplicate = false) => {
+    const props = { employee, office: { ...office, coordinator: true }, scope: "scope", projectId };
+    return (
+      <PrivateCommands>
+        <Documents {...props} />
+        {duplicate && <Documents {...props} billingOnly />}
+      </PrivateCommands>
+    );
+  };
+  const { client, fetch, show } = start(
+    [history, { version: 1, versions: [] }, { version: 1, versions: [] }, history, history],
+    view(project),
+  );
+  client.setQueryDefaults(["session"], { gcTime: Infinity });
+  client.setQueryData(["session"], employee);
+  vi.stubGlobal("confirm", () => true);
+  await click("Billing");
+  await screen.findByText("Survey");
+  const finish = holdResponse(fetch);
+  await click("Retire v1");
+  await screen.findByText("Saving…");
+  await click("Proposal evidence");
+  await screen.findByText("No documents in this category.");
+  await finish(Response.json({ code: "invalid" }, { status: 422 }));
+  expect(screen.queryByRole("alert")).toBeNull();
+  show(view("00000000-0000-4000-8000-000000000002"));
+  await click("Billing");
+  await screen.findByText("Survey");
+  expect(screen.queryByRole("alert")).toBeNull();
+  show(view(project, true));
+  await waitFor(() => expect(screen.getAllByText(/Unable to save/)).toHaveLength(2));
+  fireEvent.click(screen.getAllByRole("button", { name: "Dismiss" })[1]!);
+  expect(screen.queryAllByRole("alert")).toHaveLength(0);
+  expect(fetch.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(1);
+});
+
+it.each(["access loss", "grant refresh", "sign out", "replacement"])(
+  "forgets a delayed storage rejection after %s",
+  async (reason) => {
+    const me = { ...employee, storageAdmin: true };
+    const initial = { ...storage, backends: [source] };
+    const { client, fetch } = start([me, initial, initial]);
+    await click("Manage storage");
+    await screen.findByText("Archive");
+    const finish = holdResponse(fetch);
+    await click("Check connection");
+    await screen.findByText("Saving…");
+    await click("Close settings");
+    await finish(Response.json({ code: "invalid" }, { status: 422 }));
+    await click("Manage storage");
+    await screen.findByText(/Unable to save/);
+    expect(fetch.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(1);
+    if (reason === "grant refresh") {
+      await click("Close settings");
+      client.setQueryData(["session"], { ...me, storageAdmin: false });
+      await waitFor(() => expect(screen.queryByText("Manage storage")).toBeNull());
+      client.setQueryData(["session"], me);
+    } else if (reason === "sign out") {
+      fetch.mockResolvedValueOnce(new Response(null, { status: 204 }));
+      await click("Sign out");
+      await screen.findByText("Welcome back");
+      client.setQueryData(["session"], { ...me, csrfToken: "replacement" });
+    } else {
+      if (reason === "access loss") {
+        fetch.mockResolvedValueOnce(Response.json({ code: "denied" }, { status: 403 }));
+        await click("Refresh");
+        await screen.findByText(/records are unavailable/);
+      } else {
+        fetch.mockResolvedValueOnce(Response.json({ id: source.id, version: 6 }));
+        fetch.mockResolvedValueOnce(Response.json({ ...initial, version: 6 }));
+        await click("Check connection");
+        await screen.findByText("Saved.");
+      }
+      await click("Close settings");
+    }
+    fetch.mockResolvedValueOnce(Response.json(initial));
+    await click("Manage storage");
+    await screen.findByText("Archive");
+    expect(screen.queryByRole("alert")).toBeNull();
+  },
+);

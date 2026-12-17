@@ -4,3 +4,4 @@
 !go.sum
 !web/package.json
 !web/package-lock.json
+!dev/bootstrap-sfw.sh

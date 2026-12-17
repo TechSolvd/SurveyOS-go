@@ -9,6 +9,20 @@ appear in evidence selection or receive the current ready label. A successful
 integrity recheck restores eligibility without changing the original scan
 or version identity. The server rechecks eligibility on attachment.
 
+## Returning to an interrupted command
+
+Within the current workspace, reopening a project category or storage
+settings shows a dismissible notice for a rejected command. Only its
+status remains in memory until dismissal, another submission, loss of
+access or session end. A definitive rejection never triggers a replay.
+
+A JSON 413 reports the configured upload limit was exceeded. A gateway
+returning HTML instead leaves the generated client unable to confirm the
+outcome. As with a lost connection, use **Retry** in the same workspace
+to send the original request with the same key. Reloading the page clears
+in-memory requests. Check current records before starting over. Confirm
+gateway response behavior during deployment without logging payloads.
+
 ## Deployment
 
 1. Apply Goose migrations in order. Apply `db/runtime.sql` and `db/scanner.sql`
