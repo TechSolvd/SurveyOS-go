@@ -25,7 +25,7 @@ waiver is implied by this register.
 | A2 | **Approved.** Kinde is the sole initial provider. [0003](adr/0003-identity.md). One firm, office-owned clients and jobs, assignment restrictions, workforce OIDC with MFA, local revocation and [N01–N02 grants](technical.md) | Verify tenant MFA and designate recovery operators before rollout. Multi-firm isolation would change keys and every access path | Identity, schema and private data |
 | A3 | **Approved for every Phase 1 business command.** [0004](adr/0004-consistency.md). One transaction per business command, optimistic versions, locking, principal-scoped 24-hour receipts for applicable commands and restricted append-only audit | Determine production retention policies before rollout | Production rollout requires retention decisions |
 | A4 | **Approved.** [0005](adr/0005-documents.md). Runtime-configurable private S3-compatible storage, isolated scanning and verified migration | Configure external keys, scanner, private provider, retention and holds before rollout | Production rollout |
-| A5 | [N07](technical.md) performance and recovery targets, encrypted backup and coordinated restore | Confirm expected scale, hosting and recovery owner. Tighter objectives change cost and architecture | Release readiness |
+| A5 | **Approved for synthetic testing only, 2026-12-17.** [N07](technical.md) performance and recovery targets, encrypted backup and coordinated restore | Production targets, hosting and recovery ownership remain open. Tighter objectives change cost and architecture | Release readiness |
 | A6 | **Approved by the maintainer on 2026-12-15** for the full GitHub CI pipeline on PR #2. [Protected integration](development.md) of application checks into root Just, mise, image and CI with offline acceptance preserved and trusted host verification of every proposed commit signature | An isolated smoke command alone leaves mandatory checks unenforced | Application verification |
 | A7 | **Approved.** [0007](adr/0007-synthetic-data.md). Start clean with synthetic fixtures only. No production import in this assignment | If historical continuity is required, separately approve mappings, reconciliation, retention, cutover and rollback. Exclude secrets, live access links and production files | Any import or cutover |
 
@@ -38,14 +38,14 @@ waiver is implied by this register.
 | B3 | **Approved.** Require closed or cancelled tasks and visits before cancellation or completion. Hold pauses new work. Billing continues until terminal archive with no draft invoice or outstanding balance. Restore with a reason. Keep stage age separate from job age | Apply the F05 transition table, review outcomes and reasons. A completed task alone never changes stage | F02, F05 |
 | B4 | Office-local schedules and deadlines, half-open intervals and conflict checks across offices under F07 | All-day visits follow local midnights. Planned and confirmed bookings reserve staff. Calendar feeds and route automation remain deferred | F07 |
 | B5 | Assigned employees record actual intervals in whole minutes. Preserve correction history and separate billable, field and total effort under F08 | Avoid inferred work from schedules or date-only records. Payroll, approval chains and automated invoicing are outside this workflow | F08 |
-| B6 | Use exact cents (USD for development and synthetic scenarios), office-unique invoice numbers, manual receipts, reasoned reversals and no overpayment under F10 | Keep proposal deposits separate from posted receipts. No automatic tax, credits or accounting integration | F10 |
+| B6 | **USD confirmed for production invoices, 2026-12-17.** Use exact USD cents, office-unique invoice numbers, manual receipts, reasoned reversals and no overpayment under F10 | Keep proposal deposits separate from posted receipts. No automatic tax, credits or accounting integration | F10 |
 | B7 | **Included by the maintainer, 2026-12-16.** E10 and E11 cover manual QA, issue triage and training | No CAD, GIS or field-code engine | F11–F12 |
 
 On 2026-12-16 the maintainer directed development through E12 with routine
 implementation choices delegated. B4–B6 document the conventions used to
 implement [employee scenarios](functional.md) under the [technical
 contract](technical.md). Continue independent work while any new material
-questions are consolidated for discussion. A5 remains a rollout question.
+questions are consolidated for discussion. Production objectives remain a rollout question.
 Rehearsing the proposed targets does not establish production commitments.
 
 B4 follows F07.B for half-open crew reservations across offices. B5 follows
@@ -54,5 +54,5 @@ confers no residual editing access. B6 follows N02 and F10 for billing
 authority and reporting. A stated proposal deposit is a term, not evidence
 of a posted payment. The legacy [invoice manager](https://github.com/hbabb/SurveyOS-GNCPL/blob/eea9be4ce7cc13999dad05f02650fee067bf0a5e/tools/invoice-manager.php#L124-L125)
 uses [two decimal places and a dollar sign](https://github.com/hbabb/SurveyOS-GNCPL/blob/eea9be4ce7cc13999dad05f02650fee067bf0a5e/includes/mvp-common.php#L76-L84).
-Confirm the production currency before issuing real invoices. The USD
-display used in development does not establish a permanent currency policy.
+The maintainer confirmed USD for production invoices. Store and reconcile
+invoice balances, receipts and reversals in exact USD cents.

@@ -262,10 +262,39 @@ PostgreSQL run executes both exercises on synthetic records. Look for
   previous release's SQL contract and retained history throughout. Never
   use this destructive test cycle on a deployed database.
 
-Before rollout, confirm [N07 targets](technical.md#n07--proposed-measurable-release-targets)
-and benchmark on the agreed host. Rehearse the previous release binary
+The [N07 targets](technical.md#n07--synthetic-performance-and-recovery-targets)
+apply only to synthetic tests. Before rollout, establish production targets
+and recovery ownership. Rehearse the previous release binary
 against a representative upgrade, verify encrypted backup and key recovery
 with retained provider objects, and reconcile authoritative revocations
 before reopening access. Record elapsed recovery, actual loss, owners and
 retention settings. Keep access closed on any mismatch. Live provider
 validation, Kinde verification and release authorization remain separate.
+
+### Employee load rehearsal
+
+Run `just test-scale smoke` to check setup and both request paths. Run
+`just test-scale` on a clean checkout after `just build` for the full N07
+profile. Allow six minutes plus setup. Keep other heavy work off the host.
+Both modes create a new network-disabled PostgreSQL container, load all
+migrations and runtime grants, and remove the container on exit. The server,
+database and clients share a four-CPU quota and an 8 GiB memory limit
+without additional swap. This is a shared-host test. Record the physical
+host and any competing load alongside the reported tool versions and Git
+revision. Preserve the log including query plans with the release evidence.
+
+Each of 25 synthetic employees has one office and 400 assigned jobs. Two
+numbering years supply 10,000 jobs. Each starts with ten historical time
+entries. Login uses a synthetic identity provider and real session cookies
+over loopback TLS. All employees use one Go server with its standard rate
+limits and restricted PostgreSQL role.
+
+After a one-minute warmup, the full profile schedules three requests per
+second per employee for five minutes. It checks 18,000 dashboard responses
+against each employee's assigned jobs and recorded minutes and 4,500 time
+commands against the expected project and version. Every write uses a fresh
+key and a distinct interval. Errors or scope mismatches fail the run. The
+nearest-rank p95 measures the Go HTTP handler, including authorization and
+database work, excluding client pacing and TLS transport. Smoke results
+are diagnostic only. Only a complete full run with passing latency and
+scope checks counts as N07 performance evidence.

@@ -44,7 +44,7 @@ Use the [synthetic dashboard fixture](fixtures.md) for E1 through E3 coverage.
 | P1 E9 | Complete hold, cancellation, archive, restoration and dashboard reconciliation across modules | E6–E8 | F02 and F05. Compare each count with scoped detail before and after transitions |
 | P1 E10 | Manual production QA | E4, E5, B7 | F11. Validate source links, control units, review and area calculations without integrations |
 | P1 E11 | Issue triage and reviewed training material | E2, B7 | F12. Restricted reports, redaction and resolution history. Link E10 readiness checks |
-| P1 E12 | Employee release rehearsal | E3, E9, A7, E10–E11 | N01–N07 against proposed A5 targets, synthetic full journey, restore drill, migration rehearsal, independent reviews on final revision |
+| P1 E12 | Employee release rehearsal | E3, E9, A7, E10–E11 | N01–N07 against approved synthetic A5 targets, synthetic full journey, restore drill, migration rehearsal, independent reviews on final revision |
 
 ### E3 delivery boundaries
 
