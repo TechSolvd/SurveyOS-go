@@ -85,6 +85,74 @@ CREATE FUNCTION pg_temp.u(n integer) RETURNS uuid LANGUAGE sql IMMUTABLE AS $fn$
 SELECT ('e6000000-0000-4000-8000-' || lpad(n::text, 12, '0'))::uuid
 $fn$;
 
+-- Null-safe view probes. A plain <> comparison yields NULL, and an IF treats
+-- NULL as false, so a NULL column or a missing row would pass silently. These
+-- helpers compare with IS DISTINCT FROM and require exactly one row (INTO STRICT).
+-- A NULL expectation means the column must be NULL.
+CREATE FUNCTION pg_temp.expect_balance(label text, p_id uuid, p_collected numeric, p_balance numeric)
+RETURNS void LANGUAGE plpgsql AS $fn$
+DECLARE
+    b record;
+BEGIN
+    BEGIN
+        SELECT collected, balance INTO STRICT b FROM invoice_balances WHERE id = p_id;
+    EXCEPTION
+        WHEN no_data_found THEN RAISE EXCEPTION '%: invoice_balances has no row', label;
+        WHEN too_many_rows THEN RAISE EXCEPTION '%: invoice_balances has several rows for one invoice', label;
+    END;
+    IF (b.collected, b.balance) IS DISTINCT FROM (p_collected, p_balance) THEN
+        RAISE EXCEPTION '%: collected % balance %, expected % and %', label, b.collected, b.balance, p_collected, p_balance;
+    END IF;
+END
+$fn$;
+
+CREATE FUNCTION pg_temp.expect_area(label text, p_project uuid, p_used numeric, p_allowance numeric,
+    p_remaining numeric, p_usage numeric, p_lot numeric)
+RETURNS void LANGUAGE plpgsql AS $fn$
+DECLARE
+    a record;
+BEGIN
+    BEGIN
+        SELECT used_sqft, allowance, remaining_sqft, usage_percent, lot_percent INTO STRICT a
+          FROM area_totals WHERE project_id = p_project;
+    EXCEPTION
+        WHEN no_data_found THEN RAISE EXCEPTION '%: area_totals has no row', label;
+        WHEN too_many_rows THEN RAISE EXCEPTION '%: area_totals has several rows for one job', label;
+    END;
+    IF (a.used_sqft, a.allowance, a.remaining_sqft, a.usage_percent, a.lot_percent)
+       IS DISTINCT FROM (p_used, p_allowance, p_remaining, p_usage, p_lot) THEN
+        RAISE EXCEPTION '%: used % allowance % remaining % usage % lot %, expected % % % % %', label,
+            a.used_sqft, a.allowance, a.remaining_sqft, a.usage_percent, a.lot_percent,
+            p_used, p_allowance, p_remaining, p_usage, p_lot;
+    END IF;
+END
+$fn$;
+
+-- The history guard must refuse with its own error, not merely with some error
+-- that also carries SQLSTATE 42501 (such as a missing privilege).
+CREATE FUNCTION pg_temp.expect_append_only(label text, stmt text)
+RETURNS void LANGUAGE plpgsql AS $fn$
+DECLARE
+    raised boolean := false;
+    got text;
+    msg text;
+BEGIN
+    BEGIN
+        EXECUTE stmt;
+    EXCEPTION WHEN OTHERS THEN
+        raised := true;
+        got := SQLSTATE;
+        msg := SQLERRM;
+    END;
+    IF NOT raised THEN
+        RAISE EXCEPTION '%: statement was accepted', label;
+    END IF;
+    IF got IS DISTINCT FROM '42501' OR msg IS DISTINCT FROM 'Audit history is append-only' THEN
+        RAISE EXCEPTION '%: expected the append-only guard (42501), got % %', label, got, msg;
+    END IF;
+END
+$fn$;
+
 -- A direct job, active at research, in the given office.
 CREATE FUNCTION pg_temp.job(p_id uuid, p_office uuid, p_client uuid)
 RETURNS void LANGUAGE plpgsql AS $fn$
@@ -457,21 +525,13 @@ BEGIN
 
     -- 500.00 invoice: 200.00 received leaves 300.00 open; another 300.00 pays it;
     -- reversing that restores 300.00.
-    SELECT collected, balance INTO b FROM invoice_balances WHERE id = pg_temp.u(81);
-    IF b.collected <> 200 OR b.balance <> 300 THEN
-        RAISE EXCEPTION 'after 200.00 the balance is 300.00, got % of %', b.balance, b.collected;
-    END IF;
+    PERFORM pg_temp.expect_balance('after 200.00 the balance is 300.00', pg_temp.u(81), 200, 300);
     INSERT INTO payments (id, invoice_id, amount, paid_on, reference, recorded_by)
     VALUES (pg_temp.u(92), pg_temp.u(81), 300, date '2043-03-20', 'R-2', s1);
-    IF (SELECT balance FROM invoice_balances WHERE id = pg_temp.u(81)) <> 0 THEN
-        RAISE EXCEPTION 'a full settlement leaves no balance';
-    END IF;
+    PERFORM pg_temp.expect_balance('a full settlement leaves no balance', pg_temp.u(81), 500, 0);
     UPDATE payments SET reversed_at = statement_timestamp(), reversed_by = s1, reversal_reason = 'Returned by bank'
      WHERE id = pg_temp.u(92);
-    SELECT collected, balance INTO b FROM invoice_balances WHERE id = pg_temp.u(81);
-    IF b.collected <> 200 OR b.balance <> 300 THEN
-        RAISE EXCEPTION 'reversing the second receipt restores 300.00, got % of %', b.balance, b.collected;
-    END IF;
+    PERFORM pg_temp.expect_balance('reversing the second receipt restores 300.00', pg_temp.u(81), 200, 300);
     IF NOT EXISTS (SELECT FROM payments WHERE id = pg_temp.u(92) AND amount = 300 AND reference = 'R-2'
                     AND reversed_by = s1 AND reversal_reason = 'Returned by bank') THEN
         RAISE EXCEPTION 'a reversal keeps the original receipt and records who and why';
@@ -481,12 +541,68 @@ BEGIN
 
     -- A draft of 600.00 and a void of 400.00 contribute nothing to what is owed,
     -- and each invoice is one row however many receipts it has.
-    IF (SELECT balance FROM invoice_balances WHERE id = pg_temp.u(82)) <> 0
-       OR (SELECT balance FROM invoice_balances WHERE id = pg_temp.u(83)) <> 0
-       OR (SELECT sum(balance) FROM invoice_balances WHERE office_id = pg_temp.u(10)) <> 300
-       OR (SELECT count(*) FROM invoice_balances WHERE office_id = pg_temp.u(10)) <> 4
-       OR (SELECT balance FROM invoice_balances WHERE id = pg_temp.u(84)) <> 0 THEN
+    PERFORM pg_temp.expect_balance('a draft owes nothing', pg_temp.u(82), 0, 0);
+    PERFORM pg_temp.expect_balance('a void owes nothing', pg_temp.u(83), 0, 0);
+    PERFORM pg_temp.expect_balance('a draft of another office owes nothing', pg_temp.u(84), 0, 0);
+    IF (SELECT sum(balance) FROM invoice_balances WHERE office_id = pg_temp.u(10)) IS DISTINCT FROM 300
+       OR (SELECT count(*) FROM invoice_balances WHERE office_id = pg_temp.u(10)) IS DISTINCT FROM 4 THEN
         RAISE EXCEPTION 'drafts and voids owe nothing; each invoice is one row; offices are separate';
+    END IF;
+END
+$t$;
+
+-- F10 balances for every state of an invoice and its receipts, including the
+-- invoices with no receipt row at all (the aggregate over no rows is NULL and
+-- must read as zero collected, not as a missing or NULL balance).
+DO $t$
+DECLARE
+    s1 uuid := pg_temp.u(31);
+BEGIN
+    INSERT INTO invoices (id, office_id, project_id, invoice_number, amount, billing_recipient) VALUES
+        (pg_temp.u(181), pg_temp.u(10), pg_temp.u(51), 'INV-S0', 250.50, 'Pat Prospect'),
+        (pg_temp.u(182), pg_temp.u(10), pg_temp.u(51), 'INV-S1', 100, 'Pat Prospect'),
+        (pg_temp.u(183), pg_temp.u(10), pg_temp.u(51), 'INV-S2', 100, 'Pat Prospect'),
+        (pg_temp.u(184), pg_temp.u(10), pg_temp.u(51), 'INV-S3', 100, 'Pat Prospect');
+    UPDATE invoices SET status = 'sent', issued_on = date '2043-04-01', due_on = date '2043-04-30', version = version + 1
+     WHERE id IN (pg_temp.u(181), pg_temp.u(182), pg_temp.u(183), pg_temp.u(184));
+
+    -- Sent with no receipt: all of it is owed.
+    PERFORM pg_temp.expect_balance('sent, no receipt', pg_temp.u(181), 0, 250.50);
+
+    -- Sent and paid in full: nothing owed.
+    INSERT INTO payments (invoice_id, amount, paid_on, reference, recorded_by)
+    VALUES (pg_temp.u(182), 100, date '2043-04-02', 'F-1', s1);
+    PERFORM pg_temp.expect_balance('sent, paid in full', pg_temp.u(182), 100, 0);
+
+    -- Sent with two partial receipts: one row, the sum collected.
+    INSERT INTO payments (id, invoice_id, amount, paid_on, reference, recorded_by) VALUES
+        (pg_temp.u(191), pg_temp.u(183), 30.25, date '2043-04-02', 'P-1', s1),
+        (pg_temp.u(192), pg_temp.u(183), 20.00, date '2043-04-03', 'P-2', s1);
+    PERFORM pg_temp.expect_balance('sent, two partial receipts', pg_temp.u(183), 50.25, 49.75);
+    UPDATE payments SET reversed_at = statement_timestamp(), reversed_by = s1, reversal_reason = 'Returned by bank'
+     WHERE id = pg_temp.u(191);
+    PERFORM pg_temp.expect_balance('sent, one of two receipts reversed', pg_temp.u(183), 20, 80);
+
+    -- Sent whose only receipt was reversed: collected is zero, not NULL.
+    INSERT INTO payments (id, invoice_id, amount, paid_on, reference, recorded_by)
+    VALUES (pg_temp.u(193), pg_temp.u(184), 100, date '2043-04-02', 'X-1', s1);
+    UPDATE payments SET reversed_at = statement_timestamp(), reversed_by = s1, reversal_reason = 'Returned by bank'
+     WHERE id = pg_temp.u(193);
+    PERFORM pg_temp.expect_balance('sent, only receipt reversed', pg_temp.u(184), 0, 100);
+
+    -- A receipt on a draft or a void invoice never makes anything owed.
+    INSERT INTO payments (invoice_id, amount, paid_on, reference, recorded_by) VALUES
+        (pg_temp.u(82), 200, date '2043-04-02', 'D-1', s1),
+        (pg_temp.u(83), 100, date '2043-04-02', 'V-1', s1);
+    PERFORM pg_temp.expect_balance('draft with a receipt', pg_temp.u(82), 200, 0);
+    PERFORM pg_temp.expect_balance('void with a receipt', pg_temp.u(83), 100, 0);
+
+    -- The view neither drops nor duplicates an invoice, and no balance is NULL.
+    IF (SELECT count(*) FROM invoice_balances WHERE office_id = pg_temp.u(10)) IS DISTINCT FROM 8
+       OR (SELECT count(*) FROM invoices WHERE office_id = pg_temp.u(10)) IS DISTINCT FROM 8
+       OR EXISTS (SELECT FROM invoice_balances WHERE collected IS NULL OR balance IS NULL)
+       OR (SELECT sum(balance) FROM invoice_balances WHERE office_id = pg_temp.u(10)) IS DISTINCT FROM 730.50 THEN
+        RAISE EXCEPTION 'one balance row per invoice, never NULL, owing only what is sent and unpaid';
     END IF;
 END
 $t$;
@@ -759,33 +875,45 @@ BEGIN
     PERFORM pg_temp.expect_error('negative surface',
         $q$INSERT INTO area_items (project_id, category, description, area_sqft, included) VALUES (pg_temp.u(51), 'roof', 'Bad', -1, true)$q$, ARRAY['23514']);
 
-    -- A percentage limit and the equal direct limit give the same totals.
-    FOR a IN SELECT * FROM area_totals WHERE project_id IN (pg_temp.u(51), pg_temp.u(52)) LOOP
-        IF a.used_sqft <> 2100 OR a.remaining_sqft <> -100 OR a.usage_percent <> 105 OR a.lot_percent <> 21 THEN
-            RAISE EXCEPTION 'impervious totals: used % remaining % usage % lot %',
-                a.used_sqft, a.remaining_sqft, a.usage_percent, a.lot_percent;
-        END IF;
-    END LOOP;
-    IF (SELECT count(*) FROM area_totals WHERE project_id IN (pg_temp.u(51), pg_temp.u(52))) <> 2 THEN
+    -- A percentage limit and the equal direct limit give the same totals. Each
+    -- job must have exactly one row, and no figure may be NULL.
+    PERFORM pg_temp.expect_area('percentage limit', pg_temp.u(51), 2100, 2000, -100, 105, 21);
+    PERFORM pg_temp.expect_area('direct limit', pg_temp.u(52), 2100, 2000, -100, 105, 21);
+    IF (SELECT count(*) FROM area_totals WHERE project_id IN (pg_temp.u(51), pg_temp.u(52))) IS DISTINCT FROM 2 THEN
         RAISE EXCEPTION 'one totals row per job';
     END IF;
 
     -- A zero allowance has no defined usage ratio. A missing limit has no
     -- remaining area. Neither is replaced by a rule of the jurisdiction.
-    SELECT * INTO a FROM area_totals WHERE project_id = pg_temp.u(54);
-    IF a.usage_percent IS NOT NULL OR a.remaining_sqft <> -100 OR a.lot_percent <> 2 THEN
-        RAISE EXCEPTION 'zero allowance: usage %, remaining %, lot %', a.usage_percent, a.remaining_sqft, a.lot_percent;
+    PERFORM pg_temp.expect_area('zero allowance', pg_temp.u(54), 100, 0, -100, NULL, 2);
+    PERFORM pg_temp.expect_area('no allowance', pg_temp.u(53), 400, NULL, NULL, NULL, 5);
+
+    -- Missing data. A limit with no surfaces uses nothing, a limit with only
+    -- excluded surfaces uses nothing (the filtered sum over no rows is NULL
+    -- and reads as zero), a zero percentage is a zero allowance, and a job
+    -- with no limit has no row at all rather than a row of NULLs.
+    PERFORM pg_temp.job(pg_temp.u(55), pg_temp.u(10), pg_temp.u(41));
+    PERFORM pg_temp.job(pg_temp.u(56), pg_temp.u(10), pg_temp.u(41));
+    PERFORM pg_temp.job(pg_temp.u(57), pg_temp.u(10), pg_temp.u(41));
+    INSERT INTO area_limits (project_id, lot_sqft, allowed_sqft, source) VALUES (pg_temp.u(55), 4000, 1000, 'Zoning code');
+    INSERT INTO area_limits (project_id, lot_sqft, allowed_percent, source) VALUES (pg_temp.u(56), 1000, 0, 'Zoning code');
+    INSERT INTO area_items (project_id, category, description, area_sqft, included)
+    VALUES (pg_temp.u(56), 'paving', 'Existing pad', 50, false);
+    PERFORM pg_temp.expect_area('limit without surfaces', pg_temp.u(55), 0, 1000, 1000, 0, 0);
+    PERFORM pg_temp.expect_area('only excluded surfaces and a zero percentage', pg_temp.u(56), 0, 0, 0, NULL, 0);
+    IF (SELECT count(*) FROM area_totals WHERE project_id = pg_temp.u(57)) IS DISTINCT FROM 0 THEN
+        RAISE EXCEPTION 'a job without a limit has no totals row';
     END IF;
-    SELECT * INTO a FROM area_totals WHERE project_id = pg_temp.u(53);
-    IF a.remaining_sqft IS NOT NULL OR a.usage_percent IS NOT NULL OR a.allowance IS NOT NULL OR a.used_sqft <> 400 OR a.lot_percent <> 5 THEN
-        RAISE EXCEPTION 'missing limit: allowance %, remaining %, usage %', a.allowance, a.remaining_sqft, a.usage_percent;
+    IF EXISTS (SELECT FROM area_totals WHERE used_sqft IS NULL OR lot_percent IS NULL OR lot_sqft IS NULL) THEN
+        RAISE EXCEPTION 'used area and lot percentage are never NULL';
     END IF;
 
     -- Excluding a surface changes the total on the next read.
     UPDATE area_items SET included = false WHERE project_id = pg_temp.u(51) AND description = 'Drive';
-    IF (SELECT used_sqft FROM area_totals WHERE project_id = pg_temp.u(51)) <> 1500 THEN
-        RAISE EXCEPTION 'an excluded surface must leave the total';
-    END IF;
+    PERFORM pg_temp.expect_area('an excluded surface leaves the total', pg_temp.u(51), 1500, 2000, 500, 75, 15);
+    -- And including it again restores it.
+    UPDATE area_items SET included = true WHERE project_id = pg_temp.u(51) AND description = 'Drive';
+    PERFORM pg_temp.expect_area('an included surface returns to the total', pg_temp.u(51), 2100, 2000, -100, 105, 21);
 END
 $t$;
 
@@ -855,6 +983,55 @@ BEGIN
 
     PERFORM pg_temp.expect_error('rewrite triage history', $q$UPDATE issue_changes SET status = status$q$, ARRAY['42501']);
     PERFORM pg_temp.expect_error('delete triage history', $q$DELETE FROM issue_changes$q$, ARRAY['42501']);
+END
+$t$;
+
+-- Protection of the three history tables must not depend on there being rows
+-- to touch. A row-level trigger never fires for an UPDATE or DELETE that
+-- matches nothing (an empty table, or WHERE false), so a probe that only
+-- passes on populated tables would not prove the guard. The guard is a
+-- BEFORE statement-level trigger for UPDATE, DELETE and TRUNCATE. The probes
+-- below confirm that structurally, then with statements that match no row,
+-- then with the unfiltered statements, and finally that no row changed.
+DO $t$
+DECLARE
+    t text;
+    before_count bigint;
+    after_count bigint;
+BEGIN
+    FOREACH t IN ARRAY ARRAY['project_history', 'event_history', 'issue_changes'] LOOP
+        IF NOT EXISTS (
+            SELECT FROM pg_trigger g
+             WHERE g.tgrelid = t::regclass AND NOT g.tgisinternal AND g.tgenabled = 'O'
+               AND g.tgtype & 1 = 0     -- statement-level, not per row
+               AND g.tgtype & 2 = 2     -- BEFORE
+               AND g.tgtype & 8 = 8     -- DELETE
+               AND g.tgtype & 16 = 16   -- UPDATE
+               AND g.tgtype & 32 = 32   -- TRUNCATE
+        ) THEN
+            RAISE EXCEPTION '%: needs an enabled BEFORE UPDATE OR DELETE OR TRUNCATE statement trigger', t;
+        END IF;
+
+        EXECUTE format('SELECT count(*) FROM %I', t) INTO before_count;
+
+        -- Matching no row at all: only a statement-level trigger can refuse these.
+        PERFORM pg_temp.expect_append_only(t || ' update matching no row', format('UPDATE %I SET version = version WHERE false', t));
+        PERFORM pg_temp.expect_append_only(t || ' delete matching no row', format('DELETE FROM %I WHERE false', t));
+        -- Unfiltered, whatever the table holds.
+        PERFORM pg_temp.expect_append_only(t || ' unfiltered update', format('UPDATE %I SET version = version', t));
+        PERFORM pg_temp.expect_append_only(t || ' unfiltered delete', format('DELETE FROM %I', t));
+
+        EXECUTE format('SELECT count(*) FROM %I', t) INTO after_count;
+        IF before_count IS DISTINCT FROM after_count THEN
+            RAISE EXCEPTION '%: refused statements changed the row count from % to %', t, before_count, after_count;
+        END IF;
+    END LOOP;
+
+    -- Leaf tables can also be checked for TRUNCATE; project_history is
+    -- referenced by event_history, so PostgreSQL itself refuses to truncate it
+    -- before any trigger could be the cause.
+    PERFORM pg_temp.expect_append_only('event_history truncate', 'TRUNCATE event_history');
+    PERFORM pg_temp.expect_append_only('issue_changes truncate', 'TRUNCATE issue_changes');
 END
 $t$;
 
