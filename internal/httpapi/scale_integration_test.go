@@ -153,7 +153,9 @@ func scalePhase(t *testing.T, actors []scaleActor, stats *scaleStats, count int,
 	}
 	wg.Wait()
 	require.NoError(t, ctx.Err())
-	time.Sleep(time.Until(start.Add(time.Duration(count) * time.Second / 3)))
+	wait, err := scaleRemaining(count, time.Since(start))
+	require.NoError(t, err)
+	time.Sleep(wait)
 	elapsed := time.Since(start)
 	stats.mu.Lock()
 	all := stats.scaleSamples

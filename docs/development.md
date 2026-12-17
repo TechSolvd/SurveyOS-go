@@ -273,6 +273,7 @@ validation, Kinde verification and release authorization remain separate.
 
 ### Employee load rehearsal
 
+CI checks both integration and scale code with `go vet`.
 Run `just test-scale smoke` to check setup and both request paths. Run
 `just test-scale` on a clean checkout after `just build` for the full N07
 profile. Allow six minutes plus setup. Keep other heavy work off the host.
@@ -297,4 +298,5 @@ key and a distinct interval. Errors or scope mismatches fail the run. The
 nearest-rank p95 measures the Go HTTP handler, including authorization and
 database work, excluding client pacing and TLS transport. Smoke results
 are diagnostic only. Only a complete full run with passing latency and
-scope checks counts as N07 performance evidence.
+scope checks counts as N07 performance evidence. A phase fails if its
+requests cannot finish within the scheduled window.
