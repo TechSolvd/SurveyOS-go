@@ -49,8 +49,12 @@ func (s *Store) History(ctx context.Context, hash [32]byte, q Query, limit int, 
 	}
 	err := s.scoped(ctx, hash, q, "", func(sc scope) error {
 		out = History{Version: sc.version}
-		rows, err := sc.tx.Query(ctx, `SELECT v.id::text,d.id::text,d.title,v.filename,d.category,v.state,v.number,v.size,
- v.available AND NOT EXISTS(SELECT FROM document_versions newer WHERE newer.document_id=d.id AND newer.available AND newer.number>v.number),
+		rows, err := sc.tx.Query(ctx, `SELECT v.id::text,d.id::text,d.title,v.filename,d.category,
+ CASE WHEN v.available AND v.integrity IN ('unavailable','corrupt') THEN 'unavailable' ELSE v.state END,
+ v.number,v.size,
+ v.available AND v.integrity IN ('unchecked','verified')
+ AND NOT EXISTS(SELECT FROM document_versions newer WHERE newer.document_id=d.id AND newer.available
+                AND newer.integrity IN ('unchecked','verified') AND newer.number>v.number),
  v.retired_at IS NOT NULL,v.created_at
  FROM documents d JOIN document_versions v ON v.document_id=d.id
  WHERE d.office_id=$1 AND d.project_id=$2 AND d.category=$3 AND v.retired_at IS NULL
