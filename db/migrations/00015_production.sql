@@ -114,6 +114,9 @@ FROM (
            coalesce(sum(i.area_sqft) FILTER (WHERE i.included),0) used_sqft
     FROM area_limits l LEFT JOIN area_items i ON l.project_id=i.project_id GROUP BY l.project_id
 ) a;
+REVOKE ALL ON research_items,recording_references,adjoiners,adjoiner_references,
+    control_points,project_notes,legend_entries,area_limits,area_items,area_totals FROM PUBLIC;
+
 -- +goose Down
 DROP VIEW area_totals;
 DROP TABLE area_items,area_limits,legend_entries,project_notes,control_points,adjoiner_references,

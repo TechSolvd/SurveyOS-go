@@ -177,10 +177,14 @@ func TestEmployeeUpgradeRecovery(t *testing.T) {
 		fixture(db, "0")
 	}
 	started := time.Now()
+	// Simulate an installation where the migration owner grants PUBLIC
+	// access by default. Employee data must stay private across upgrades.
+	_, err := upgraded.Exec(ctx, "ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO PUBLIC")
+	require.NoError(t, err)
 	require.NoError(t, goose("up-to", "15"))
 	// Simulate a name collision late in migration 16. Earlier statements
 	// from the failed migration must roll back together with the version row.
-	_, err := upgraded.Exec(ctx, "CREATE TABLE issue_changes (fixture boolean)")
+	_, err = upgraded.Exec(ctx, "CREATE TABLE issue_changes (fixture boolean)")
 	require.NoError(t, err)
 	require.Error(t, goose("up-to", "16"))
 	check(15)
@@ -191,6 +195,12 @@ func TestEmployeeUpgradeRecovery(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, goose("up-to", "16"))
 	check(16)
+	var exposed []string
+	require.NoError(t, upgraded.QueryRow(ctx, `SELECT ARRAY(
+        SELECT relname::text FROM pg_class c CROSS JOIN LATERAL aclexplode(c.relacl) a
+        WHERE relnamespace='public'::regnamespace AND relkind IN ('r','v')
+          AND a.grantee=0 ORDER BY relname)`).Scan(&exposed))
+	require.Empty(t, exposed, "employee tables and views granted to PUBLIC")
 	// Only this disposable copy has no new writes. Never use a destructive
 	// schema downgrade as a production binary rollback procedure.
 	require.NoError(t, goose("down-to", "10"))
