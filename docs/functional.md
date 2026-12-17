@@ -13,7 +13,7 @@ every write with a stale version, a foreign parent and an unauthorized actor.
 Expect no unauthorized disclosure, partial changes or duplicate business
 events. Verify each permitted change against a fresh read, history and audit.
 Use the office time zone and a frozen clock. Treat intervals as start-inclusive
-and end-exclusive. Use exact USD cents for these scenarios.
+and end-exclusive. Use exact USD cents for these scenarios and production invoices.
 
 ## F01 · Staff access
 

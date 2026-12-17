@@ -351,7 +351,10 @@ audit writes, lock contention, stale quarantine and failed backups. For an
 incident deny affected access, revoke sessions, preserve evidence and reconcile
 transactions before resuming service. Never expose diagnostics through the SPA.
 
-## N07 · Proposed measurable release targets
+## N07 · Synthetic performance and recovery targets
+
+The maintainer approved these targets for synthetic testing only on
+2026-12-17. They do not set production service or recovery commitments.
 
 - On a recorded 4 vCPU, 8 GiB test host with synthetic data across two offices,
   10,000 projects and 100,000 time entries, warm for one minute then exercise
@@ -359,7 +362,7 @@ transactions before resuming service. Never expose diagnostics through the SPA.
   20% valid time writes, require p95 server latency under 500 ms for reads and
   1 s for writes. Require zero unexpected errors or scope leaks. Report counts,
   timings, query plans, tool versions and revision.
-- Propose a 15-minute recovery point and four-hour recovery time. Before launch
+- Test a 15-minute recovery point and four-hour recovery time. Before launch
   and quarterly, restore encrypted database and immutable files to an isolated
   environment at a consistent point. Compare counts, references, digests, audit
   continuity and grants. Invalidate restored sessions. Reconcile

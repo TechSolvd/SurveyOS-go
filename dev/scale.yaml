@@ -1,0 +1,6 @@
+# The HTTP server, synthetic clients and PostgreSQL share one resource limit.
+services:
+  db:
+    cpus: 4
+    mem_limit: 8g
+    memswap_limit: 8g

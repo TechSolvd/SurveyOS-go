@@ -37,7 +37,7 @@ if [[ "$stage" == check ]]; then
         npm --prefix web run generate
     fi
     diff -qr --exclude=node_modules "$work/before" .
-    if [[ -n "$packages" ]]; then go vet ./...; fi
+    if [[ -n "$packages" ]]; then go vet -tags=integration,scale ./...; fi
     if [[ -n "$web_source" ]]; then npm --prefix web run check; fi
     if [[ -n "$packages" ]]; then go test -race -cover ./...; fi
     if [[ -n "$web_source" ]]; then npm --prefix web test; fi
