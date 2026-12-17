@@ -163,6 +163,7 @@ it("preserves leading zeros and allows only ready operational file versions", as
         { ...version, id: "private", category: "billing" },
         { ...version, id: "retired", retired: true },
         { ...version, id: "pending", state: "quarantine" },
+        { ...version, id: "damaged", state: "unavailable" },
       ],
     },
     expired(),

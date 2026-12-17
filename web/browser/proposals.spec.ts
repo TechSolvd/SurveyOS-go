@@ -114,6 +114,7 @@ test("a coordinator issues a proposal and accepts it with ready evidence under t
         versions: [
           { ...proof, id: "retired", retired: true },
           { ...proof, id: "pending", state: "quarantine" },
+          { ...proof, id: "damaged", state: "unavailable" },
           { ...proof, id: "wrong", category: "operational" },
           proof,
         ],
