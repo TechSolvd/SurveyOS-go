@@ -37,6 +37,8 @@ func TestTimeOwnershipCorrectionsAndRollbacks(t *testing.T) {
 	f.check("SELECT NOT billable AND replaces_id=$1 FROM time_entries WHERE voided_at IS NULL", original)
 	f.check("SELECT count(*)=2 FROM audit_events WHERE action LIKE 'time.%' AND change_facts::text NOT LIKE '%private note%'")
 	f.check("SELECT count(*)=3 FROM project_history WHERE project_id=$1", project.ID)
+	f.check("SELECT NOT EXISTS(SELECT FROM project_history WHERE reason='Nonbillable')")
+	f.check("SELECT void_reason='Nonbillable' FROM time_entries WHERE id=$1", original)
 	detail, err := f.store.Project(f.ctx, f.employee, f.north, project.ID)
 	require.NoError(t, err)
 	require.Len(t, detail.TimeEntries, 2)

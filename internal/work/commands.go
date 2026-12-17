@@ -272,9 +272,15 @@ func (w *writer) audit(ctx context.Context, kind string, r Result) error {
 		return support.Record(ctx, w.tx, r.ID, r.Version, event)
 	}
 	if kind == "project" && w.Action != "project.view" {
+		// Keep employee correction notes only on the private time entry.
+		var reason string
+		switch w.Action {
+		case "project.stage", "project.hold", "project.restore":
+			reason = w.Input.Reason
+		}
 		tag, err := w.tx.Exec(ctx, `INSERT INTO project_history(project_id,version,event_id,stage,held,archived,reason)
             SELECT id,version,$3,stage,held_at IS NOT NULL,archived_at IS NOT NULL,NULLIF($4,'')
-			FROM projects WHERE id=$1 AND version=$2`, r.ID, r.Version, event, w.Input.Reason)
+			FROM projects WHERE id=$1 AND version=$2`, r.ID, r.Version, event, reason)
 		if err != nil {
 			return err
 		}
