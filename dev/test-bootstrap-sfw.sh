@@ -49,3 +49,20 @@ check killed 1 1 stopped
 check digest 1 1 integrity
 check invalid 1 1 integrity
 check blocked 1 1 stopped
+
+# Model a transfer taking 60 seconds without sleeping in the offline suite.
+cat >"$work/timeout" <<'STUB'
+#!/usr/bin/env bash
+set -eu
+[[ $1 == -k && $2 == 5s && $3 == "${expected}s" ]] || exit 1
+((expected >= 60)) || exit 124
+shift 3
+exec "$@"
+STUB
+chmod +x "$work/timeout"
+unset SFW_BOOTSTRAP_SECONDS
+expected=180 check clean 0 1 ready
+expected=300 SFW_BOOTSTRAP_SECONDS=300 check clean 0 1 ready
+for invalid in 0 -1 301 1m ''; do
+    SFW_BOOTSTRAP_SECONDS="$invalid" check clean 1 0 'must be an integer'
+done

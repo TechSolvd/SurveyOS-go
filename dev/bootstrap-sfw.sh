@@ -2,8 +2,15 @@
 # npm:sfw@2.0.6 fetches the binary on first use. Never retry package commands.
 set -euo pipefail
 
+# The wrapper restarts interrupted downloads from byte zero.
+seconds=${SFW_BOOTSTRAP_SECONDS-180}
+if [[ ! $seconds =~ ^[1-9][0-9]{0,2}$ ]] || ((seconds > 300)); then
+    echo "SFW_BOOTSTRAP_SECONDS must be an integer from 1 to 300" >&2
+    exit 1
+fi
+
 for attempt in 1 2 3; do
-    if output="$(timeout -k 5s 45s sfw --version 2>&1)"; then
+    if output="$(timeout -k 5s "${seconds}s" sfw --version 2>&1)"; then
         echo "Socket Firewall ready (attempt $attempt)"
         exit 0
     else

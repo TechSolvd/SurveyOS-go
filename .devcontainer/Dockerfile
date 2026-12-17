@@ -45,6 +45,7 @@ RUN curl -fsSL https://mise.run -o /tmp/mise-install \
     && MISE_VERSION="${MISE_VERSION}" sh /tmp/mise-install \
     && rm /tmp/mise-install
 
+ARG SFW_BOOTSTRAP_SECONDS=180
 COPY dev/bootstrap-sfw.sh /tmp/bootstrap-sfw.sh
 # The global Node runs agent tools. The project selects its application runtime.
 RUN mise use --global node@26.14 just@1.59.0 uv@0.13.15 npm:sfw@2.0.6 \
