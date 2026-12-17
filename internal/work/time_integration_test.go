@@ -63,6 +63,16 @@ func TestTimeOwnershipCorrectionsAndRollbacks(t *testing.T) {
 	require.NoError(t, err)
 	require.Empty(t, detail.TimeEntries)
 	require.Equal(t, int64(45), detail.Effort.WorkedMinutes)
+
+	// Cancellation cannot restore the former assignee's access or transfer ownership.
+	project = f.do("project.stage", project, "", Input{Stage: "cancelled", Reason: "Client withdrew"})
+	input.Billable = true
+	input.Reason = "Client work"
+	for _, actor := range [][32]byte{f.employee, f.second} {
+		f.run(actor, workCommand(f.north, "time.correct", project, active, input), access.ErrNotFound)
+		f.run(actor, workCommand(f.north, "time.void", project, active, Input{Reason: "Duplicate"}), access.ErrNotFound)
+	}
+	f.check("SELECT voided_at IS NULL AND NOT billable FROM time_entries WHERE id=$1", active)
 }
 
 func TestTimeCorrectionsAfterWorkStops(t *testing.T) {

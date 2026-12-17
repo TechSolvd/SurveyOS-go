@@ -122,7 +122,7 @@ it.each([0, undefined])(
   },
 );
 
-it("blocks edits on held or closed work", () => {
+it("hides edit controls when the only entry is already voided", () => {
   show(detail, true, false);
   expect(screen.queryByRole("button")).toBeNull();
 });
