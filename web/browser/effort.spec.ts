@@ -115,7 +115,9 @@ test("an assigned employee records elapsed minutes, corrects billability, voids 
     expect(request.headers()["x-csrf-token"]).toBe("fixture");
     expect(request.headers()["if-match"]).toBe('"' + (step + 1) + '"');
     expect(request.headers()["idempotency-key"]).toMatch(/^[a-f0-9-]{36}$/);
-    expect([path.split("/").at(-1), request.postDataJSON()]).toEqual(actions[step]);
+    const [action, body] = actions[step]!;
+    expect(path).toBe(`/api/v1/offices/${officeId}/commands/${action}`);
+    expect(request.postDataJSON()).toEqual(body);
     step++;
     return json({ id, version: step + 1 });
   });

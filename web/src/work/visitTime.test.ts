@@ -31,3 +31,12 @@ it("distinguishes both occurrences and rejects empty or reversed bookings", () =
   expect(() => visitInterval(undefined, second, zone)).toThrow();
   expect(() => dayBoundary("2026-02-29", zone)).toThrow();
 });
+
+it("rejects skipped or repeated local midnights and preserves sub-minute visits", () => {
+  expect(() => dayBoundary("2018-11-04", "America/Sao_Paulo")).toThrow();
+  expect(() => dayBoundary("2024-11-03", "America/Havana")).toThrow();
+  expect(visitInterval("2026-07-01T12:34:45.123Z", "2026-07-01T13:35:55.456Z", zone)).toEqual({
+    startsAt: "2026-07-01T08:34:45.123-04:00",
+    endsAt: "2026-07-01T09:35:55.456-04:00",
+  });
+});
