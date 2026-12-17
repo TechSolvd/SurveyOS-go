@@ -6,6 +6,8 @@ import (
 	"errors"
 
 	"github.com/TechSolvd/SurveyOS-go/internal/access"
+	"github.com/TechSolvd/SurveyOS-go/internal/effort"
+	"github.com/TechSolvd/SurveyOS-go/internal/production"
 	"github.com/TechSolvd/SurveyOS-go/internal/work"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -24,7 +26,7 @@ func (s *Store) Execute(ctx context.Context, hash [32]byte, c work.Command) (wor
 		var result work.Result
 		err := pgx.BeginTxFunc(ctx, s.Pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
 			var e error
-			result, e = work.Apply(ctx, tx, hash, c, convert)
+			result, e = work.Apply(ctx, tx, hash, c, convert, effort.Record, production.Save)
 			return e
 		})
 		if err == nil {

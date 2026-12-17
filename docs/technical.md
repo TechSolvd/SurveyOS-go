@@ -1,10 +1,9 @@
 # Employee application technical specification
 
-A1, A2, A3 and A4 govern Phase 1. The [implemented API](../api/openapi.yaml) covers
-employee sessions, directory, lead intake, follow-up, conversion, projects, stages, proposal revisions and decisions,
-tasks, dashboard, office roles, audit events, private documents and storage administration.
-The remaining [F01–F12](functional.md) operations are planned. Apply
-[approval dependencies](decisions.md) before implementation.
+The [API contract](../api/openapi.yaml) and [employee workflows](functional.md)
+cover E1–E11 under [A1–A4](decisions.md). E12 rehearses the integrated
+application with synthetic data. Track verification separately from
+production rollout in the [backlog](backlog.md).
 
 ## N01 · Authentication and session lifecycle
 
@@ -98,15 +97,17 @@ All paths require an employee session. Auth initiation and callback are separate
 | PUT /offices/{officeId}/members/{staffId}/roles | Complete role set, quoted If-Match version, random UUIDv4 Idempotency-Key, trusted Origin and X-CSRF-Token | 200 with committed version. Empty roles end membership |
 | GET /audit | Office UUID and audit.read | 200 with up to 25 recent event summaries |
 | GET /dashboard | Office, permitted filters, cursor, limit | 200 with as-of instant, scoped counts and work rows |
-| GET /projects/{id} | Project UUID | 200 with role-specific detail and strong ETag |
+| GET /projects/{projectId} | Office and project UUIDs | 200 with role-specific detail and strong ETag |
 | POST /leads/{id}/conversion | Office, client selection, job name, proposal choice and lead version. Read site and service under lock | 201 with project reference and Location |
 | POST /offices/{officeId}/commands/project.stage | Project, destination, reason and review outcome where required | 200 with project ID and version |
 | POST /offices/{officeId}/commands/proposal.decide | Project and revision IDs, decision, decision maker, ready proposal evidence version and decision time | 200 with project ID and version |
-| POST /projects/{id}/visits | Title, kind, interval, assigned staff and state | 201 with visit reference |
-| POST /projects/{id}/time-entries | Start, end or duration, activity and billable flag | 201 with effort reference |
+| GET /visits | Office, queue, optional project, date range, cursor and limit | 200 with scoped agenda |
+| GET /billable-effort | Office and project UUIDs | 200 with billable minutes and billable field minutes |
+| GET /billing | Office, search and cursor | 200 with billing rows and office totals |
+| GET /issues | Office, optional project, queue and cursor | 200 with permitted reports and active count |
 | POST /offices/{officeId}/projects/{projectId}/documents/{category} | Title, bounded multipart file and category | 202 with quarantine status and version ID |
 | GET /offices/{officeId}/projects/{projectId}/documents/{category}/{documentId}/{versionId} | Matching authorized pair | 200 attachment only after release |
-| POST /invoices/{id}/payments | Exact amount, payment date and receipt reference | 201 with payment reference |
+| POST /offices/{officeId}/commands/payment.record | Invoice ID, amount, paidOn and reference | 201 with invoice ID and version |
 
 Use UUID strings, UTC RFC 3339 timestamps with explicit offset on input, local
 ISO dates for deadlines, whole minutes and decimal strings for money. Reject
@@ -127,9 +128,9 @@ with a new key after a timeout. Test loading, empty, partial permissions, failur
 retry and stale data with keyboard-only navigation, visible focus, labeled
 controls, error summaries and status text independent of color at 360 and 1280 px.
 
-### E2 work API
+### Office commands and project reads
 
-`GET /dashboard` accepts officeId, q, queue (mine or office), stage, duty,
+`GET /dashboard` accepts officeId, q, queue (mine, office or archive), stage, duty,
 due (overdue, today or upcoming), hold (yes or no) and cursor with an optional limit of 1 to 100. Use the same
 office for `GET /projects/{projectId}`, `GET /clients` (q, cursor) and
 `GET /workers`. Directory and worker lookup require coordinator access.
@@ -139,8 +140,10 @@ cannot change recents.
 `POST /offices/{officeId}/commands/{action}` uses JSON with input and,
 where applicable, parent id and childId. Require an exact Origin, session
 CSRF and a fresh random UUIDv4 Idempotency-Key. Quote the current parent
-version in If-Match except for root creation and project.view. Return the
-parent UUID and version. Root creation returns 201. Other commands return 200.
+version in If-Match except for client.create, lead.create, project.create,
+issue.create and project.view. Return the parent UUID and version. The four
+creates above, lead.convert, invoice.create and payment.record return 201.
+Other commands return 200.
 
 | Action | Input fields |
 | --- | --- |
@@ -157,10 +160,107 @@ parent UUID and version. Root creation returns 201. Other commands return 200.
 | task.create, task.edit | title, optional assigneeId and dueAt with UTC offset up to ±14:00 and microsecond precision |
 | task.status | status |
 | project.view | Empty object |
+| project.hold, project.restore | reason |
+| project.resume, project.archive | Empty object |
+| project.points | collectedPoints as a nonnegative integer |
+| visit.create, visit.edit | title, activity, startsAt, endsAt, staffIds and optional location, notes and allDay |
+| visit.status | status (confirmed, completed or cancelled) |
+| time.create | activity, startedAt, billable, either endedAt or minutes, optional note |
+| time.correct | Replacement entry fields and reason |
+| time.void | reason |
+| invoice.create | invoiceNumber, recipient, amount and optional notes |
+| invoice.send | issuedOn, dueOn |
+| invoice.void, payment.reverse | reason |
+| payment.record | amount, paidOn, reference |
+| project.production | record with recordType and type-specific fields |
+| issue.create | kind, module, priority, title, description and optional projectId, reproduction, expected and actual |
+| issue.assign | assigneeId |
+| issue.status | status and resolution when resolving |
 
 An existing contact or task requires childId. Project numbers come from
 PostgreSQL under [ADR 0008](adr/0008-numbering.md). Every project child
 change checks the project version. Never infer authority from a displayed role.
+
+### Agenda, effort and job lifecycle
+
+For visits and time, use the project as parent. Supply childId for an existing
+visit or time entry. On `GET /visits`, select queue mine (project and crew
+assignment), office or unstaffed (coordinator). Filter by officeId, projectId
+and overlapping RFC 3339 bounds from and until. Order by startsAt and UUID.
+Use cursor and limit (1–100). Visit cursors continue after the last start time
+and visit ID, even if the previous job leaves the queue between requests.
+Coordinators schedule assigned employees on
+working jobs. Keep notes private to coordinators. Check each offset against
+the office zone, including both midnights of an all-day visit. Treat planned
+and confirmed reservations as half-open across offices. An edit returns a
+visit to planned. Releasing a crew assignment can leave a visit unstaffed.
+
+Time requires current employee assignment even for a coordinator. Record
+only one's own actual intervals at minute precision. Check active overlaps
+across offices. Corrections void and replace atomically. The project returns
+personal timeEntries and scoped effort totals. The dashboard returns
+personalEffort for current assignments. Billing can request only
+billableMinutes and billableFieldMinutes via `GET /billable-effort` with
+officeId and projectId. Point counts do not derive from scheduled or worked time.
+
+Coordinators can hold and resume without changing stage. Keep visits visible
+during a hold. Visits may be cancelled during the hold but require resumption
+before rescheduling. A coordinator may also cancel the job before delivery
+once all tasks and visits are closed. Clear the hold in the same transaction
+and retain its history. No other stage transition is allowed on hold. Filter
+heldCount and openVisits with the dashboard rows. Keep holdReason restricted
+to coordinators. Resolve tasks and visits before closing work. Archive only
+terminal projects with no draft invoice or unpaid balance. Use the coordinator
+archive queue to search by original proposal number and restore with a reason.
+Exclude archived projects from ordinary detail and recents.
+
+### Billing
+
+`GET /billing` uses officeId, optional q and cursor. Return 25 rows per page.
+Search by client, project or invoice. Keep office totals independent of search
+and retain archived work as read-only history. Use the project ID and version
+for invoice.create, then the invoice ID and version for subsequent invoice and
+payment commands. Supply the payment childId for reversal. Invoice numbers
+are unique per office and receipt references per invoice. Send dates as
+YYYY-MM-DD and positive amounts as decimal strings with at most 12 integer
+and two fractional digits. No schedule or time entry posts a payment.
+
+### Production and support
+
+Coordinators write `project.production` on active, unheld jobs starting in
+research. Assigned employees can read the project's production records,
+readiness and area totals. Readiness is unavailable without applicable items.
+
+| recordType | Required fields | Optional fields |
+| --- | --- | --- |
+| research | topic, status | finding, source and checkedById (source and assigned checker required at completion) |
+| recording | kind, jurisdiction, source, book and page or instrument | recordedOn, paired documentId and documentVersionId |
+| adjoiner | ownerName, source | parcelReference, address, zoning, lot, subdivision |
+| link | adjoinerId, recordingId | — |
+| control | pointNumber, northing, easting, units, systemName, horizontalDatum, source | marker, elevation with verticalDatum, geoidModel, scaleFactor, observedOn |
+| primary | controlId | — |
+| note | kind, position, body | — |
+| legend | code, label | symbol |
+| limits | lotSqft, source | watershed, either allowedSqft or allowedPercent |
+| surface | category, description, areaSqft, included | — |
+| include | surfaceId, included | — |
+
+Preserve recording identifiers as text. Require a ready operational document
+version from the same project for a file reference. Replace the primary
+control atomically and calculate area from included surfaces only.
+
+`GET /issues` takes officeId, optional projectId, cursor and queue (all,
+active or closed). Count active reports in the authorized scope independently
+of queue. Coordinators triage office reports. Employees see their own reports
+and require current assignment on linked projects. Use the issue ID and
+version for changes. Assign an eligible office employee with the required
+project assignment. Archiving hides linked reports from employees and prevents
+new reports on that job. Coordinators retain the office triage queue and can
+close existing reports without restoring or modifying the job. For archived
+jobs, intersect archivedStaffIds with the active office worker list.
+Move open reports to in_progress, resolved with a
+resolution, then closed. Do not attach session or page context automatically.
+Training guidance explains project readiness without rating personnel.
 
 ### Private files and storage
 

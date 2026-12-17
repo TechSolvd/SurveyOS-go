@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/TechSolvd/SurveyOS-go/internal/access"
+	"github.com/TechSolvd/SurveyOS-go/internal/billing"
 	"github.com/google/uuid"
 )
 
@@ -68,7 +69,17 @@ func validContact(in Input) bool {
 }
 
 func validInput(action string, in Input) bool {
+	if billing.Action(action) {
+		return in.invoiceChange(action).Valid()
+	}
 	switch action {
+	case "issue.create":
+		return validIssue(in)
+	case "issue.assign":
+		return commandID(in.AssigneeID)
+	case "issue.status":
+		return (in.Status == "resolved" && nonBlank(in.Resolution)) ||
+			((in.Status == "in_progress" || in.Status == "closed") && in.Resolution == "")
 	case "lead.create", "lead.edit":
 		return validIntake(in)
 	case "lead.followup":
@@ -89,6 +100,8 @@ func validInput(action string, in Input) bool {
 		return len(in.Name) <= 1024 && (in.Kind == "person" || in.Kind == "organization") && nonBlank(in.Name) && nonBlank(in.BillingAddress)
 	case "contact.create", "contact.edit":
 		return validContact(in)
+	case "project.production":
+		return in.Record != nil && in.Record.Valid()
 	case "project.create":
 		return validQuote(in) && (in.Terms == nil || in.Proposal && validTerms(in.Terms))
 	case "proposal.draft":
@@ -97,9 +110,21 @@ func validInput(action string, in Input) bool {
 		return true
 	case "proposal.decide":
 		return (in.Outcome == "accepted" || in.Outcome == "rejected") && nonBlank(in.DecisionMaker) && commandID(in.EvidenceVersionID) && in.DecidedAt != ""
+	case "visit.create", "visit.edit":
+		return validVisit(in)
+	case "visit.status":
+		return in.Status == "confirmed" || in.Status == "completed" || in.Status == "cancelled"
+	case "time.create", "time.correct", "time.void":
+		return validTimeInput(action, in)
+	case "project.points":
+		return in.CollectedPoints != nil && *in.CollectedPoints >= 0
 	case "project.stage":
 		return slices.Contains([]string{"field", "drafting", "review", "delivered", "complete", "cancelled"}, in.Stage) &&
 			(in.Reason == "" || nonBlank(in.Reason)) && (in.Outcome == "" || in.Outcome == "approved" || in.Outcome == "rework")
+	case "project.hold", "project.restore":
+		return nonBlank(in.Reason)
+	case "project.resume", "project.archive":
+		return in.Reason == ""
 	case "project.assign":
 		return in.Assignments != nil && validAssignments(in.Assignments)
 	case "task.create", "task.edit":
@@ -113,8 +138,8 @@ func validInput(action string, in Input) bool {
 }
 
 func validTarget(c Command) bool {
-	create := c.Action == "lead.create" || c.Action == "client.create" || c.Action == "project.create"
-	child := c.Action == "proposal.send" || c.Action == "proposal.decide" || c.Action == "contact.edit" || c.Action == "contact.retire" || c.Action == "contact.primary" || c.Action == "task.edit" || c.Action == "task.status"
+	create := c.Action == "issue.create" || c.Action == "lead.create" || c.Action == "client.create" || c.Action == "project.create"
+	child := c.Action == "payment.reverse" || c.Action == "time.correct" || c.Action == "time.void" || c.Action == "visit.edit" || c.Action == "visit.status" || c.Action == "proposal.send" || c.Action == "proposal.decide" || c.Action == "contact.edit" || c.Action == "contact.retire" || c.Action == "contact.primary" || c.Action == "task.edit" || c.Action == "task.status"
 	if create && c.ID != "" || !create && !commandID(c.ID) || child && !commandID(c.ChildID) || !child && c.ChildID != "" {
 		return false
 	}
@@ -133,6 +158,8 @@ func commandDigest(c Command) ([32]byte, error) {
 		return [32]byte{}, access.ErrInvalid
 	}
 	c.Key, c.RequestID = "", ""
+	c.Input.StaffIDs = slices.Clone(c.Input.StaffIDs)
+	slices.Sort(c.Input.StaffIDs)
 	c.Input.Assignments = slices.Clone(c.Input.Assignments)
 	slices.SortFunc(c.Input.Assignments, func(a, b Assignment) int {
 		return cmp.Or(cmp.Compare(a.StaffID, b.StaffID), cmp.Compare(a.Duty, b.Duty))
@@ -140,7 +167,7 @@ func commandDigest(c Command) ([32]byte, error) {
 	if c.Action == "project.create" && c.Input.Assignments == nil {
 		c.Input.Assignments = []Assignment{}
 	}
-	for _, field := range []*string{&c.Input.DueAt, &c.Input.HappenedAt, &c.Input.NextFollowupAt, &c.Input.DecidedAt} {
+	for _, field := range []*string{&c.Input.DueAt, &c.Input.HappenedAt, &c.Input.NextFollowupAt, &c.Input.DecidedAt, &c.Input.StartedAt, &c.Input.EndedAt} {
 		if *field == "" {
 			continue
 		}

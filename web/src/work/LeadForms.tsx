@@ -1,6 +1,14 @@
 import { useState } from "react";
 import { listClients, listWorkers, type ClientPage, type Lead, type Worker } from "../api.gen";
-import { Editor, field, useOffice, useRead, usePage } from "./shared";
+import {
+  Editor,
+  field,
+  useOffice,
+  useRead,
+  usePage,
+  useSearchLimit,
+  searchLimitCharacters,
+} from "./shared";
 import { OfficeTime, officeInstant } from "./OfficeTime";
 import { JobFields } from "./Project";
 
@@ -187,16 +195,13 @@ export function Attempt({ lead, close, blocked }: Props) {
   );
 }
 
-const searchByteLimit = 200;
-
 export function Convert({ lead, close, blocked }: Props) {
   const { office, open } = useOffice();
   const [q, set] = useState(() => {
     const name = lead.company ?? lead.prospectName;
-    const { read } = new TextEncoder().encodeInto(name, new Uint8Array(searchByteLimit));
-    return name.slice(0, read);
+    return Array.from(name).slice(0, searchLimitCharacters).join("");
   });
-  const [tooLong, setTooLong] = useState(false);
+  const searchLimit = useSearchLimit();
   const [choice, choose] = useState("");
   const page = usePage();
   const params = { officeId: office.id, q: q || undefined, cursor: page.cursor };
@@ -217,9 +222,7 @@ export function Convert({ lead, close, blocked }: Props) {
         onSubmit={(event) => {
           event.preventDefault();
           const query = field(new FormData(event.currentTarget), "q");
-          const exceedsLimit = new TextEncoder().encode(query).length > searchByteLimit;
-          setTooLong(exceedsLimit);
-          if (exceedsLimit) return;
+          if (!searchLimit.accepts(query)) return;
           set(query);
           page.reset();
           choose("");
@@ -231,7 +234,7 @@ export function Convert({ lead, close, blocked }: Props) {
         </label>
         <button className="button">Search</button>
       </form>
-      {tooLong && <p role="alert">Search clients with at most {searchByteLimit} UTF-8 bytes.</p>}
+      {searchLimit.notice}
       {notice}
       {data && page.controls(data.nextCursor)}
       <Editor

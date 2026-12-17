@@ -1,15 +1,23 @@
 # SurveyOS-Go
 
-SurveyOS-Go is a planned land surveying operations platform. The first release
-focuses on employee work, from intake and project coordination through field
-time and billing. E1 includes a [browser workspace](web/README.md), a Kinde
-adapter, audited PostgreSQL sessions, office role administration and a
-restricted audit view. E2 adds clients, contacts, company job numbering,
-assignments, tasks and scoped project dashboards. E3 adds coordinator
-follow-up queues and single-transaction lead conversion. Direct jobs start active in research.
-Proposal work starts in quote and retains its digits on acceptance.
-The [integration guide](docs/development.md)
-covers synthetic testing and the remaining rollout checks.
+SurveyOS-Go is a land surveying operations platform. The employee
+[browser workspace](web/README.md) covers clients, intake, follow-up,
+proposals, project tasks, private files and scoped dashboards. Direct jobs
+start active in research. Proposals start in quote. Both draw from one
+company sequence each year. Acceptance changes `P-YY####` to `YY####`
+without allocating another number.
+
+Employees can review visits, record actual time, consult survey records and
+report issues. Coordinators manage schedules, project stages, holds,
+archives, production records and support triage. Billing staff track
+invoices, receipts, reversals and balances. Access depends on current
+office grants and assignments.
+
+Use the [integration guide](docs/development.md) for synthetic testing.
+Before rollout verify Kinde MFA and recovery, storage credentials and privacy,
+scanning, retention, monitoring and recovery procedures. Track
+[production readiness](https://github.com/TechSolvd/SurveyOS-go/issues/42)
+separately from the employee rehearsal.
 
 - Follow [decision management](AGENTS.md#decision-management) and consult
   the [decision register](docs/decisions.md) and

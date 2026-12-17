@@ -32,14 +32,15 @@ func validStageChange(from string, in Input) bool {
 
 func (w *writer) transition(ctx context.Context) error {
 	var from string
-	var openTasks bool
+	var openWork bool
 	err := w.tx.QueryRow(ctx, `SELECT stage, EXISTS(SELECT FROM tasks WHERE project_id=p.id AND status IN ('open','in_progress'))
-        FROM projects p WHERE office_id=$1 AND id=$2`, w.OfficeID, w.ID).Scan(&from, &openTasks)
+        OR EXISTS(SELECT FROM schedule_events WHERE project_id=p.id AND status IN ('planned','confirmed'))
+        FROM projects p WHERE office_id=$1 AND id=$2`, w.OfficeID, w.ID).Scan(&from, &openWork)
 	if err != nil {
 		return err
 	}
 	in := w.Input
-	if !validStageChange(from, in) || (openTasks && (in.Stage == "cancelled" || in.Stage == "complete")) {
+	if !validStageChange(from, in) || (openWork && (in.Stage == "cancelled" || in.Stage == "complete")) {
 		return access.ErrConflict
 	}
 	if in.Stage == "cancelled" {
@@ -57,7 +58,9 @@ func (w *writer) transition(ctx context.Context) error {
 }
 
 func (w *writer) setStage(ctx context.Context, stage string) error {
-	tag, err := w.tx.Exec(ctx, `UPDATE projects SET stage=$3,stage_entered_at=statement_timestamp()
+	tag, err := w.tx.Exec(ctx, `UPDATE projects SET stage=$3,stage_entered_at=statement_timestamp(),
+        held_at=CASE WHEN $3 <> 'cancelled' THEN held_at END,
+        hold_reason=CASE WHEN $3 <> 'cancelled' THEN hold_reason END
         WHERE office_id=$1 AND id=$2 AND version=$4`, w.OfficeID, w.ID, stage, w.Version)
 	if err != nil {
 		return err

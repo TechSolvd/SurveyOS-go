@@ -4,6 +4,49 @@
  * SurveyOS employee API
  * OpenAPI spec version: 1.0.0
  */
+
+// https://stackoverflow.com/questions/49579094/typescript-conditional-types-filter-out-readonly-properties-pick-only-requir/49579497#49579497
+type IfEquals<X, Y, A = X, B = never> =
+  (<T>() => T extends X ? 1 : 2) extends <T>() => T extends Y ? 1 : 2 ? A : B;
+
+type WritableKeys<T> = {
+  [P in keyof T]-?: IfEquals<{ [Q in P]: T[P] }, { -readonly [Q in P]: T[P] }, P>;
+}[keyof T];
+
+type UnionToIntersection<U> = (U extends any ? (k: U) => void : never) extends (k: infer I) => void
+  ? I
+  : never;
+type DistributeReadOnlyOverUnions<T> = T extends any ? NonReadonly<T> : never;
+
+type Writable<T> = Pick<T, WritableKeys<T>>;
+type NonReadonly<T> = T extends string | number | boolean | bigint | symbol | null | undefined
+  ? T
+  : T extends (...args: never[]) => unknown
+    ? T
+    : T extends Blob
+      ? T
+      : T extends readonly unknown[]
+        ? number extends T["length"]
+          ? "0" extends keyof T
+            ? { [P in keyof T]: NonReadonly<T[P]> }
+            : T extends readonly [...unknown[], unknown]
+              ? { [P in keyof T]: NonReadonly<T[P]> }
+              : T extends unknown[]
+                ? Array<NonReadonly<T[number]>>
+                : ReadonlyArray<NonReadonly<T[number]>>
+          : { [P in keyof T]: NonReadonly<T[P]> }
+        : T extends object
+          ? [T] extends [UnionToIntersection<T>]
+            ? {
+                [P in keyof Writable<T>]: T[P] extends Blob
+                  ? T[P]
+                  : T[P] extends object
+                    ? NonReadonly<NonNullable<T[P]>>
+                    : T[P];
+              }
+            : DistributeReadOnlyOverUnions<T>
+          : T;
+
 export interface StorageBackend {
   references?: number;
   pendingUploads?: number;
@@ -121,6 +164,46 @@ export interface Employee {
   offices: Office[];
 }
 
+export interface Visit {
+  id: string;
+  projectId: string;
+  jobNumber: string;
+  title: string;
+  activity: string;
+  status: string;
+  startsAt: string;
+  endsAt: string;
+  allDay: boolean;
+  location?: string;
+  /** Private coordinator notes */
+  notes?: string;
+  staffIds: string[];
+  held: boolean;
+}
+
+export interface VisitPage {
+  rows: Visit[];
+  /** @minimum 0 */
+  total: number;
+  nextCursor?: string;
+}
+
+export type EffortTotalsByActivity = { [key: string]: number };
+
+export interface EffortTotals {
+  /** @minimum 0 */
+  workedMinutes: number;
+  /** @minimum 0 */
+  billableMinutes: number;
+  /** @minimum 0 */
+  billableFieldMinutes: number;
+  /** @minimum 0 */
+  fieldMinutes: number;
+  /** @minimum 0 */
+  travelMinutes: number;
+  byActivity: EffortTotalsByActivity;
+}
+
 export interface LeadReminder {
   id: string;
   prospectName: string;
@@ -142,6 +225,11 @@ export interface Job {
   stageEnteredAt: string;
   /** @minimum 1 */
   version: number;
+  archivedAt?: string;
+  /** Visible to coordinators */
+  holdReason?: string;
+  /** @minimum 0 */
+  openVisits?: number;
   /** @minimum 0 */
   openTasks: number;
   held: boolean;
@@ -152,9 +240,18 @@ export interface Job {
   estimatedFieldMinutes?: number;
   /** @minimum 0 */
   estimatedPoints?: number;
+  /** @minimum 0 */
+  collectedPoints?: number;
 }
 
 export interface Dashboard {
+  ongoingVisits?: Visit[];
+  nextVisit?: Visit;
+  personalEffort?: EffortTotals;
+  /** @minimum 0 */
+  heldCount?: number;
+  /** @minimum 0 */
+  openVisits?: number;
   dueLeadCount?: number;
   leadReminders?: LeadReminder[];
   asOf: string;
@@ -204,6 +301,119 @@ export interface AuditEvent {
   occurredAt: string;
 }
 
+export interface BillingJob {
+  id: string;
+  jobNumber: string;
+  name: string;
+  clientName: string;
+  billingAddress: string;
+  /** @minimum 1 */
+  version: number;
+  archived: boolean;
+}
+
+export type InvoiceStatus = (typeof InvoiceStatus)[keyof typeof InvoiceStatus];
+
+export const InvoiceStatus = {
+  draft: "draft",
+  sent: "sent",
+  void: "void",
+} as const;
+
+export type InvoicePaymentStatus = (typeof InvoicePaymentStatus)[keyof typeof InvoicePaymentStatus];
+
+export const InvoicePaymentStatus = {
+  none: "none",
+  unpaid: "unpaid",
+  partial: "partial",
+  paid: "paid",
+} as const;
+
+export interface Payment {
+  id: string;
+  amount: string;
+  paidOn: string;
+  reference: string;
+  recordedBy: string;
+  reversedAt?: string;
+  reversedBy?: string;
+  reversalReason?: string;
+}
+
+export interface Invoice {
+  id: string;
+  projectId: string;
+  invoiceNumber: string;
+  recipient: string;
+  notes?: string;
+  amount: string;
+  status: InvoiceStatus;
+  issuedOn?: string;
+  dueOn?: string;
+  voidReason?: string;
+  /** @minimum 1 */
+  version: number;
+  collected: string;
+  balance: string;
+  paymentStatus: InvoicePaymentStatus;
+  overdue: boolean;
+  payments: Payment[];
+}
+
+export interface BillingPerformance {
+  openQuoted: string;
+  contracted: string;
+  issued: string;
+  collected: string;
+  outstanding: string;
+  /** @minimum 0 */
+  won: number;
+  /** @minimum 0 */
+  decided: number;
+}
+
+export interface BillingOverview {
+  jobs: BillingJob[];
+  invoices: Invoice[];
+  performance: BillingPerformance;
+  nextCursor?: string;
+}
+
+export type TimeEntryActivity = (typeof TimeEntryActivity)[keyof typeof TimeEntryActivity];
+
+export const TimeEntryActivity = {
+  TimeField: "field",
+  TimeTravel: "travel",
+  TimeResearch: "research",
+  TimeDrafting: "drafting",
+  TimeReview: "review",
+  TimeAdministration: "administration",
+  TimeClientContact: "client_contact",
+  TimeRework: "rework",
+  TimeOther: "other",
+} as const;
+
+export interface TimeEntry {
+  id: string;
+  activity: TimeEntryActivity;
+  startedAt: string;
+  endedAt: string;
+  /** @minimum 1 */
+  minutes: number;
+  billable: boolean;
+  note?: string;
+  voidedAt?: string;
+  voidReason?: string;
+  replacesId?: string;
+}
+
+export interface BillableEffort {
+  /** @minimum 0 */
+  billableMinutes: number;
+  /** @minimum 0 */
+  billableFieldMinutes: number;
+}
+
 export interface ProposalTerms {
   recipient: string;
   scope: string;
@@ -248,6 +458,77 @@ export interface ProposalRevision {
   recordedAt?: string;
 }
 
+export interface ProductionRecord {
+  recordType: string;
+  readonly id?: string;
+  topic?: string;
+  status?: string;
+  finding?: string;
+  source?: string;
+  checkedById?: string;
+  kind?: string;
+  jurisdiction?: string;
+  book?: string;
+  page?: string;
+  instrument?: string;
+  recordedOn?: string;
+  documentId?: string;
+  documentVersionId?: string;
+  ownerName?: string;
+  parcelReference?: string;
+  address?: string;
+  zoning?: string;
+  lot?: string;
+  subdivision?: string;
+  adjoinerId?: string;
+  recordingId?: string;
+  pointNumber?: string;
+  marker?: string;
+  northing?: string;
+  easting?: string;
+  elevation?: string;
+  systemName?: string;
+  horizontalDatum?: string;
+  verticalDatum?: string;
+  geoidModel?: string;
+  scaleFactor?: string;
+  units?: string;
+  observedOn?: string;
+  readonly isPrimary?: boolean;
+  controlId?: string;
+  /** @minimum 1 */
+  position?: number;
+  body?: string;
+  code?: string;
+  symbol?: string;
+  label?: string;
+  watershed?: string;
+  lotSqft?: string;
+  allowedSqft?: string;
+  allowedPercent?: string;
+  category?: string;
+  description?: string;
+  areaSqft?: string;
+  included?: boolean;
+  surfaceId?: string;
+}
+
+export interface AreaTotals {
+  lotSqft: string;
+  allowance?: string;
+  usedSqft: string;
+  remainingSqft?: string;
+  usagePercent?: string;
+  lotPercent: string;
+}
+
+export interface ProductionSummary {
+  records: ProductionRecord[];
+  /** Percentage of applicable research items complete */
+  readiness?: string;
+  area?: AreaTotals;
+}
+
 export interface Assigned {
   staffId: string;
   displayName: string;
@@ -268,6 +549,11 @@ export interface StageEvent {
 }
 
 export interface ProjectDetail {
+  visits?: Visit[];
+  effort?: EffortTotals;
+  /** Personal entries including voids and linked corrections in descending start order */
+  timeEntries?: TimeEntry[];
+  production?: ProductionSummary;
   /** Coordinator-only revision history in descending revision order */
   proposals?: ProposalRevision[];
   documentVersionCount?: number;
@@ -313,10 +599,40 @@ export interface Assignment {
 }
 
 export interface WorkInput {
+  projectId?: string;
+  module?: string;
+  description?: string;
+  reproduction?: string;
+  expected?: string;
+  actual?: string;
+  resolution?: string;
+  record?: ProductionRecord;
+  activity?: string;
+  startsAt?: string;
+  endsAt?: string;
+  allDay?: boolean;
+  location?: string;
+  /** @minItems 1 */
+  staffIds?: string[];
+  invoiceNumber?: string;
+  recipient?: string;
+  /** @pattern ^[0-9]{1,12}([.][0-9]{1,2})?$ */
+  amount?: string;
+  issuedOn?: string;
+  dueOn?: string;
+  paidOn?: string;
+  reference?: string;
   terms?: ProposalTerms;
   decisionMaker?: string;
   decidedAt?: string;
   evidenceVersionId?: string;
+  startedAt?: string;
+  endedAt?: string;
+  /** @minimum 1 */
+  minutes?: number;
+  billable?: boolean;
+  /** @minimum 0 */
+  collectedPoints?: number;
   stage?: string;
   reason?: string;
   prospectName?: string;
@@ -429,6 +745,50 @@ export interface Lead {
   archivedAt?: string;
 }
 
+export interface IssueChange {
+  /** @minimum 1 */
+  version: number;
+  changedAt: string;
+  status: string;
+  assigneeId?: string;
+  resolution?: string;
+}
+
+export interface Issue {
+  id: string;
+  reportedBy: string;
+  reporterName: string;
+  reportedAt: string;
+  module: string;
+  kind: string;
+  priority: string;
+  title: string;
+  description: string;
+  reproduction?: string;
+  expected?: string;
+  actual?: string;
+  projectId?: string;
+  /** Present for coordinators on archived linked jobs. Intersect these assignments with eligible office workers. */
+  archivedStaffIds?: string[];
+  jobNumber?: string;
+  assigneeId?: string;
+  assigneeName?: string;
+  status: string;
+  resolution?: string;
+  /** @minimum 1 */
+  version: number;
+  history: IssueChange[];
+}
+
+export interface IssuePage {
+  rows: Issue[];
+  /** @minimum 0 */
+  activeCount: number;
+  /** @minimum 0 */
+  total: number;
+  nextCursor?: string;
+}
+
 export interface LeadPage {
   asOf: string;
   rows: Lead[];
@@ -517,10 +877,30 @@ export type ListEventsParams = {
   officeId: OfficeFilterParameter;
 };
 
+export type ListVisitsParams = {
+  officeId: OfficeFilterParameter;
+  /** @pattern ^(mine|office|unstaffed)$ */
+  queue?: string;
+  projectId?: string;
+  from?: string;
+  until?: string;
+  cursor?: string;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: number;
+};
+
 export type ListClientsParams = {
   officeId: OfficeFilterParameter;
   q?: string;
   cursor?: string;
+};
+
+export type GetBillableEffortParams = {
+  officeId: OfficeFilterParameter;
+  projectId: string;
 };
 
 export type ListWorkersParams = {
@@ -529,6 +909,14 @@ export type ListWorkersParams = {
 
 export type GetProjectParams = {
   officeId: OfficeFilterParameter;
+};
+
+export type ListIssuesParams = {
+  officeId: OfficeFilterParameter;
+  /** @pattern ^(active|all|closed)$ */
+  queue?: string;
+  projectId?: string;
+  cursor?: string;
 };
 
 export type ListLeadsParams = {
@@ -560,6 +948,13 @@ export type ConvertLeadHeaders = {
 
 export type ConvertLeadBody = {
   input: ConversionInput;
+};
+
+export type GetBillingParams = {
+  officeId: OfficeFilterParameter;
+  /** @maxLength 200 */
+  q?: string;
+  cursor?: string;
 };
 
 export type RunCommandHeaders = {
@@ -1153,6 +1548,7 @@ export const getGetDashboardUrl = (params: GetDashboardParams) => {
 };
 
 /**
+ * Select mine for assigned work or office for coordinator access. The archive queue is a separate coordinator-only search of archived projects.
  * @summary Read work in a permitted office
  */
 export const getDashboard = async (
@@ -1386,6 +1782,58 @@ export const listEvents = async (
   return { data, status: res.status, headers: res.headers } as listEventsResponse;
 };
 
+export type listVisitsResponse200 = {
+  data: VisitPage;
+  status: 200;
+};
+
+export type listVisitsResponseDefault = {
+  data: FailureResponse;
+  status: Exclude<HTTPStatusCodes, 200>;
+};
+
+export type listVisitsResponseSuccess = listVisitsResponse200 & {
+  headers: Headers;
+};
+export type listVisitsResponseError = listVisitsResponseDefault & {
+  headers: Headers;
+};
+
+export type listVisitsResponse = listVisitsResponseSuccess | listVisitsResponseError;
+
+export const getListVisitsUrl = (params: ListVisitsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/visits?${stringifiedParams}` : `/api/v1/visits`;
+};
+
+/**
+ * Visits intersecting the half-open window in start and ID order. The unstaffed queue contains open visits awaiting reassignment.
+ * @summary Page through the assigned agenda or a coordinator's office queue
+ */
+export const listVisits = async (
+  params: ListVisitsParams,
+  options?: RequestInit,
+): Promise<listVisitsResponse> => {
+  const res = await fetch(getListVisitsUrl(params), {
+    ...options,
+    method: "GET",
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: listVisitsResponse["data"] = body ? JSON.parse(body) : {};
+  return { data, status: res.status, headers: res.headers } as listVisitsResponse;
+};
+
 export type listClientsResponse200 = {
   data: ClientPage;
   status: 200;
@@ -1435,6 +1883,61 @@ export const listClients = async (
 
   const data: listClientsResponse["data"] = body ? JSON.parse(body) : {};
   return { data, status: res.status, headers: res.headers } as listClientsResponse;
+};
+
+export type getBillableEffortResponse200 = {
+  data: BillableEffort;
+  status: 200;
+};
+
+export type getBillableEffortResponseDefault = {
+  data: FailureResponse;
+  status: Exclude<HTTPStatusCodes, 200>;
+};
+
+export type getBillableEffortResponseSuccess = getBillableEffortResponse200 & {
+  headers: Headers;
+};
+export type getBillableEffortResponseError = getBillableEffortResponseDefault & {
+  headers: Headers;
+};
+
+export type getBillableEffortResponse =
+  | getBillableEffortResponseSuccess
+  | getBillableEffortResponseError;
+
+export const getGetBillableEffortUrl = (params: GetBillableEffortParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/billable-effort?${stringifiedParams}`
+    : `/api/v1/billable-effort`;
+};
+
+/**
+ * @summary Read active billable effort for one project with the office billing grant
+ */
+export const getBillableEffort = async (
+  params: GetBillableEffortParams,
+  options?: RequestInit,
+): Promise<getBillableEffortResponse> => {
+  const res = await fetch(getGetBillableEffortUrl(params), {
+    ...options,
+    method: "GET",
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: getBillableEffortResponse["data"] = body ? JSON.parse(body) : {};
+  return { data, status: res.status, headers: res.headers } as getBillableEffortResponse;
 };
 
 export type listWorkersResponse200 = {
@@ -1540,6 +2043,61 @@ export const getProject = async (
 
   const data: getProjectResponse["data"] = body ? JSON.parse(body) : {};
   return { data, status: res.status, headers: res.headers } as getProjectResponse;
+};
+
+export type listIssuesResponse200 = {
+  data: IssuePage;
+  status: 200;
+};
+
+export type listIssuesResponseDefault = {
+  data: FailureResponse;
+  status: Exclude<HTTPStatusCodes, 200>;
+};
+
+export type listIssuesResponseSuccess = listIssuesResponse200 & {
+  headers: Headers;
+};
+export type listIssuesResponseError = listIssuesResponseDefault & {
+  headers: Headers;
+};
+
+export type listIssuesResponse = listIssuesResponseSuccess | listIssuesResponseError;
+
+export const getListIssuesUrl = (params: ListIssuesParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/issues?${stringifiedParams}` : `/api/v1/issues`;
+};
+
+/**
+ * Coordinators see office reports. Employees see their own reports
+ * and need a current assignment to see a linked project report.
+ * The closed queue includes resolved and closed reports. Active count
+ * covers all open and in-progress reports in the same office and project scope.
+ * @summary Read permitted employee reports and their triage history
+ */
+export const listIssues = async (
+  params: ListIssuesParams,
+  options?: RequestInit,
+): Promise<listIssuesResponse> => {
+  const res = await fetch(getListIssuesUrl(params), {
+    ...options,
+    method: "GET",
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: listIssuesResponse["data"] = body ? JSON.parse(body) : {};
+  return { data, status: res.status, headers: res.headers } as listIssuesResponse;
 };
 
 export type listLeadsResponse200 = {
@@ -1651,6 +2209,61 @@ export const convertLead = async (
   return { data, status: res.status, headers: res.headers } as convertLeadResponse;
 };
 
+export type getBillingResponse200 = {
+  data: BillingOverview;
+  status: 200;
+};
+
+export type getBillingResponseDefault = {
+  data: FailureResponse;
+  status: Exclude<HTTPStatusCodes, 200>;
+};
+
+export type getBillingResponseSuccess = getBillingResponse200 & {
+  headers: Headers;
+};
+export type getBillingResponseError = getBillingResponseDefault & {
+  headers: Headers;
+};
+
+export type getBillingResponse = getBillingResponseSuccess | getBillingResponseError;
+
+export const getGetBillingUrl = (params: GetBillingParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/billing?${stringifiedParams}` : `/api/v1/billing`;
+};
+
+/**
+ * Jobs are ordered by job number, 25 per page. Search job number, job name,
+ * client or invoice number. Filters do not affect office performance.
+ * Monetary outputs are exact decimal strings with two fractional digits.
+ * Use won / decided for the win rate. A zero denominator means unavailable.
+ * @summary Billing-only office performance and a page of jobs with invoice ledgers
+ */
+export const getBilling = async (
+  params: GetBillingParams,
+  options?: RequestInit,
+): Promise<getBillingResponse> => {
+  const res = await fetch(getGetBillingUrl(params), {
+    ...options,
+    method: "GET",
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: getBillingResponse["data"] = body ? JSON.parse(body) : {};
+  return { data, status: res.status, headers: res.headers } as getBillingResponse;
+};
+
 export type runCommandResponse200 = {
   data: WorkResult;
   status: 200;
@@ -1680,21 +2293,51 @@ export const getRunCommandUrl = (officeId: string, action: string) => {
 };
 
 /**
+ * Project hold and restore require a reason. Resume and archive use
+ * empty input. Only office coordinators can perform these operations.
  * Browser sends the configured Origin. Use the parent version for all
- * changes except client.create, lead.create, project.create and project.view.
+ * changes except client.create, lead.create, project.create, issue.create and project.view.
+ * issue.create requires kind, module, priority, title and description.
+ * Only explicit projectId, reproduction, expected and actual fields are
+ * accepted as optional context. Use issue ID and issue version for
+ * issue.assign (assigneeId) and issue.status (status, resolution on resolve).
  * Return the original aggregate reference on a matching 24-hour retry.
+ * Billing commands require billing.read. Use project ID and version for
+ * invoice.create (invoiceNumber, recipient, amount and optional notes).
+ * Use invoice ID and version for invoice.send (issuedOn, dueOn),
+ * invoice.void (reason), payment.record (amount, paidOn, reference)
+ * and payment.reverse (payment childId and reason). All five return
+ * invoice ID and version. Supply positive amounts as decimal strings
+ * with at most 12 whole and two fractional digits.
  * A direct job starts in research. A proposal starts in quote with an
  * optional initial draft in input.terms. Use the project id and version
  * for proposal.draft (terms) and project.stage (stage, optional reason
  * and outcome). Also supply the revision childId for proposal.send
  * (empty input) and proposal.decide (outcome, decisionMaker, decidedAt
- * and evidenceVersionId). See docs/technical.md for the full allowlists.
- * @summary Execute one authorized directory, lead or project command
+ * and evidenceVersionId). Visits use the project id and version.
+ * visit.create and visit.edit require title, activity, startsAt, endsAt
+ * and staffIds. Specify the office-local offset at each boundary.
+ * visit.edit and visit.status also require the visit childId.
+ * See docs/technical.md for the full allowlists.
+ * For time.create supply activity, startedAt,
+ * billable and exactly one of endedAt or positive whole minutes, plus
+ * optional note. Use explicit offsets and minute-aligned past times.
+ * time.correct adds childId and input.reason to the replacement.
+ * time.void takes childId and input.reason. All three require current
+ * employee assignment. project.points takes a coordinator's independent
+ * collectedPoints count. All four use project id and version.
+ * project.production uses the current active
+ * project id and version and one input.record. Use recordType research
+ * (upsert by topic), recording, adjoiner, link, control, primary, note,
+ * legend, limits (replace project limits), surface or include. Send
+ * numeric measurements as decimal strings with the recorded units.
+ * See docs/technical.md for the full allowlists.
+ * @summary Execute one authorized office command
  */
 export const runCommand = async (
   officeId: string,
   action: string,
-  workCommand: WorkCommand,
+  workCommand: NonReadonly<WorkCommand>,
   headers: RunCommandHeaders,
   options?: RequestInit,
 ): Promise<runCommandResponse> => {

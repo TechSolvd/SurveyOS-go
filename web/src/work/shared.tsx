@@ -158,27 +158,46 @@ export function useWrite(done: (result: WorkResult) => void) {
       return response;
     },
     onSuccess: async (response, submission) => {
-      const { action, key } = submission;
+      const { action, key, body } = submission;
       const id = fingerprint(submission);
       if (context.pendingRequests.get(id)?.key === key) context.pendingRequests.delete(id);
       if (!isCurrent(client, employee)) return;
       if (response.status === 401) endSession(client, employee);
       if (response.status === 403) context.deny();
+      // Document writes depend on the same project version as work edits.
+      // Cancel even an initial history read that started before the commit.
+      if (
+        body.id &&
+        /^(project|proposal|visit|time|task)\./.test(action) &&
+        action !== "project.view" &&
+        [200, 404, 409, 412].includes(response.status)
+      ) {
+        const queryKey = ["documents", context.scope, office.id, body.id];
+        await client.cancelQueries({ queryKey });
+        await client.invalidateQueries({ queryKey });
+      }
       if (
         response.status === 404 ||
         (action !== "project.view" && [200, 201, 409, 412].includes(response.status))
-      )
-        // Conversion removes the source row. Keep its editor mounted until
-        // the success callback opens the new project. Returning to the queue
-        // fetches a fresh page. If the user already left the editor,
-        // refresh whichever view is now active.
+      ) {
+        // Conversion and archival remove the current resource. Keep its
+        // editor mounted until success navigates to the new view. If
+        // the editor already closed, refresh the active view instead.
+        const navigating =
+          mounted.current &&
+          ((action === "lead.convert" && response.status === 201) ||
+            (action === "project.archive" && response.status === 200));
         await client.invalidateQueries({
           queryKey: prefix(context),
-          refetchType:
-            mounted.current && action === "lead.convert" && response.status === 201
-              ? "none"
-              : "active",
+          refetchType: navigating ? "none" : "active",
         });
+        // Billing can remain open alongside the editor during navigation.
+        if (navigating)
+          await client.refetchQueries({
+            queryKey: [...prefix(context), "billing"],
+            type: "active",
+          });
+      }
     },
   });
   function issue(submission: Submission) {
@@ -317,6 +336,20 @@ export function Editor({
       )}
     </form>
   );
+}
+
+export const searchLimitCharacters = 200;
+
+export function useSearchLimit() {
+  const [tooLong, setTooLong] = useState(false);
+  return {
+    accepts(value: string) {
+      const valid = Array.from(value.trim()).length <= searchLimitCharacters;
+      setTooLong(!valid);
+      return valid;
+    },
+    notice: tooLong && <p role="alert">Enter at most {searchLimitCharacters} search characters.</p>,
+  };
 }
 
 export function usePage() {

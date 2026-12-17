@@ -31,16 +31,28 @@ waiver is implied by this register.
 
 ## Business policy
 
-| ID | Recommended decision | Consequence or alternative to resolve | Blocks |
+| ID | Direction or implementation convention | Scope and consequences | Applies to |
 | --- | --- | --- | --- |
 | B1 | **Approved as revised.** [0008](adr/0008-numbering.md). One company sequence per calendar year for proposals `P-YY####` and direct projects `YY####`. Retain digits on conversion, preserve history and never reuse | Default America/New_York. Add a company time-zone control when the Admin dashboard ships | F04–F05 |
 | B2 | **Maintainer direction, 2026-12-16.** [Job creation and conversion](b2-proposal-release.md). Direct jobs are active immediately. Only proposals require acceptance to convert | Keep the same digits and project UUID. No direct-job release or separate authorization | F05–F06 |
 | B3 | **Approved.** Require closed or cancelled tasks and visits before cancellation or completion. Hold pauses new work. Billing continues until terminal archive with no draft invoice or outstanding balance. Restore with a reason. Keep stage age separate from job age | Apply the F05 transition table, review outcomes and reasons. A completed task alone never changes stage | F02, F05 |
-| B4 | Office-local deadlines and schedules, half-open intervals and no overlapping planned or confirmed crew bookings | Confirm office zones, planned collisions, all-day visits and permitted overrides. Keep calendar feeds and route automation deferred | F07 |
-| B5 | Employee-entered whole minutes, with separate billable field and total effort. Corrections retain history | Resolve date-only work, corrections after reassignment, travel, rounding, approval and locking rules before payroll or invoicing reliance. No automatic billing from schedule | F08 |
-| B6 | USD cents, office-unique invoice numbers, manual receipts, reversals with reasons and no overpayment | Confirm billing authority, deposits, tax, credits, adjustments and performance definitions. Accounting system integration is deferred | F10 |
+| B4 | Office-local schedules and deadlines, half-open intervals and conflict checks across offices under F07 | All-day visits follow local midnights. Planned and confirmed bookings reserve staff. Calendar feeds and route automation remain deferred | F07 |
+| B5 | Assigned employees record actual intervals in whole minutes. Preserve correction history and separate billable, field and total effort under F08 | Avoid inferred work from schedules or date-only records. Payroll, approval chains and automated invoicing are outside this workflow | F08 |
+| B6 | Use exact cents (USD for development and synthetic scenarios), office-unique invoice numbers, manual receipts, reasoned reversals and no overpayment under F10 | Keep proposal deposits separate from posted receipts. No automatic tax, credits or accounting integration | F10 |
 | B7 | **Included by the maintainer, 2026-12-16.** E10 and E11 cover manual QA, issue triage and training | No CAD, GIS or field-code engine | F11–F12 |
 
-Resolve each item before its dependent work. Unrelated design, synthetic fixture
-planning and isolated tooling can proceed. [Functional scenarios](functional.md)
-and [technical criteria](technical.md) describe the proposed outcomes in detail.
+On 2026-12-16 the maintainer directed development through E12 with routine
+implementation choices delegated. B4–B6 document the conventions used to
+implement [employee scenarios](functional.md) under the [technical
+contract](technical.md). Continue independent work while any new material
+questions are consolidated for discussion. A5 remains a rollout question.
+Rehearsing the proposed targets does not establish production commitments.
+
+B4 follows F07.B for half-open crew reservations across offices. B5 follows
+F08.B and N02 for corrections while currently authorized. Reassignment
+confers no residual editing access. B6 follows N02 and F10 for billing
+authority and reporting. A stated proposal deposit is a term, not evidence
+of a posted payment. The legacy [invoice manager](https://github.com/hbabb/SurveyOS-GNCPL/blob/eea9be4ce7cc13999dad05f02650fee067bf0a5e/tools/invoice-manager.php#L124-L125)
+uses [two decimal places and a dollar sign](https://github.com/hbabb/SurveyOS-GNCPL/blob/eea9be4ce7cc13999dad05f02650fee067bf0a5e/includes/mvp-common.php#L76-L84).
+Confirm the production currency before issuing real invoices. The USD
+display used in development does not establish a permanent currency policy.

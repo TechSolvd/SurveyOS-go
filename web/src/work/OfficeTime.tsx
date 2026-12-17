@@ -2,7 +2,23 @@ import { useState } from "react";
 import { field } from "./shared";
 import { dueInstant, localInput, possibleInstants } from "./time";
 
-const labels = { happenedAt: "Attempt time", decidedAt: "Decision time" };
+const labels = {
+  happenedAt: "Attempt time",
+  decidedAt: "Decision time",
+  startsAt: "Visit start",
+  endsAt: "Visit end",
+  startedAt: "Work start",
+  endedAt: "Work finish",
+};
+const occurrencesFor = {
+  next: "next contact",
+  happenedAt: "attempt",
+  decidedAt: "decision",
+  startsAt: "visit start",
+  endsAt: "visit end",
+  startedAt: "work start",
+  endedAt: "work finish",
+};
 type OfficeField = "next" | keyof typeof labels;
 
 export function OfficeTime({
@@ -27,7 +43,7 @@ export function OfficeTime({
           : labels[name] + " (" + zone + ")"}
         <input
           type="datetime-local"
-          step={1}
+          step={name === "startedAt" || name === "endedAt" ? 60 : 1}
           name={name}
           required={name !== "next"}
           defaultValue={value}
@@ -36,11 +52,7 @@ export function OfficeTime({
       </label>
       {occurrences.length > 1 && (
         <label className="field">
-          {name === "next"
-            ? "Which occurrence for next contact?"
-            : name === "decidedAt"
-              ? "Which occurrence for decision?"
-              : "Which occurrence for attempt?"}
+          Which occurrence for {occurrencesFor[name]}?
           <select key={value} name={name + "Occurrence"} required defaultValue={preferred ?? ""}>
             <option value="" disabled>
               Choose the time offset

@@ -67,6 +67,14 @@ func (s *server) observe(r *http.Request, w *responseStatus) {
 		f.Action = "clients.read"
 	case "/api/v1/workers":
 		f.Action = "workers.read"
+	case "/api/v1/visits":
+		f.Action = "visits.read"
+	case "/api/v1/issues":
+		f.Action = "issues.read"
+	case "/api/v1/billable-effort":
+		f.Action = "billable-effort.read"
+	case "/api/v1/billing":
+		f.Action = "billing.read"
 	case "/api/v1/dashboard":
 		f.Action = "dashboard.read"
 	case "/api/v1/members":

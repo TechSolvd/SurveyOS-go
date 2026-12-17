@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 import { App } from "../App";
 
@@ -338,28 +338,28 @@ it("opens the due queue and records a dated attempt with no new reminder", async
     input: { channel: "Phone", outcome: "Reached", happenedAt: "2026-01-05T15:00:00.000Z" },
   });
 });
-it("bounds the initial client search without splitting a UTF-8 character", async () => {
-  const company = "界".repeat(70);
+it("bounds the initial client search without splitting a Unicode code point", async () => {
+  const company = "𐍈".repeat(201);
   start(coordinator, home, { ...queue, rows: [{ ...lead, company }] }, { rows: [] });
   await click(/^leads$/i);
   await click(/^convert lead$/i);
-  expect(screen.getByDisplayValue("界".repeat(66))).toBeTruthy();
+  expect(screen.getByDisplayValue("𐍈".repeat(200))).toBeTruthy();
 });
 
-it("rejects oversized manual client searches and accepts 200 UTF-8 bytes", async () => {
+it("rejects oversized manual client searches and accepts 200 Unicode code points", async () => {
   const read = start(coordinator, home, queue, { rows: [] }, { rows: [record] });
   await click(/^leads$/i);
   await click(/^convert lead$/i);
   const input = await screen.findByLabelText("Search clients");
-  const query = "界".repeat(66) + "ab";
+  const query = "界".repeat(198) + "ab";
   fireEvent.change(input, { target: { value: query + "c" } });
   await click(/^search$/i);
-  await screen.findByText(/200 UTF-8 bytes/);
+  await screen.findByText(/200 search characters/);
   expect(read.mock.calls.filter(([path]) => path.includes("/clients?"))).toHaveLength(1);
   fireEvent.change(input, { target: { value: query } });
   await click(/^search$/i);
   await screen.findByLabelText(/Marker/);
-  expect(screen.queryByText(/200 UTF-8 bytes/)).toBeNull();
+  expect(screen.queryByText(/200 search characters/)).toBeNull();
   expect(new URL(read.mock.calls.at(-1)![0], "https://example.invalid").searchParams.get("q")).toBe(
     query,
   );
@@ -718,4 +718,176 @@ it("requires a reason for rework and records the review outcome with the stage",
     id: job.id,
     input: { stage: "drafting", reason: "Revise legend", outcome: "rework" },
   });
+});
+
+it("shows scoped hold and visit counts while keeping lifecycle controls coordinator-only", async () => {
+  const held = { ...job, held: true, openVisits: 1 };
+  start(
+    employee,
+    { ...home, rows: [held], total: 1, heldCount: 1, openVisits: 1 },
+    { id: job.id, version: 3 },
+    { ...detail, job: held },
+  );
+  await screen.findByText("1 open visit");
+  expect(screen.getByText("Open visits").nextElementSibling?.textContent).toBe("1");
+  expect(screen.getByText("On hold").nextElementSibling?.textContent).toBe("1");
+  expect(screen.queryByRole("button", { name: "Job archive" })).toBeNull();
+  await click(/260001/);
+  await screen.findByText("Check plats");
+  expect(
+    screen.queryByRole("button", { name: /resume project|complete|add task|change stage/i }),
+  ).toBeNull();
+});
+
+it("prevents closing a project with an open visit", async () => {
+  const delivered = { ...job, stage: "delivered", openTasks: 0, openVisits: 1 };
+  start(coordinator, home, { id: job.id, version: 3 }, { ...detail, job: delivered, tasks: [] });
+  await click(/260001/);
+  await click(/^change stage$/i);
+  fireEvent.change(screen.getByLabelText("Next stage"), { target: { value: "complete" } });
+  await screen.findByText("Complete or cancel all open visits first.");
+  expect(screen.getByRole("button", { name: "Save stage" }).hasAttribute("disabled")).toBe(true);
+});
+
+it("keeps a blocked archive visible without disclosing financial details", async () => {
+  const closed = { ...detail, job: { ...job, stage: "cancelled", openTasks: 0 }, tasks: [] };
+  const read = start(coordinator, home, { id: job.id, version: 3 }, closed, failure(409), closed);
+  await click(/260001/);
+  await click(/^archive project$/i);
+  await click(/^confirm archive$/i);
+  await screen.findByText(/conflict/i);
+  expect(read.mock.calls[4]?.[0]).toContain("project.archive");
+  expect(screen.getByRole("heading", { name: "Bay" })).toBeDefined();
+  expect(screen.queryByRole("button", { name: "Restore project" })).toBeNull();
+});
+
+it("resets archive paging on search and keeps a restore reason through a stale version", async () => {
+  const archived = { ...job, stage: "complete", openTasks: 0, archivedAt: home.asOf };
+  const first = { ...home, rows: [archived] };
+  const page = { ...first, nextCursor: undefined, rows: [{ ...archived, jobNumber: "260002" }] };
+  const read = start(coordinator, home, first, page, first, failure(412), {
+    ...first,
+    rows: [{ ...archived, version: 4 }],
+  });
+  await click(/^job archive$/i);
+  await screen.findByText("260001 · Bay");
+  await click(/^next$/i);
+  await screen.findByText("260002 · Bay");
+  fireEvent.change(screen.getByLabelText("Search archived jobs"), { target: { value: "Private" } });
+  await click(/^search archive$/i);
+  await screen.findByText("260001 · Bay");
+  expect(read.mock.calls[3]?.[0]).toContain("cursor=second");
+  expect(read.mock.calls[4]?.[0]).toContain("queue=archive");
+  expect(read.mock.calls[4]?.[0]).toContain("q=Private");
+  expect(read.mock.calls[4]?.[0]).not.toContain("cursor=");
+  expect(location.href).not.toContain("Private");
+  await click(/^restore project$/i);
+  fireEvent.change(screen.getByLabelText("Restore reason"), {
+    target: { value: "Find historical survey" },
+  });
+  await click(/^confirm restore$/i);
+  await screen.findByText(/apply my draft to version 4/i);
+  expect(screen.getByDisplayValue("Find historical survey")).toBeDefined();
+  expect(screen.getByRole("button", { name: "Confirm restore" }).hasAttribute("disabled")).toBe(
+    true,
+  );
+});
+
+it("refreshes document preconditions on hold and resume, keeping downloads accessible", async () => {
+  const version = {
+    id: "v1",
+    documentId: "d1",
+    title: "Survey",
+    filename: "survey.pdf",
+    number: 1,
+    size: 100,
+    category: "operational",
+    state: "ready",
+    retired: false,
+    createdAt: job.createdAt,
+  };
+  const read = start(
+    coordinator,
+    home,
+    { id: job.id, version: 3 },
+    detail,
+    { version: 3, versions: [version] },
+    { id: job.id, version: 4 },
+    { version: 4, versions: [version] },
+    { ...detail, job: { ...job, version: 4, held: true } },
+    { id: job.id, version: 5 },
+    { version: 5, versions: [version] },
+    { ...detail, job: { ...job, version: 5 } },
+    failure(401),
+  );
+  vi.stubGlobal("confirm", () => true);
+  await click(/260001/);
+  await click(/^Operational$/);
+  await screen.findByRole("button", { name: "Retire v1" });
+  await click(/^Hold project$/);
+  fireEvent.change(screen.getByLabelText("Hold reason"), { target: { value: "Weather" } });
+  await click(/^Confirm hold$/);
+  await screen.findByText(/documents are read-only/);
+  expect(screen.getByRole("button", { name: "Download v1" })).toBeDefined();
+  expect(screen.queryByRole("button", { name: /New document|Add version|Retire v1/ })).toBeNull();
+  await click(/^Resume project$/);
+  await click(/^Confirm resume$/);
+  await click(/^Retire v1$/);
+  await screen.findByText("Welcome back");
+  expect(read.mock.calls.filter(([url]) => url.endsWith("/documents/operational"))).toHaveLength(3);
+  const [path, options] = read.mock.calls.at(-1)!;
+  expect(path).toContain("/documents/operational/d1/v1/retire");
+  expect(new Headers(options?.headers).get("If-Match")).toBe('"5"');
+});
+
+it.each(["complete", "cancelled"])(
+  "keeps proposal evidence read-only and billing files editable for %s projects",
+  async (stage) => {
+    start(
+      {
+        ...employee,
+        offices: [
+          { ...office, coordinator: true, permissions: ["dashboard.read", "billing.read"] },
+        ],
+      },
+      home,
+      { id: job.id, version: 3 },
+      { ...detail, job: { ...job, stage, openTasks: 0 }, tasks: [] },
+      { version: 3, versions: [] },
+      { version: 3, versions: [] },
+    );
+    await click(/260001/);
+    await click(/^Proposal evidence$/);
+    await screen.findByText(/documents are read-only/);
+    expect(screen.queryByRole("button", { name: "New document" })).toBeNull();
+    await click(/^Billing$/);
+    await screen.findByRole("button", { name: "New document" });
+    expect(screen.queryByText(/documents are read-only/)).toBeNull();
+  },
+);
+
+it.each([
+  { tab: "Jobs", label: "Search jobs", submit: /^search$/i },
+  { tab: "Clients", label: "Search clients", submit: /^search$/i },
+  { tab: "Job archive", label: "Search archived jobs", submit: /^search archive$/i },
+])("counts Unicode characters before submitting a $tab search", async ({ tab, label, submit }) => {
+  const empty = { ...home, rows: [], total: 0, nextCursor: undefined };
+  const read = start(coordinator, home, empty, empty);
+  await screen.findByText("260001");
+  if (tab !== "Jobs") fireEvent.click(screen.getByRole("button", { name: tab }));
+  const input = await screen.findByLabelText(label);
+  const before = tab === "Jobs" ? 2 : 3;
+  await waitFor(() => expect(read).toHaveBeenCalledTimes(before));
+  const query = "𐍈".repeat(200);
+  fireEvent.change(input, { target: { value: query + "a" } });
+  await click(submit);
+  await screen.findByText(/200 search characters/);
+  expect(read).toHaveBeenCalledTimes(before);
+  fireEvent.change(input, { target: { value: query } });
+  await click(submit);
+  await waitFor(() => expect(read).toHaveBeenCalledTimes(before + 1));
+  expect(screen.queryByText(/200 search characters/)).toBeNull();
+  expect(new URL(read.mock.calls.at(-1)![0], "https://example.invalid").searchParams.get("q")).toBe(
+    query,
+  );
 });

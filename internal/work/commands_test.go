@@ -75,3 +75,16 @@ func TestCommandValidation(t *testing.T) {
 		}
 	}
 }
+
+func TestSearchCodePointLimit(t *testing.T) {
+	for _, resource := range []string{"billing", "dashboard", "clients"} {
+		for _, q := range []string{strings.Repeat("é", 200), strings.Repeat("🗺", 200)} {
+			if _, err := pageOffset(Filter{Q: q}, "staff", resource); err != nil {
+				t.Errorf("%s: rejected 200 Unicode characters: %v", resource, err)
+			}
+			if _, err := pageOffset(Filter{Q: q + "a"}, "staff", resource); err != access.ErrInvalid {
+				t.Errorf("%s: accepted 201 characters", resource)
+			}
+		}
+	}
+}

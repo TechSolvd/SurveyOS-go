@@ -15,7 +15,7 @@ import { isCurrent, request, endSession } from "../session";
 import { field, timestamp, usePage } from "../work/shared";
 import { Records, type Actions } from "./shared";
 
-type Props = { employee: Employee; office: Office; scope: string };
+type Props = { workClosed?: boolean; employee: Employee; office: Office; scope: string };
 type Category = "operational" | "proposal" | "billing";
 const labels = { operational: "Operational", proposal: "Proposal evidence", billing: "Billing" };
 type Path = [officeId: string, projectId: string, category: Category];
@@ -153,6 +153,7 @@ function Upload({
 }
 
 function History({
+  workClosed,
   employee,
   office,
   path,
@@ -173,13 +174,16 @@ function History({
     versions.push(item);
     documents.set(item.documentId, versions);
   }
-  const canRetire = path[2] === "billing" || office.coordinator;
+  const canWrite = !workClosed || path[2] === "billing";
+  const canRetire = canWrite && (path[2] === "billing" || office.coordinator);
   function closeEditor() {
     setEditor(undefined);
   }
   return (
     <>
-      {editor !== undefined ? (
+      {!canWrite ? (
+        <p>These documents are read-only while the project is on hold or closed.</p>
+      ) : editor !== undefined ? (
         <Upload
           path={path}
           version={history.version}
@@ -209,7 +213,7 @@ function History({
             <Card key={id}>
               <CardHeader>
                 <CardTitle>{latest.title}</CardTitle>
-                {editor === undefined && (
+                {canWrite && editor === undefined && (
                   <button
                     className="button"
                     disabled={actions.locked}
@@ -279,7 +283,7 @@ function History({
           );
         })
       )}
-      {editor === undefined && (page.cursor || history.nextCursor) && (
+      {(!canWrite || editor === undefined) && (page.cursor || history.nextCursor) && (
         <fieldset disabled={actions.locked}>{page.controls(history.nextCursor)}</fieldset>
       )}
     </>

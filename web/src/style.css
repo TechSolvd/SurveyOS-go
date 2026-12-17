@@ -85,6 +85,9 @@
   .check input {
     @apply size-5 accent-teal-800;
   }
+  .dashboard-counts {
+    @apply grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6;
+  }
   .metric {
     @apply rounded-xl bg-teal-50 p-3 text-sm font-semibold text-teal-900;
   }
@@ -161,5 +164,70 @@
   }
   .proposal-terms dd {
     @apply whitespace-pre-wrap;
+  }
+}
+
+@layer components {
+  .agenda-filter {
+    @apply grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-4;
+  }
+  .agenda-list {
+    @apply grid min-w-0 grid-cols-1 justify-items-start gap-3;
+  }
+  .agenda-list > :is(.record, .editor) {
+    @apply w-full;
+  }
+  .agenda-summary {
+    @apply grid grid-cols-1 gap-3 md:grid-cols-2;
+  }
+  .effort {
+    @apply min-w-0 space-y-3;
+  }
+  .effort dl {
+    @apply grid grid-cols-2 gap-2 md:grid-cols-5;
+  }
+  .effort summary {
+    @apply cursor-pointer py-2 font-semibold text-teal-900;
+  }
+  .billing-stack {
+    @apply space-y-3;
+  }
+  .billing-search {
+    @apply grid items-end gap-3 sm:grid-cols-[1fr_auto];
+  }
+  .billing-totals {
+    @apply grid grid-cols-2 gap-3 tabular-nums md:grid-cols-3;
+  }
+  .billing-receipt {
+    @apply space-y-2 border-t border-slate-200 py-3;
+  }
+  .survey-records {
+    @apply space-y-3;
+  }
+  .survey-facts,
+  .area-totals {
+    @apply grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3;
+  }
+  .survey-facts dt {
+    @apply text-sm font-semibold text-slate-600;
+  }
+  .survey-facts dd {
+    @apply whitespace-pre-wrap;
+  }
+  .support {
+    @apply min-w-0 space-y-4;
+  }
+  .support .record p {
+    @apply whitespace-pre-wrap;
+  }
+  .training summary {
+    @apply cursor-pointer py-2 font-semibold text-teal-900;
+  }
+  .training dl,
+  .training ol {
+    @apply space-y-3 rounded-lg bg-slate-50 p-4;
+  }
+  .training dt {
+    @apply font-semibold;
   }
 }

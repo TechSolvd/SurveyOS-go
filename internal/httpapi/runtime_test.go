@@ -175,6 +175,9 @@ func TestPostgresRuntime(t *testing.T) {
 		"UPDATE (stage) ON projects", "INSERT (fee) ON proposal_revisions",
 		"UPDATE (status) ON proposal_revisions", "INSERT (version_id) ON document_evidence",
 		"EXECUTE ON FUNCTION accept_proposal_number(uuid,bigint)",
+		"INSERT (amount) ON invoices", "UPDATE (status) ON invoices", "SELECT ON invoice_balances",
+		"INSERT (amount) ON payments", "UPDATE (reversed_by) ON payments",
+		"UPDATE (status) ON research_items", "UPDATE (allowed_percent) ON area_limits",
 		"SELECT (action) ON audit_events", "SELECT ON employee_scope",
 	} {
 		if _, err := owner.Exec(ctx, "REVOKE "+grant+" FROM e1_http_runtime"); err != nil {

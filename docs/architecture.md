@@ -94,8 +94,20 @@ package or write another owner's tables.
 
 Documents checks project access before releasing a file even when a caller
 knows its ID. Counts and drill-downs use the same scope. The dashboard reads
-recents from Work and never synchronizes copies of business state. Confirm
-F11 and F12 scope before creating their modules or tables.
+recents from Work and never synchronizes copies of business state. The table
+describes logical ownership. Planning and proposal code live in
+`internal/work` alongside the project aggregate. The command coordinator
+in `internal/command` supplies the transaction for effort and production
+writes. Billing and support also use the command transaction. Reads apply
+current office permissions and project scope before returning projections.
+
+A scheduled visit reserves crew time. Only an employee's actual entry
+contributes worked minutes. Correction preserves the original record and
+links its replacement. Billing reads a restricted billable summary and
+records payments independently. Production links to ready operational
+document versions on the same project. Support links a report to a project
+only when a permitted reporter supplies that reference. The training view
+can explain readiness without generating staff evaluations.
 
 ## Contract and change path
 

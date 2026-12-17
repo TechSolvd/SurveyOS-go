@@ -1,12 +1,11 @@
 # Employee operations and acceptance scenarios
 
-A1 and A2 govern the employee access slice. Remaining business choices
-follow the decision register. These scenarios reconcile [legacy evidence](legacy.md)
-into one employee workflow. Each F number identifies a capability. Each letter
-identifies a separate observable acceptance case, suitable for independent
-test authoring after [approval](decisions.md). The cases describe expected
-results, not executed tests. Technical controls and failure responses apply
-to all cases as specified in [technical.md](technical.md).
+These scenarios reconcile [legacy evidence](legacy.md) with the
+[decision register](decisions.md) for the employee application. Each F
+number identifies a capability. Each letter identifies an observable
+acceptance case for independent testing. Verify expected results against
+the implementation, including the controls and failure responses in
+[technical.md](technical.md). Track execution evidence separately.
 
 Use synthetic fixtures in two offices with distinct company numbers, matching staff
 initials and client names. Grant each actor only the role under test. Repeat
@@ -14,7 +13,7 @@ every write with a stale version, a foreign parent and an unauthorized actor.
 Expect no unauthorized disclosure, partial changes or duplicate business
 events. Verify each permitted change against a fresh read, history and audit.
 Use the office time zone and a frozen clock. Treat intervals as start-inclusive
-and end-exclusive. Use exact USD cents pending currency approval.
+and end-exclusive. Use exact USD cents for these scenarios.
 
 ## F01 · Staff access
 
@@ -115,7 +114,8 @@ and end-exclusive. Use exact USD cents pending currency approval.
   and site. Capture county, target date and estimates when known. Concurrent
   creates must never alias the same number. Initial assignments must succeed
   or roll back with creation. Apply the same rule to an optional initial
-  draft once proposal support ships in [E5](backlog.md).
+  draft on a proposal. Check that an excessive deposit or expired draft
+  leaves no job, assignments, revision or consumed number.
 - **B.** Assign manager, researcher, crew, drafter and checker duties. Create,
   assign, reschedule, complete or cancel a task. An employee can complete
   their own assigned task. Completing a task or a visit alone never advances
@@ -144,6 +144,7 @@ and end-exclusive. Use exact USD cents pending currency approval.
 - **D.** Hold a nonterminal job with reason and resume to the same stage.
   Block advancement, new production activity and proposal decisions while
   held. Keep prior visits visible and flagged for rescheduling or cancellation.
+  Permit cancellation during a hold and reschedule after resuming.
   Billing reconciliation remains possible on held and terminal jobs.
 - **E.** Archive only complete or cancelled jobs without outstanding balances
   or draft invoices. Exclude them from active work and recents. A coordinator
@@ -258,7 +259,8 @@ and end-exclusive. Use exact USD cents pending currency approval.
 
 ## F11 · Internal survey records
 
-- **A.** A coordinator tracks intake, subject parcel, deed and plat records,
+- **A.** On an active, unheld job a coordinator tracks intake, subject
+  parcel, deed and plat records,
   abutters, zoning, flood, subdivisions, control, easements, field preparation,
   drafting and QA. Mark items not_started, in_progress, needs_review, complete
   or not_applicable. Require source and checker to complete. One complete,

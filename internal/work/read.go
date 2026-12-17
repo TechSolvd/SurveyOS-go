@@ -10,14 +10,17 @@ import (
 	"encoding/json"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/TechSolvd/SurveyOS-go/internal/access"
 	"github.com/TechSolvd/SurveyOS-go/internal/access/postgres"
+	"github.com/TechSolvd/SurveyOS-go/internal/production"
 	"github.com/jackc/pgx/v5"
 )
 
 // Filter binds a page to one office and one set of filters.
 type Filter struct {
+	From, Until, ProjectID                             string
 	OfficeID, Q, Queue, Stage, Duty, Due, Hold, Cursor string
 	Limit                                              int
 }
@@ -39,22 +42,31 @@ type Job struct {
 	County                *string    `json:"county,omitempty"`
 	EstimatedFieldMinutes *int32     `json:"estimatedFieldMinutes,omitempty"`
 	EstimatedPoints       *int32     `json:"estimatedPoints,omitempty"`
+	CollectedPoints       *int32     `json:"collectedPoints,omitempty"`
 	OpenTasks             int        `json:"openTasks"`
 	NextDueAt             *time.Time `json:"nextDueAt,omitempty"`
+	ArchivedAt            *time.Time `json:"archivedAt,omitempty"`
+	HoldReason            *string    `json:"holdReason,omitempty"`
+	OpenVisits            int        `json:"openVisits"`
 }
 
 type Dashboard struct {
-	DueLeadCount  *int           `json:"dueLeadCount,omitempty"`
-	LeadReminders []LeadReminder `json:"leadReminders,omitempty"`
-	OfficeID      string         `json:"officeId"`
-	AsOf          time.Time      `json:"asOf"`
-	Rows          []Job          `json:"rows"`
-	Recent        []Job          `json:"recent"`
-	NextCursor    string         `json:"nextCursor,omitempty"`
-	Total         int            `json:"total"`
-	Overdue       int            `json:"overdue"`
-	DueNow        int            `json:"dueNow"`
-	Upcoming      int            `json:"upcoming"`
+	HeldCount      int            `json:"heldCount"`
+	OpenVisits     int            `json:"openVisits"`
+	OngoingVisits  []Visit        `json:"ongoingVisits,omitempty"`
+	NextVisit      *Visit         `json:"nextVisit,omitempty"`
+	PersonalEffort *EffortTotals  `json:"personalEffort,omitempty"`
+	DueLeadCount   *int           `json:"dueLeadCount,omitempty"`
+	LeadReminders  []LeadReminder `json:"leadReminders,omitempty"`
+	OfficeID       string         `json:"officeId"`
+	AsOf           time.Time      `json:"asOf"`
+	Rows           []Job          `json:"rows"`
+	Recent         []Job          `json:"recent"`
+	NextCursor     string         `json:"nextCursor,omitempty"`
+	Total          int            `json:"total"`
+	Overdue        int            `json:"overdue"`
+	DueNow         int            `json:"dueNow"`
+	Upcoming       int            `json:"upcoming"`
 }
 
 type Worker struct {
@@ -79,12 +91,16 @@ type StageEvent struct {
 	OccurredAt time.Time `json:"occurredAt"`
 }
 type Detail struct {
-	Proposals            []Proposal   `json:"proposals,omitempty"`
-	DocumentVersionCount int          `json:"documentVersionCount"`
-	Job                  Job          `json:"job"`
-	Assignments          []Assigned   `json:"assignments"`
-	Tasks                []Task       `json:"tasks"`
-	History              []StageEvent `json:"history"`
+	Visits               []Visit             `json:"visits,omitempty"`
+	Effort               *EffortTotals       `json:"effort,omitempty"`
+	TimeEntries          []TimeEntry         `json:"timeEntries,omitempty"`
+	Proposals            []Proposal          `json:"proposals,omitempty"`
+	DocumentVersionCount int                 `json:"documentVersionCount"`
+	Job                  Job                 `json:"job"`
+	Assignments          []Assigned          `json:"assignments"`
+	Tasks                []Task              `json:"tasks"`
+	History              []StageEvent        `json:"history"`
+	Production           *production.Summary `json:"production,omitempty"`
 }
 type Contact struct {
 	ID      string `json:"id"`
@@ -139,35 +155,46 @@ func (s *Store) read(ctx context.Context, hash [32]byte, office string, director
 const pageSize = 25
 
 // Cursors are short-lived navigation state for this process, just like
-// login challenges. They carry only an offset and a keyed scope digest.
+// login challenges. Each position is bound to the viewer and request filters.
 var cursorKey = func() (key [32]byte) { rand.Read(key[:]); return }()
 
 func pageToken(f Filter, staff, resource string, offset uint32) string {
+	return signPosition(f, staff, resource, binary.BigEndian.AppendUint32(nil, offset))
+}
+
+func signPosition(f Filter, staff, resource string, prefix []byte) string {
 	f.Cursor = ""
 	payload, _ := json.Marshal([]any{f, staff, resource})
 	mac := hmac.New(sha256.New, cursorKey[:])
-	prefix := binary.BigEndian.AppendUint32(nil, offset)
 	mac.Write(prefix)
 	mac.Write(payload)
 	return base64.RawURLEncoding.EncodeToString(mac.Sum(prefix))
 }
 
 func pageOffset(f Filter, staff, resource string) (uint32, error) {
-	if len(f.Q) > 200 || strings.ContainsRune(f.Q, 0) {
+	if !utf8.ValidString(f.Q) || utf8.RuneCountInString(f.Q) > 200 || strings.ContainsRune(f.Q, 0) {
 		return 0, access.ErrInvalid
 	}
 	if f.Cursor == "" {
 		return 0, nil
 	}
+	position, err := readPosition(f, staff, resource, 4)
+	if err != nil {
+		return 0, err
+	}
+	return binary.BigEndian.Uint32(position), nil
+}
+
+func readPosition(f Filter, staff, resource string, size int) ([]byte, error) {
+	if len(f.Cursor) != base64.RawURLEncoding.EncodedLen(size+sha256.Size) {
+		return nil, access.ErrInvalid
+	}
 	data, err := base64.RawURLEncoding.Strict().DecodeString(f.Cursor)
-	if err != nil || len(data) != 36 {
-		return 0, access.ErrInvalid
+	if err != nil || len(data) != size+sha256.Size ||
+		!hmac.Equal([]byte(f.Cursor), []byte(signPosition(f, staff, resource, data[:size]))) {
+		return nil, access.ErrInvalid
 	}
-	offset := binary.BigEndian.Uint32(data)
-	if !hmac.Equal([]byte(f.Cursor), []byte(pageToken(f, staff, resource, offset))) {
-		return 0, access.ErrInvalid
-	}
-	return offset, nil
+	return data[:size], nil
 }
 
 func collect[T any](ctx context.Context, tx pgx.Tx, sql string, args ...any) ([]T, error) {
