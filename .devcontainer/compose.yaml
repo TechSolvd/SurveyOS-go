@@ -27,6 +27,7 @@ services:
       args:
         USER_UID: ${DEV_UID:-1000}
         USER_GID: ${DEV_GID:-1000}
+        SFW_BOOTSTRAP_SECONDS: ${SFW_BOOTSTRAP_SECONDS-180}
     volumes:
       - ..:/workspace
 
