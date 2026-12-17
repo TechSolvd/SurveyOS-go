@@ -917,7 +917,7 @@ BEGIN
     PERFORM pg_temp.expect_error('stale acceptance after supersession',
         pg_temp.dec_sql(r3, 'accepted', 'e5000000-0000-4000-8000-0000000007e2', 'Pat Prospect', clock_timestamp(), clock_timestamp(), staff),
         ARRAY['23514']);
-    IF (SELECT status FROM proposal_revisions WHERE project_id = pg_temp.g(2) AND revision = 4) <> 'draft'
+    IF (SELECT status FROM proposal_revisions WHERE project_id = pg_temp.g(2) AND revision = 4) IS DISTINCT FROM 'draft'
        OR EXISTS (SELECT FROM proposal_revisions WHERE project_id = pg_temp.g(2) AND status = 'accepted')
        OR pg_temp.ledger() <> before THEN
         RAISE EXCEPTION 'either a new open revision or one accepted revision must remain';
