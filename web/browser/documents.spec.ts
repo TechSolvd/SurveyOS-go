@@ -17,7 +17,7 @@ const job = {
   clientName: "Fixture",
   siteAddress: "Test Lane",
   service: "Boundary",
-  stage: "quote",
+  stage: "research",
   createdAt: date,
   stageEnteredAt: date,
   held: false,

@@ -183,10 +183,11 @@ coverage. A passing smoke test cannot satisfy those gates.
   TestRuntimeWorkspace signs in through TLS using the test identity adapter
   and exercises the same store with the restricted PostgreSQL login. The
   runtime role needs the work grants even if its E1 login already exists.
-- A project may begin without a proposal. E2 has no production release
-  command for either numbering path. A3 applies to all Phase 1 commands.
-  B3 governs the later transitions and B2 is still needed for any direct
-  release exception. See [the E2 boundary](backlog.md#e2-delivery-boundaries).
+- Direct jobs enter research at creation. TestProposalJourney exercises
+  coordinator-only terms, private evidence and conversion using restricted
+  grants. Apply migrations through 10 and refresh db/runtime.sql before
+  starting the updated application. The runtime can execute only the
+  acceptance wrapper, with no direct edit access to project numbers.
 - For number allocation, the statement start instant determines the company
   year. The reservation ledger covers both forms even after conversion.
   Run the independent SQL and concurrent connections through
@@ -225,6 +226,6 @@ at desktop and mobile widths.
 
 
 The integration runner tests a clean installation, then migrates to version 7,
-seeds a direct project and private document, upgrades to version 8 and checks
+seeds direct and proposal jobs and a private document, upgrades to the latest version and checks
 their links, checksum, availability and storage location. It resets the database
 and reapplies the full migration history. See [database upgrades](database.md#upgrading-from-private-documents-to-leads).

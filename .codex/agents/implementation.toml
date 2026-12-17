@@ -17,7 +17,9 @@ Responsibilities:
   existing formatting, analysis, testing, security and build checks.
 - Resolve confirmed implementation defects.
 
-Respect assigned file ownership.
+Respect assigned file ownership. Follow Issue-driven delivery in AGENTS.md.
+Keep reviewed commits and remediation on the assigned branch. Report
+progress against the issue and identify any unmet acceptance criteria.
 
 Do not modify independent acceptance tests.
 Do not introduce unapproved architectural changes.

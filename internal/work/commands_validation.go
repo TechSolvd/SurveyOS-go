@@ -90,7 +90,16 @@ func validInput(action string, in Input) bool {
 	case "contact.create", "contact.edit":
 		return validContact(in)
 	case "project.create":
-		return validQuote(in)
+		return validQuote(in) && (in.Terms == nil || in.Proposal && validTerms(in.Terms))
+	case "proposal.draft":
+		return validTerms(in.Terms)
+	case "proposal.send":
+		return true
+	case "proposal.decide":
+		return (in.Outcome == "accepted" || in.Outcome == "rejected") && nonBlank(in.DecisionMaker) && commandID(in.EvidenceVersionID) && in.DecidedAt != ""
+	case "project.stage":
+		return slices.Contains([]string{"field", "drafting", "review", "delivered", "complete", "cancelled"}, in.Stage) &&
+			(in.Reason == "" || nonBlank(in.Reason)) && (in.Outcome == "" || in.Outcome == "approved" || in.Outcome == "rework")
 	case "project.assign":
 		return in.Assignments != nil && validAssignments(in.Assignments)
 	case "task.create", "task.edit":
@@ -105,7 +114,7 @@ func validInput(action string, in Input) bool {
 
 func validTarget(c Command) bool {
 	create := c.Action == "lead.create" || c.Action == "client.create" || c.Action == "project.create"
-	child := c.Action == "contact.edit" || c.Action == "contact.retire" || c.Action == "contact.primary" || c.Action == "task.edit" || c.Action == "task.status"
+	child := c.Action == "proposal.send" || c.Action == "proposal.decide" || c.Action == "contact.edit" || c.Action == "contact.retire" || c.Action == "contact.primary" || c.Action == "task.edit" || c.Action == "task.status"
 	if create && c.ID != "" || !create && !commandID(c.ID) || child && !commandID(c.ChildID) || !child && c.ChildID != "" {
 		return false
 	}
@@ -131,7 +140,7 @@ func commandDigest(c Command) ([32]byte, error) {
 	if c.Action == "project.create" && c.Input.Assignments == nil {
 		c.Input.Assignments = []Assignment{}
 	}
-	for _, field := range []*string{&c.Input.DueAt, &c.Input.HappenedAt, &c.Input.NextFollowupAt} {
+	for _, field := range []*string{&c.Input.DueAt, &c.Input.HappenedAt, &c.Input.NextFollowupAt, &c.Input.DecidedAt} {
 		if *field == "" {
 			continue
 		}

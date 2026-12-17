@@ -6,7 +6,8 @@ time and billing. E1 includes a [browser workspace](web/README.md), a Kinde
 adapter, audited PostgreSQL sessions, office role administration and a
 restricted audit view. E2 adds clients, contacts, company job numbering,
 assignments, tasks and scoped project dashboards. E3 adds coordinator
-follow-up queues and single-transaction lead conversion to a quote.
+follow-up queues and single-transaction lead conversion. Direct jobs start active in research.
+Proposal work starts in quote and retains its digits on acceptance.
 The [integration guide](docs/development.md)
 covers synthetic testing and the remaining rollout checks.
 
@@ -28,6 +29,11 @@ commit subjects but cannot guarantee signatures. Run `git verify-commit` for
 each proposed commit on the trusted host as described in the
 [development guide](docs/development.md). If signing or verification is
 unavailable, leave work pending. Never bypass signing.
+
+Follow [issue-driven delivery](AGENTS.md#issue-driven-delivery). Keep
+progress on the assigned branch, issue and Project. Open a PR only for
+complete, authorized issue scope and use a closing keyword for each issue
+it delivers. Continue independent work while awaiting merge.
 
 ## Continuous integration
 

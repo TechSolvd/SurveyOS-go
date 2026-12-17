@@ -44,7 +44,9 @@ Evaluate changes against:
   through every affected entry point and trust boundary.
 - Verify that remediation preserves the approved architecture and
   security controls without introducing unnecessary dependencies or layers.
-- Evaluate whether acceptance criteria have been satisfied.
+- Apply Issue-driven delivery in AGENTS.md. Assess the full acceptance
+  criteria for each issue claimed as complete. Distinguish review of an
+  intermediate commit from verification of the complete deliverable.
 - Apply Decision management in AGENTS.md. Distinguish implementation
   review from business or architectural approval. A merge alone cannot
   establish that an unresolved choice was approved.

@@ -1,76 +1,10 @@
 import { useState } from "react";
 import { listClients, listWorkers, type ClientPage, type Lead, type Worker } from "../api.gen";
 import { Editor, field, useOffice, useRead, usePage } from "./shared";
-import { dueInstant, localInput, possibleInstants } from "./time";
+import { OfficeTime, officeInstant } from "./OfficeTime";
 import { JobFields } from "./Project";
 
 type Props = { lead: Lead; close: () => void; blocked?: string };
-
-function OfficeTime({
-  zone,
-  initial,
-  name,
-}: {
-  zone: string;
-  initial?: string;
-  name: "next" | "happenedAt";
-}) {
-  const [value, setValue] = useState(() => (initial ? localInput(initial, zone) : ""));
-  const occurrences = possibleInstants(value, zone);
-  const preferred =
-    initial &&
-    occurrences.find((iso) => Date.parse(iso) === Math.floor(Date.parse(initial) / 1000) * 1000);
-  return (
-    <>
-      <label className="field">
-        {name === "next" ? "Next contact (" + zone + ", optional)" : "Attempt time (" + zone + ")"}
-        <input
-          type="datetime-local"
-          step={1}
-          name={name}
-          required={name === "happenedAt"}
-          defaultValue={value}
-          onChange={(e) => setValue(e.target.value)}
-        />
-      </label>
-      {occurrences.length > 1 && (
-        <label className="field">
-          {name === "next" ? "Which occurrence for next contact?" : "Which occurrence for attempt?"}
-          <select key={value} name={name + "Occurrence"} required defaultValue={preferred ?? ""}>
-            <option value="" disabled>
-              Choose the time offset
-            </option>
-            {occurrences.map((iso, i) => (
-              <option key={iso} value={iso}>
-                {i === 0 ? "First" : "Second"} ·{" "}
-                {new Date(iso).toLocaleTimeString("en-US", {
-                  timeZone: zone,
-                  timeZoneName: "shortOffset",
-                })}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
-    </>
-  );
-}
-
-function officeInstant(
-  form: FormData,
-  name: "next" | "happenedAt",
-  zone: string,
-  initial?: string,
-) {
-  const selected = field(form, name + "Occurrence");
-  const original =
-    initial &&
-    (!selected ||
-      Math.floor(Date.parse(initial) / 1000) === Math.floor(Date.parse(selected) / 1000))
-      ? initial
-      : selected;
-  return dueInstant(field(form, name), zone, original);
-}
 
 export function Intake({
   lead,
@@ -272,10 +206,11 @@ export function Convert({ lead, close, blocked }: Props) {
   const active = data?.rows.filter((client) => !client.archived) ?? [];
   return (
     <div className="space-y-3">
-      <h3>Convert to quote</h3>
+      <h3>Convert to project</h3>
       <p>
-        Check for an existing client first. This creates a quote for {lead.service} at{" "}
-        {lead.siteAddress}. The quote requires separate authorization before work begins.
+        Check for an existing client first. Create a project for {lead.service} at{" "}
+        {lead.siteAddress}. Direct jobs start in research immediately. Proposed work starts in
+        quote.
       </p>
       <form
         className="line items-end"
@@ -308,7 +243,7 @@ export function Convert({ lead, close, blocked }: Props) {
             : undefined)
         }
         parent={lead}
-        label="Create quote"
+        label="Create project"
         cancel={close}
         done={(result) => open(result.id)}
         input={(form) => {

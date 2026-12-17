@@ -104,13 +104,13 @@ and end-exclusive. Use exact USD cents pending currency approval.
   Exclude lost and converted leads from open reminders. Archive only terminal
   leads through a dedicated action. A general edit cannot set archive state.
 - **C.** A coordinator converts a qualified lead once, selecting or creating
-  the client and creating a linked project in quote. Retain original inquiry
+  the client and creating a linked project of the selected kind. Retain original inquiry
   details. Race two conversions. Expect one project and no orphan client.
   A counteroffer is a new proposal revision. Conversion alone is not a win.
 
 ## F05 · Projects, tasks and lifecycle
 
-- **A.** A coordinator may also open a quote project directly for a known
+- **A.** A coordinator may also create either project kind for a known
   client. Require an automatically allocated company number, active client, job name, service
   and site. Capture county, target date and estimates when known. Concurrent
   creates must never alias the same number. Initial assignments must succeed
@@ -122,9 +122,9 @@ and end-exclusive. Use exact USD cents pending currency approval.
   the job. Preserve the actor and time of each transition.
 - **C.** Start tasks open, permit in_progress and then done, or cancellation
   before completion. A coordinator directs work through these stages.
-  Direct creation reserves a project number only. Until B2 specifies how
-  direct jobs are released, they remain in quote. The F06 acceptance path
-  applies to proposal-origin jobs. No transition is available in E2.
+  A direct job starts active in research immediately, including from a lead.
+  It never requires a proposal, quote, separate authorization or release.
+  Only proposal-origin work starts in quote and follows F06.
 
   | Current stage | Permitted next step |
   | --- | --- |
@@ -256,7 +256,7 @@ and end-exclusive. Use exact USD cents pending currency approval.
   plausible zero. These are office-wide historical summaries for authorized
   roles, distinct from the active job queue.
 
-## F11 · Conditional internal survey records
+## F11 · Internal survey records
 
 - **A.** A coordinator tracks intake, subject parcel, deed and plat records,
   abutters, zoning, flood, subdivisions, control, easements, field preparation,
@@ -281,7 +281,7 @@ and end-exclusive. Use exact USD cents pending currency approval.
   limits. Missing limit gives unknown remaining area. Zero allowance has no
   defined usage ratio. Never substitute a jurisdictional rule or auto-certify.
 
-## F12 · Conditional support and training
+## F12 · Support and training
 
 - **A.** Report a bug, data issue, workflow question or feature request with
   module, priority, title, description and optional reproduction, expected and
@@ -291,5 +291,5 @@ and end-exclusive. Use exact USD cents pending currency approval.
 - **B.** Coordinator triage assigns an eligible owner. Move open to in_progress,
   resolved with explanation, then closed. Count open and in-progress once each.
   Link reviewed training guidance to the same workflow. Include F11 readiness
-  checks only if [E10](backlog.md) ships. Do not infer individual proficiency
+  checks from [E10](backlog.md). Do not infer individual proficiency
   from project completion.

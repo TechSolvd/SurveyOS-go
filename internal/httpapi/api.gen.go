@@ -15,6 +15,36 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for ProposalRevisionStatus.
+const (
+	Accepted   ProposalRevisionStatus = "accepted"
+	Draft      ProposalRevisionStatus = "draft"
+	Expired    ProposalRevisionStatus = "expired"
+	Rejected   ProposalRevisionStatus = "rejected"
+	Sent       ProposalRevisionStatus = "sent"
+	Superseded ProposalRevisionStatus = "superseded"
+)
+
+// Valid indicates whether the value is a known member of the ProposalRevisionStatus enum.
+func (e ProposalRevisionStatus) Valid() bool {
+	switch e {
+	case Accepted:
+		return true
+	case Draft:
+		return true
+	case Expired:
+		return true
+	case Rejected:
+		return true
+	case Sent:
+		return true
+	case Superseded:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for StorageCommandAction.
 const (
 	Create  StorageCommandAction = "create"
@@ -346,7 +376,48 @@ type ProjectDetail struct {
 	DocumentVersionCount *int         `json:"documentVersionCount,omitempty"`
 	History              []StageEvent `json:"history"`
 	Job                  Job          `json:"job"`
-	Tasks                []WorkTask   `json:"tasks"`
+
+	// Proposals Coordinator-only revision history in descending revision order
+	Proposals *[]ProposalRevision `json:"proposals,omitempty"`
+	Tasks     []WorkTask          `json:"tasks"`
+}
+
+// ProposalRevision defines model for ProposalRevision.
+type ProposalRevision struct {
+	CreatedAt         time.Time              `json:"createdAt"`
+	DecidedAt         *time.Time             `json:"decidedAt,omitempty"`
+	DecisionMaker     *string                `json:"decisionMaker,omitempty"`
+	EvidenceVersionId *openapi_types.UUID    `json:"evidenceVersionId,omitempty"`
+	Id                openapi_types.UUID     `json:"id"`
+	Number            string                 `json:"number"`
+	RecordedAt        *time.Time             `json:"recordedAt,omitempty"`
+	RecordedBy        *openapi_types.UUID    `json:"recordedBy,omitempty"`
+	Revision          int                    `json:"revision"`
+	SentAt            *time.Time             `json:"sentAt,omitempty"`
+	Status            ProposalRevisionStatus `json:"status"`
+	Terms             ProposalTerms          `json:"terms"`
+}
+
+// ProposalRevisionStatus defines model for ProposalRevision.Status.
+type ProposalRevisionStatus string
+
+// ProposalTerms defines model for ProposalTerms.
+type ProposalTerms struct {
+	Assumptions  *string `json:"assumptions,omitempty"`
+	Deliverables string  `json:"deliverables"`
+
+	// Deposit Nonnegative decimal amount up to the fee with at most two fractional digits
+	Deposit    string  `json:"deposit"`
+	Exclusions *string `json:"exclusions,omitempty"`
+
+	// Fee Nonnegative decimal amount with at most two fractional digits
+	Fee       string `json:"fee"`
+	Recipient string `json:"recipient"`
+	Scope     string `json:"scope"`
+	Timeline  string `json:"timeline"`
+
+	// ValidUntil Inclusive office-local date
+	ValidUntil openapi_types.Date `json:"validUntil"`
 }
 
 // RoleChange defines model for RoleChange.
@@ -435,11 +506,14 @@ type WorkInput struct {
 	ClientName            *string             `json:"clientName,omitempty"`
 	Company               *string             `json:"company,omitempty"`
 	County                *string             `json:"county,omitempty"`
+	DecidedAt             *time.Time          `json:"decidedAt,omitempty"`
+	DecisionMaker         *string             `json:"decisionMaker,omitempty"`
 	DueAt                 *time.Time          `json:"dueAt,omitempty"`
 	Email                 *string             `json:"email,omitempty"`
 	EstimatedFee          *string             `json:"estimatedFee,omitempty"`
 	EstimatedFieldMinutes *int                `json:"estimatedFieldMinutes,omitempty"`
 	EstimatedPoints       *int                `json:"estimatedPoints,omitempty"`
+	EvidenceVersionId     *openapi_types.UUID `json:"evidenceVersionId,omitempty"`
 	HappenedAt            *time.Time          `json:"happenedAt,omitempty"`
 	Kind                  *string             `json:"kind,omitempty"`
 	Name                  *string             `json:"name,omitempty"`
@@ -453,11 +527,14 @@ type WorkInput struct {
 	Priority              *string             `json:"priority,omitempty"`
 	Proposal              *bool               `json:"proposal,omitempty"`
 	ProspectName          *string             `json:"prospectName,omitempty"`
+	Reason                *string             `json:"reason,omitempty"`
 	Service               *string             `json:"service,omitempty"`
 	SiteAddress           *string             `json:"siteAddress,omitempty"`
 	Source                *string             `json:"source,omitempty"`
+	Stage                 *string             `json:"stage,omitempty"`
 	Status                *string             `json:"status,omitempty"`
 	TargetDate            *string             `json:"targetDate,omitempty"`
+	Terms                 *ProposalTerms      `json:"terms,omitempty"`
 	Title                 *string             `json:"title,omitempty"`
 }
 
@@ -687,7 +764,7 @@ type ServerInterface interface {
 	// ListLeads Coordinator follow-up queue and inquiry history
 	// (GET /api/v1/leads)
 	ListLeads(w http.ResponseWriter, r *http.Request, params ListLeadsParams)
-	// ConvertLead Convert one qualified lead to a quote project
+	// ConvertLead Convert one qualified lead to a proposal or active direct job
 	// (POST /api/v1/leads/{id}/conversion)
 	ConvertLead(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params ConvertLeadParams)
 	// Logout Revoke the current session
@@ -758,7 +835,7 @@ func (_ Unimplemented) ListLeads(w http.ResponseWriter, r *http.Request, params 
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// ConvertLead Convert one qualified lead to a quote project
+// ConvertLead Convert one qualified lead to a proposal or active direct job
 // (POST /api/v1/leads/{id}/conversion)
 func (_ Unimplemented) ConvertLead(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params ConvertLeadParams) {
 	w.WriteHeader(http.StatusNotImplemented)

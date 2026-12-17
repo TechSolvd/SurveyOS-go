@@ -55,7 +55,7 @@ and database clock. The office command in `internal/command` opens
 the transaction and supplies the conversion callback to Work. Work locks
 the selected client via Directory and locks the qualified lead. The command
 coordinates audited operations through the Work conversion interface. `internal/directory`
-owns all client and contact writes. Work creates the quote and records the
+owns all client and contact writes. Work creates the selected project kind and records the
 lead transition. Each step uses the caller's transaction. It creates no nested command receipts. The
 client, project and lead audit records share a request ID. A successful
 retry returns only the previously committed project reference.
@@ -72,8 +72,8 @@ retry returns only the previously committed project reference.
 | Time | Effort recorded against work | Work, Access |
 | Documents | Private file metadata, versions and availability | Work, Access |
 | Billing | Invoice records and balances | Work, Directory, Time |
-| Production (conditional F11) | Project research, records, field observations and production details | Work, Documents |
-| Support (conditional F12) | Issue reports and resolution | Access, Work |
+| Production (F11) | Project research, records, field observations and production details | Work, Documents |
+| Support (F12) | Issue reports and resolution | Access, Work |
 | Dashboard | Filtered read queries only | Scope and permitted projections from each owner |
 | Audit | Append and restricted inspection of events | Actor context supplied by caller |
 

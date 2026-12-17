@@ -303,8 +303,8 @@ Table tasks {
 Ref: tasks.(office_id, project_id) > projects.(office_id, id)
 Ref: tasks.(office_id, assignee_id) > memberships.(office_id, staff_id)
 
-// F06 (future). Revisions retain the same historical P- identifier after acceptance.
-Table proposals {
+// F06. Revisions retain the same historical P- identifier after acceptance.
+Table proposal_revisions {
   id uuid [pk]
   project_id uuid [not null, ref: > projects.id]
   proposal_number text [not null]
@@ -323,14 +323,14 @@ Table proposals {
   decided_at timestamptz
   decision_id uuid [unique]
   recorded_by uuid [ref: > staff.id]
-  decision_by text
-  evidence_version_id uuid [ref: > document_versions.id]
-  version bigint [not null, default: 1]
+  decision_maker text
+  recorded_at timestamptz
+  created_at timestamptz [not null]
   indexes {
     (project_id, revision) [unique]
   }
 }
-Ref: proposals.(project_id, proposal_number) > project_identifiers.(project_id, job_number)
+Ref: proposal_revisions.(project_id, proposal_number) > project_identifiers.(project_id, job_number)
 
 // F07
 Table schedule_events {
@@ -478,7 +478,11 @@ Table document_evidence {
   version_id uuid [not null, ref: > document_versions.id]
   category text [not null]
   available boolean [not null]
+  indexes {
+    (project_id, decision_id) [unique]
+  }
 }
+Ref: proposal_revisions.(project_id, decision_id) > document_evidence.(project_id, decision_id)
 
 // F10
 Table invoices {
@@ -517,7 +521,7 @@ Table payments {
   }
 }
 
-// F11 and F12 are conditional late employee scope. See database.md.
+// F11 and F12 are employee scope. See database.md.
 // All production records are edited under the project version.
 Table research_items {
   id uuid [pk]

@@ -107,7 +107,7 @@ BEGIN
                    JOIN followups f ON f.lead_id=l.id
                    WHERE l.id=inquiry AND l.archived_at IS NOT NULL AND l.original_inquiry=intake
                      AND l.next_followup_at IS NULL AND f.next_followup_at IS NOT NULL
-                     AND p.stage='quote') THEN
+                     AND p.stage='research') THEN
         RAISE EXCEPTION 'Conversion history lost';
     END IF;
 END $$;

@@ -79,6 +79,7 @@ type StageEvent struct {
 	OccurredAt time.Time `json:"occurredAt"`
 }
 type Detail struct {
+	Proposals            []Proposal   `json:"proposals,omitempty"`
 	DocumentVersionCount int          `json:"documentVersionCount"`
 	Job                  Job          `json:"job"`
 	Assignments          []Assigned   `json:"assignments"`

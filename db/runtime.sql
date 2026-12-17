@@ -23,7 +23,7 @@ GRANT UPDATE (owner_id,prospect_name,company,email,phone,service,site_address,co
               estimated_fee,next_followup_at,notes,status,archived_at,version) ON leads TO :"runtime";
 GRANT UPDATE (name,kind,billing_address,archived_at,version) ON clients TO :"runtime";
 GRANT UPDATE (name,email,phone,is_primary,retired_at) ON contacts TO :"runtime";
-GRANT UPDATE (version) ON projects TO :"runtime";
+GRANT UPDATE (version,stage,stage_entered_at) ON projects TO :"runtime";
 GRANT UPDATE (title,assignee_id,due_at,status,version) ON tasks TO :"runtime";
 GRANT UPDATE (viewed_at) ON recent_projects TO :"runtime";
 GRANT DELETE ON project_assignments, recent_projects TO :"runtime";
@@ -39,4 +39,10 @@ GRANT DELETE ON document_uploads TO :"runtime";
 GRANT UPDATE(last_number) ON documents TO :"runtime";
 GRANT INSERT(document_id,number,filename,mime,backend_id,object_key,sha256,size,created_by) ON document_versions TO :"runtime";
 GRANT UPDATE(backend_id,retired_at,check_after,check_lease,integrity) ON document_versions TO :"runtime";
+GRANT SELECT ON proposal_revisions, document_evidence TO :"runtime";
+GRANT INSERT(project_id,proposal_number,revision,recipient,scope,deliverables,timeline,fee,deposit,
+             valid_until,assumptions,exclusions) ON proposal_revisions TO :"runtime";
+GRANT INSERT(decision_id,project_id,document_id,version_id) ON document_evidence TO :"runtime";
+GRANT UPDATE(status,sent_at,decision_id,decision_maker,decided_at,recorded_by,recorded_at) ON proposal_revisions TO :"runtime";
+GRANT EXECUTE ON FUNCTION accept_proposal_number(uuid,bigint) TO :"runtime";
 COMMIT;

@@ -148,7 +148,7 @@ test("a coordinator records an inquiry, qualifies it and converts with a new cli
   await page.getByLabel("Job name").fill("Survey Lot A");
   await page.getByLabel("Number format").selectOption("proposal");
   await fit();
-  await button("Create quote").press("Enter");
+  await button("Create project").press("Enter");
   await expect(page.getByRole("heading", { name: "Survey Lot A" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Private documents · 0 versions" })).toBeVisible();
   await page.getByRole("button", { name: /Back to results/ }).click();

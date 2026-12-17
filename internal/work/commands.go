@@ -7,6 +7,7 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"errors"
+	"time"
 
 	"github.com/TechSolvd/SurveyOS-go/internal/access"
 	"github.com/TechSolvd/SurveyOS-go/internal/access/postgres"
@@ -15,11 +16,12 @@ import (
 
 type writer struct {
 	Command
-	convert     ConvertLead
-	tx          pgx.Tx
-	actor       string
-	coordinator bool
-	facts       map[string]any
+	convert      ConvertLead
+	tx           pgx.Tx
+	actor        string
+	coordinator  bool
+	facts        map[string]any
+	decisionTime *time.Time
 }
 
 // Apply validates and runs one authorized office mutation on the caller's
@@ -134,7 +136,8 @@ func (w *writer) execute(ctx context.Context, hash, digest [32]byte) (Result, er
 	// On replay, recheck project and employee task scope before disclosing
 	// the original result. Replaying never reapplies the old precondition.
 	switch w.Action {
-	case "project.view", "project.assign", "task.create", "task.edit", "task.status":
+	case "project.view", "project.assign", "task.create", "task.edit", "task.status",
+		"project.stage", "proposal.draft", "proposal.send", "proposal.decide":
 		if replay {
 			_, err = w.lockProject(ctx, true)
 			return r, err
@@ -193,16 +196,16 @@ func (w *writer) audit(ctx context.Context, kind string, r Result) error {
 		return err
 	}
 	var event string
-	err = w.tx.QueryRow(ctx, `INSERT INTO audit_events(request_id,actor_id,office_id,action,target_kind,target_id,target_version,outcome,change_facts)
-		VALUES($1,$2,$3,$4,$5,$6,$7,'success',$8) RETURNING id::text`,
-		w.RequestID, w.actor, w.OfficeID, w.Action, kind, r.ID, r.Version, facts).Scan(&event)
+	err = w.tx.QueryRow(ctx, `INSERT INTO audit_events(request_id,actor_id,office_id,action,target_kind,target_id,target_version,outcome,change_facts,occurred_at)
+        VALUES($1,$2,$3,$4,$5,$6,$7,'success',$8,COALESCE($9::timestamptz,statement_timestamp())) RETURNING id::text`,
+		w.RequestID, w.actor, w.OfficeID, w.Action, kind, r.ID, r.Version, facts, w.decisionTime).Scan(&event)
 	if err != nil {
 		return err
 	}
 	if kind == "project" && w.Action != "project.view" {
-		tag, err := w.tx.Exec(ctx, `INSERT INTO project_history(project_id,version,event_id,stage,held,archived)
-			SELECT id,version,$3,stage,held_at IS NOT NULL,archived_at IS NOT NULL
-			FROM projects WHERE id=$1 AND version=$2`, r.ID, r.Version, event)
+		tag, err := w.tx.Exec(ctx, `INSERT INTO project_history(project_id,version,event_id,stage,held,archived,reason)
+            SELECT id,version,$3,stage,held_at IS NOT NULL,archived_at IS NOT NULL,NULLIF($4,'')
+			FROM projects WHERE id=$1 AND version=$2`, r.ID, r.Version, event, w.Input.Reason)
 		if err != nil {
 			return err
 		}

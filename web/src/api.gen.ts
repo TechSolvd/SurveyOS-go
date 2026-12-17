@@ -204,6 +204,50 @@ export interface AuditEvent {
   occurredAt: string;
 }
 
+export interface ProposalTerms {
+  recipient: string;
+  scope: string;
+  deliverables: string;
+  timeline: string;
+  /** Nonnegative decimal amount with at most two fractional digits */
+  fee: string;
+  /** Nonnegative decimal amount up to the fee with at most two fractional digits */
+  deposit: string;
+  /** Inclusive office-local date */
+  validUntil: string;
+  assumptions?: string;
+  exclusions?: string;
+}
+
+export type ProposalRevisionStatus =
+  (typeof ProposalRevisionStatus)[keyof typeof ProposalRevisionStatus];
+
+export const ProposalRevisionStatus = {
+  draft: "draft",
+  sent: "sent",
+  superseded: "superseded",
+  accepted: "accepted",
+  rejected: "rejected",
+  expired: "expired",
+} as const;
+
+export interface ProposalRevision {
+  id: string;
+  /** @pattern ^P-[0-9]{6}$ */
+  number: string;
+  /** @minimum 1 */
+  revision: number;
+  status: ProposalRevisionStatus;
+  terms: ProposalTerms;
+  createdAt: string;
+  sentAt?: string;
+  decisionMaker?: string;
+  decidedAt?: string;
+  evidenceVersionId?: string;
+  recordedBy?: string;
+  recordedAt?: string;
+}
+
 export interface Assigned {
   staffId: string;
   displayName: string;
@@ -224,6 +268,8 @@ export interface StageEvent {
 }
 
 export interface ProjectDetail {
+  /** Coordinator-only revision history in descending revision order */
+  proposals?: ProposalRevision[];
   documentVersionCount?: number;
   job: Job;
   assignments: Assigned[];
@@ -267,6 +313,12 @@ export interface Assignment {
 }
 
 export interface WorkInput {
+  terms?: ProposalTerms;
+  decisionMaker?: string;
+  decidedAt?: string;
+  evidenceVersionId?: string;
+  stage?: string;
+  reason?: string;
   prospectName?: string;
   company?: string;
   source?: string;
@@ -1577,7 +1629,7 @@ export const getConvertLeadUrl = (id: string, params: ConvertLeadParams) => {
 };
 
 /**
- * @summary Convert one qualified lead to a quote project
+ * @summary Convert one qualified lead to a proposal or active direct job
  */
 export const convertLead = async (
   id: string,
@@ -1631,7 +1683,12 @@ export const getRunCommandUrl = (officeId: string, action: string) => {
  * Browser sends the configured Origin. Use the parent version for all
  * changes except client.create, lead.create, project.create and project.view.
  * Return the original aggregate reference on a matching 24-hour retry.
- * See docs/technical.md for the action-specific field allowlists.
+ * A direct job starts in research. A proposal starts in quote with an
+ * optional initial draft in input.terms. Use the project id and version
+ * for proposal.draft (terms) and project.stage (stage, optional reason
+ * and outcome). Also supply the revision childId for proposal.send
+ * (empty input) and proposal.decide (outcome, decisionMaker, decidedAt
+ * and evidenceVersionId). See docs/technical.md for the full allowlists.
  * @summary Execute one authorized directory, lead or project command
  */
 export const runCommand = async (

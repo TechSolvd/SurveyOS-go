@@ -11,15 +11,21 @@ import (
 func (w *writer) createProject(ctx context.Context, leadID string) (Result, error) {
 	in := w.Input
 	var r Result
+	var stage string
 	err := w.tx.QueryRow(ctx, `INSERT INTO projects
 		(office_id,client_id,job_number,name,service,site_address,county,target_date,estimated_field_minutes,estimated_points,lead_id)
 		VALUES($1,$2,allocate_job_number($3),$4,$5,$6,NULLIF($7,''),NULLIF($8,'')::date,$9,$10,NULLIF($11,'')::uuid)
-		RETURNING id::text,version`, w.OfficeID, in.ClientID, in.Proposal, in.Name, in.Service,
-		in.SiteAddress, in.County, in.TargetDate, in.EstimatedFieldMinutes, in.EstimatedPoints, leadID).Scan(&r.ID, &r.Version)
+		RETURNING id::text,version,stage`, w.OfficeID, in.ClientID, in.Proposal, in.Name, in.Service,
+		in.SiteAddress, in.County, in.TargetDate, in.EstimatedFieldMinutes, in.EstimatedPoints, leadID).Scan(&r.ID, &r.Version, &stage)
 	if err != nil {
 		return Result{}, err
 	}
-	w.facts["stage"] = "quote"
+	w.facts["stage"] = stage
+	if in.Terms != nil {
+		if err = w.draftProposal(ctx, r.ID); err != nil {
+			return Result{}, err
+		}
+	}
 	return r, w.addDuties(ctx, r.ID)
 }
 
@@ -66,6 +72,14 @@ func (w *writer) changeProject(ctx context.Context) (Result, error) {
 		_, err = w.tx.Exec(ctx, `INSERT INTO recent_projects(office_id,staff_id,project_id) VALUES($1,$2,$3)
 			ON CONFLICT (staff_id,project_id) DO UPDATE SET viewed_at=EXCLUDED.viewed_at`, w.OfficeID, w.actor, w.ID)
 		return Result{ID: w.ID, Version: version}, err
+	case "project.stage":
+		err = w.transition(ctx)
+	case "proposal.draft":
+		err = w.draftProposal(ctx, w.ID)
+	case "proposal.send":
+		err = w.sendProposal(ctx)
+	case "proposal.decide":
+		err = w.decideProposal(ctx)
 	case "project.assign":
 		err = w.replaceDuties(ctx)
 	default:

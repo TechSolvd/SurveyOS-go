@@ -9,6 +9,8 @@ import {
   type Assigned,
 } from "../api.gen";
 import { Editor, duties, field, timestamp, useRead, useOffice, useWrite } from "./shared";
+import { ProposalPanel, TermsFields, readTerms } from "./Proposals";
+import { StageChange } from "./StageChange";
 import { Documents } from "../documents/Documents";
 import { dueInstant, localInput } from "./time";
 
@@ -65,6 +67,8 @@ export function Setup({
   cancel: () => void;
 }) {
   const { office, open } = useOffice();
+  const [proposal, setProposal] = useState(false);
+  const [initial, setInitial] = useState(false);
   const { data, notice } = useRead<Worker[]>(["workers"], (init) =>
     listWorkers({ officeId: office.id }, init),
   );
@@ -100,7 +104,8 @@ export function Setup({
         name: field(form, "name"),
         service: field(form, "service"),
         siteAddress: field(form, "siteAddress"),
-        proposal: field(form, "number") === "proposal",
+        proposal,
+        terms: proposal && initial ? readTerms(form) : undefined,
         county: field(form, "county") || undefined,
         targetDate: field(form, "targetDate") || undefined,
         estimatedFieldMinutes: optionalNumber(form, "minutes"),
@@ -109,9 +114,9 @@ export function Setup({
       })}
     >
       <h3>New project</h3>
-      <p>The system assigns the next job number. Both types start in quote.</p>
+      <p>Direct jobs start in research immediately. Proposed work starts in quote.</p>
       <div className="fields">
-        <JobFields />
+        <JobFields onChange={setProposal} />
         <label className="field">
           Service
           <input required name="service" />
@@ -137,6 +142,19 @@ export function Setup({
           <input type="number" min="0" name="points" />
         </label>
       </div>
+      {proposal && (
+        <>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={initial}
+              onChange={(event) => setInitial(event.target.checked)}
+            />
+            Include initial proposal draft
+          </label>
+          {initial && <TermsFields />}
+        </>
+      )}
       <DutyPicker workers={data} />
     </Editor>
   );
@@ -204,7 +222,7 @@ function TaskRow({ task, project }: { task: WorkTask; project: ProjectDetail }) 
   const { send, locked, feedback } = useWrite(() => edit(false));
   const name = project.assignments.find((a) => a.staffId === task.assigneeId)?.displayName;
   const own = !!employee.staffId && task.assigneeId === employee.staffId;
-  const active = task.status === "open" || task.status === "in_progress";
+  const active = editable(project.job) && (task.status === "open" || task.status === "in_progress");
   const change = (status: string) =>
     send(
       "task.status",
@@ -256,6 +274,10 @@ function TaskRow({ task, project }: { task: WorkTask; project: ProjectDetail }) 
       {feedback}
     </li>
   );
+}
+
+function editable(job: Job) {
+  return !job.held && job.stage !== "complete" && job.stage !== "cancelled";
 }
 
 function Summary({ job }: { job: Job }) {
@@ -313,6 +335,12 @@ export function Project({ id, back }: { id: string; back: () => void }) {
       {data && (
         <>
           <Summary job={data.job} />
+          {office.coordinator && (
+            <>
+              <ProposalPanel project={data} />
+              {editable(data.job) && <StageChange job={data.job} />}
+            </>
+          )}
           <Documents
             versionCount={data.documentVersionCount}
             office={office}
@@ -327,6 +355,7 @@ export function Project({ id, back }: { id: string; back: () => void }) {
                 "Unassigned"}
             </p>
             {office.coordinator &&
+              editable(data.job) &&
               (editor === "assign" ? (
                 <Setup project={data} cancel={() => set("")} />
               ) : (
@@ -339,6 +368,7 @@ export function Project({ id, back }: { id: string; back: () => void }) {
             <h2>Tasks · {data.job.openTasks} open</h2>
             <p>Times in {office.timeZone ?? "America/New_York"}</p>
             {office.coordinator &&
+              editable(data.job) &&
               (editor === "task" ? (
                 <TaskEditor project={data} close={() => set("")} />
               ) : (
@@ -370,12 +400,17 @@ export function Project({ id, back }: { id: string; back: () => void }) {
   );
 }
 
-export function JobFields() {
+export function JobFields({ onChange }: { onChange?: (proposal: boolean) => void }) {
   return (
     <>
       <label className="field">
         Number format
-        <select name="number" required defaultValue="">
+        <select
+          name="number"
+          required
+          defaultValue=""
+          onChange={(event) => onChange?.(event.target.value === "proposal")}
+        >
           <option value="" disabled>
             Choose a type
           </option>

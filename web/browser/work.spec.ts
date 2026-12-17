@@ -63,7 +63,7 @@ test("a coordinator creates a project, assigns a task and returns to the directo
           siteAddress: "Test Lane",
           clientName: "Fixture Company",
           service: "Boundary",
-          stage: "quote",
+          stage: "research",
           createdAt: now,
           stageEnteredAt: now,
           version: 1 + tasks.length,
@@ -71,7 +71,7 @@ test("a coordinator creates a project, assigns a task and returns to the directo
           openTasks: tasks.length,
         },
         tasks,
-        history: [{ stage: "quote", occurredAt: now }],
+        history: [{ stage: "research", occurredAt: now }],
         assignments: [{ ...worker, duty: "crew" }],
       });
     }
@@ -113,6 +113,8 @@ test("a coordinator creates a project, assigns a task and returns to the directo
   await page.getByLabel("crew").check();
   await fit();
   await button("Create project").press("Enter");
+  await expect(page.getByText("260001 · research")).toBeVisible();
+  await expect(button("Draft proposal")).toHaveCount(0);
   await button("Add task").click();
   await page.getByLabel("Task title").fill("Check survey");
   await page.getByLabel("Assigned employee").selectOption(staffId);

@@ -32,6 +32,45 @@ approved scope.
   approval of new ones. Merging a PR does not approve an unresolved
   business or architectural decision.
 
+## Issue-driven delivery
+
+- Every PR must fully satisfy the acceptance criteria of at least one
+  existing, authorized GitHub issue and close it on merge. Never create
+  an artificial issue to justify a PR.
+- Accumulate independently reviewed commits on the assigned branch until
+  the complete issue scope is satisfied. Resolve review findings and
+  validation failures on that same branch. Do not open PRs, including
+  drafts, for partial work, intermediate research or branch synchronization.
+- Consolidate related completed issues in one PR when practical. In the
+  PR description use a GitHub closing keyword for each completed issue,
+  such as `Closes #<number>`. Include the actual issue number and link
+  acceptance evidence. Leave unfinished issues open.
+- Update GitHub issues and Project progress as work proceeds without
+  waiting for maintainer prompts. Continue independent, authorized work
+  while a PR awaits review or merge.
+
+## Employee application delivery
+
+- Execute the [employee roadmap](docs/backlog.md) through E12, including
+  E10 and E11. Follow maintainer requirements and approved architecture.
+  Inspect the [original PHP workflows](docs/legacy.md) when behavior needs
+  clarification. Reconcile stale decisions, specifications and tests against
+  established requirements. Never invent business restrictions or approvals.
+- Direct jobs start active in research, including jobs created from leads.
+  No proposal, quote, separate authorization or release step applies. Use
+  the shared annual sequence in ADR 0008. Acceptance converts P-YY#### to
+  YY#### on the same project, preserving its digits and both identifiers.
+- Coordinate Codex_PM, specialists, Claude and CodeRabbit directly within
+  the host resource budget. Keep GitHub issues, milestones and the project
+  board synchronized. Preserve security, existing functionality and
+  independent tests. Record genuinely new consequential questions and
+  consolidate them into one maintainer conversation. Continue unaffected work.
+- Deliver tested functionality in signed commits and ready-for-review PRs.
+  The maintainer authorizes pushing employee roadmap branches and opening
+  those PRs. Never submit planning-only or decision-only PRs. Leave merges
+  to the maintainer. Continue independent work during review, reconcile
+  merges and proceed downstream without waiting for milestone permission.
+
 ## Agent Responsibilities
 
 ### Codex
@@ -255,9 +294,10 @@ Before reporting any engineering task complete:
 2. Run all applicable deterministic gates, signature checks and required
    independent reviews on the integrated revision. Investigate unverified
    findings, fix confirmed defects and repeat affected checks and reviews.
-3. Push signed Conventional Commits only when authorized. Update the existing
-   PR with the reviewed revision, evidence and remaining limitations. Apply
-   [decision management](#decision-management) to the PR and its description.
+3. Follow [issue-driven delivery](#issue-driven-delivery) and
+   [decision management](#decision-management). Push signed Conventional
+   Commits only when authorized. Open or update the implementation PR with
+   the reviewed revision, closing keywords, evidence and remaining limitations.
 4. After the final push, fetch again. Confirm current `origin/main` is an
    ancestor of the PR head, the remote head matches the verified commit,
    GitHub reports no conflicts, and all required checks and reviews pass.
@@ -271,8 +311,8 @@ Before reporting any engineering task complete:
 
 1. When a PR is ready, hand its URL, affected issues and verification evidence
    to the project manager. Include follow-up fixes even when their milestone
-   already has a merged feature PR. Use references that preserve manual
-   acceptance review before issue closure.
+   already has a merged feature PR. Verify that GitHub links the intended
+   completed issues for automatic closure on merge.
 2. On observing a merge into `main`, start reconciliation immediately.
    At the start of each project-management or engineering session, check for
    missed merges and outstanding verification, including work merged while
@@ -282,10 +322,12 @@ Before reporting any engineering task complete:
    results and the post-merge Verify run against each issue's criteria.
    If relying on a later passing run, establish ancestry and check that the
    relevant scenarios ran. Record earlier failures and their disposition.
-   Keep unverified items open with the missing evidence or regression linked.
+   If automatic closure was premature, reopen the affected issue and link
+   the missing evidence or regression. Keep unverified work out of Done.
 4. Update the [SurveyOS Project](https://github.com/orgs/TechSolvd/projects/1),
    issue checklists, milestones and roadmap. Link the merged PR, revision
-   and verification run. Close only satisfied issues as completed. Close a
+   and verification run. Confirm automatic closures and reconcile any
+   missed closures against the verified acceptance criteria. Close a
    milestone once all required work is verified. Preserve historical links
    and check individual issue states when counters disagree.
 5. Recheck downstream dependencies and decision approvals before marking
@@ -298,8 +340,8 @@ Before reporting any engineering task complete:
    check active branches and PRs before starting another change. Apply
    [decision management](#decision-management) when a decision affects
    readiness. Continue independent work while awaiting a conversational
-   answer. Continue until a verified implementation PR needs maintainer
-   review or no authorized work can proceed.
+   answer. Continue until no authorized work can proceed, including
+   while PRs await human merge.
 
 ## Definition of Done
 

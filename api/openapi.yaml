@@ -403,7 +403,7 @@ paths:
   /api/v1/leads/{id}/conversion:
     post:
       operationId: convertLead
-      summary: Convert one qualified lead to a quote project
+      summary: Convert one qualified lead to a proposal or active direct job
       parameters:
         - name: id
           in: path
@@ -462,7 +462,12 @@ paths:
         Browser sends the configured Origin. Use the parent version for all
         changes except client.create, lead.create, project.create and project.view.
         Return the original aggregate reference on a matching 24-hour retry.
-        See docs/technical.md for the action-specific field allowlists.
+        A direct job starts in research. A proposal starts in quote with an
+        optional initial draft in input.terms. Use the project id and version
+        for proposal.draft (terms) and project.stage (stage, optional reason
+        and outcome). Also supply the revision childId for proposal.send
+        (empty input) and proposal.decide (outcome, decisionMaker, decidedAt
+        and evidenceVersionId). See docs/technical.md for the full allowlists.
       parameters:
         - name: officeId
           in: path
@@ -475,7 +480,7 @@ paths:
           required: true
           schema:
             type: string
-            pattern: '^(lead[.](create|edit|followup|status|archive|convert)|client[.](create|edit|archive)|contact[.](create|edit|primary|retire)|project[.](create|assign|view)|task[.](create|edit|status))$'
+            pattern: '^(lead[.](create|edit|followup|status|archive|convert)|client[.](create|edit|archive)|contact[.](create|edit|primary|retire)|project[.](create|assign|view|stage)|proposal[.](draft|send|decide)|task[.](create|edit|status))$'
         - name: If-Match
           in: header
           schema:
@@ -832,11 +837,47 @@ components:
         estimatedPoints:
           type: integer
           minimum: 0
+    ProposalTerms:
+      type: object
+      additionalProperties: false
+      required: [recipient, scope, deliverables, timeline, fee, deposit, validUntil]
+      properties:
+        recipient: {type: string}
+        scope: {type: string}
+        deliverables: {type: string}
+        timeline: {type: string}
+        fee: {type: string, description: Nonnegative decimal amount with at most two fractional digits}
+        deposit: {type: string, description: Nonnegative decimal amount up to the fee with at most two fractional digits}
+        validUntil: {type: string, format: date, description: Inclusive office-local date}
+        assumptions: {type: string}
+        exclusions: {type: string}
+    ProposalRevision:
+      type: object
+      additionalProperties: false
+      required: [id, number, revision, status, terms, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        number: {type: string, pattern: '^P-[0-9]{6}$'}
+        revision: {type: integer, minimum: 1}
+        status: {type: string, enum: [draft, sent, superseded, accepted, rejected, expired]}
+        terms: {$ref: '#/components/schemas/ProposalTerms'}
+        createdAt: {type: string, format: date-time}
+        sentAt: {type: string, format: date-time}
+        decisionMaker: {type: string}
+        decidedAt: {type: string, format: date-time}
+        evidenceVersionId: {type: string, format: uuid}
+        recordedBy: {type: string, format: uuid}
+        recordedAt: {type: string, format: date-time}
     ProjectDetail:
       type: object
       additionalProperties: false
       required: [job, assignments, tasks, history]
       properties:
+        proposals:
+          type: array
+          description: Coordinator-only revision history in descending revision order
+          items:
+            $ref: '#/components/schemas/ProposalRevision'
         documentVersionCount: {type: integer}
         job:
           $ref: '#/components/schemas/Job'
@@ -1152,6 +1193,13 @@ components:
       type: object
       additionalProperties: false
       properties:
+        terms:
+          $ref: '#/components/schemas/ProposalTerms'
+        decisionMaker: {type: string}
+        decidedAt: {type: string, format: date-time}
+        evidenceVersionId: {type: string, format: uuid}
+        stage: {type: string}
+        reason: {type: string}
         prospectName:
           type: string
         company:

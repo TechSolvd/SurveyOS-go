@@ -1,24 +1,15 @@
-# B2 · Proposal decisions and release to research
+# B2 · Direct jobs and proposal conversion
 
-**Unresolved.** This document preserves the earlier proposal. Its merge
-did not approve B2. Follow [decision management](../AGENTS.md#decision-management)
-and record the maintainer’s conversational decision in the
-[decision register](decisions.md) with the applicable E5 implementation.
+The maintainer clarified the two creation paths on 2026-12-16. The same
+choice applies when converting a qualified lead or creating work for a client.
 
-## Choices for the maintainer
-
-| Question | Recommended Phase 1 rule | Consequence |
-| --- | --- | --- |
-| Which jobs can enter research? | Only a proposal-origin quote with recorded acceptance of its current sent revision. Allow no direct-job exception. | A direct job keeps its number and stays in quote. If direct work must proceed, specify who can release it and what evidence is required before approving an exception. |
-| Who may record a decision? | A coordinator with current access to the owning office and project records the named external client representative’s decision. Require evidence of the representative’s authority in the attached record. | Staff identity and external decision maker remain separate. If authority is unclear, leave the offer undecided. |
-| When does an offer expire? | Use the owning office’s calendar. Both the external decision and its recording must precede the start of the day after the validity date. | A delayed expiry job cannot extend validity. An earlier decision date cannot rescue a late entry. |
-| Who can cancel? | The authorized coordinator applies the existing B3 project cancellation rules. Supersede open offers on cancellation. Preserve accepted terms and evidence. | Reject cancellation from delivery onward or with open tasks or visits. A client rejection alone leaves the job in quote. |
-
-The proposed authority check extends F06.B. The coordinator would review
-the evidence for authority to act for this client before recording either
-outcome. The system would check the recorder’s grant and the evidence version.
-It would make no automated determination of the signer’s authority.
-If approved, add this staff responsibility to F06.B.
+- A direct job receives YY#### and starts active in research immediately.
+  No proposal, quote stage, separate authorization or release is required.
+- Proposal work receives P-YY#### and starts in quote. Apply F06 to the
+  current sent revision. Acceptance retains the digits, project identity
+  and history. Both paths use the same annual allocation ledger.
+- A coordinator records the external decision with the evidence specified
+  in F06. Rejection leaves the job in quote. Apply B3 to cancellation.
 
 For a new decision, use database time sampled after obtaining the project
 and evidence locks and rechecking access. Use the same instant for expiry
@@ -29,7 +20,7 @@ The coordinator records an external decision. Phase 1 sends no email,
 publishes no document and creates no portal account, invoice or payment.
 Explicit client sharing and online assent stay in Phase 2.
 
-## Proposed acceptance examples
+## Acceptance examples
 
 ### [#14 · Draft and issue revisions](https://github.com/TechSolvd/SurveyOS-go/issues/14)
 
@@ -67,4 +58,3 @@ Explicit client sharing and online assent stay in Phase 2.
 Use [F05–F06](functional.md), [proposal data rules](database.md#f06--proposal-revisions),
 [office grants and command replay](technical.md), [A3](adr/0004-consistency.md),
 [A4](adr/0005-documents.md) and [B1](adr/0008-numbering.md).
-The examples guide independent acceptance design if B2 is approved.

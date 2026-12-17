@@ -56,6 +56,7 @@ test-integration: check-db
         psql -X -v ON_ERROR_STOP=1 -U postgres -d surveyos -f tests/leads.sql
         psql -X -v ON_ERROR_STOP=1 -U postgres -d surveyos -f lead-contract.sql
         psql -X -v ON_ERROR_STOP=1 -U postgres -d surveyos -f tests/access.sql
+        psql -X -v ON_ERROR_STOP=1 -U postgres -d surveyos -f release.sql
         ./employee.test -test.v -test.timeout=90s
         ./access.test -test.v -test.timeout=90s
         ./work.test -test.v -test.timeout=90s
