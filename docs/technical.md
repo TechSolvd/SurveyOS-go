@@ -197,7 +197,11 @@ visit to planned. Releasing a crew assignment can leave a visit unstaffed.
 
 Time requires current employee assignment even for a coordinator. Record
 only one's own actual intervals at minute precision. Check active overlaps
-across offices. Corrections void and replace atomically. The project returns
+across offices. Corrections void and replace atomically. A hold or terminal
+stage blocks new time and point updates. Currently assigned employees may
+still correct or void their own active entries with a reason. Both commands
+require a current project version. Archive blocks both until restoration.
+The project returns
 personal timeEntries and scoped effort totals. The dashboard returns
 personalEffort for current assignments. Billing can request only
 billableMinutes and billableFieldMinutes via `GET /billable-effort` with

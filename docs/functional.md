@@ -214,6 +214,9 @@ and end-exclusive. Use exact USD cents for these scenarios and production invoic
 - **B.** Correct one's own entry by reasoned void and linked replacement in
   one transaction while authorized. A duplicate correction cannot take effect
   twice. Preserve both versions. Changing billability alone cannot void effort.
+  Repeat correction and void on held, completed and cancelled work. Keep
+  new entries blocked in each case. Deny both edits after archival or
+  loss of assignment.
 - **C.** With 60 billable field minutes, 30 nonbillable field minutes, 20
   billable travel minutes and 15 void field minutes, expect 110 worked, 80
   billable, 90 actual field, 60 billable field and 20 travel minutes. Group
