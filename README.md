@@ -77,6 +77,13 @@ just init          # enable local hooks, build, ensure volumes, print versions
 just auth-status   # check existing logins
 ```
 
+The development image runs `sfw --version` before the first protected install.
+The pinned wrapper hides the cause of cold release discovery failures.
+The image logs the stage without printing download URLs and allows up to
+three attempts for discovery failures, transient HTTP download errors and
+timeouts. Integrity failures stop the build immediately. Package commands
+run once through Socket Firewall.
+
 Run only the missing sign-ins. Follow each CLI's browser or device instructions
 in your own terminal. Never paste login codes or tokens into agent prompts.
 

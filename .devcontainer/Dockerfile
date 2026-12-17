@@ -45,8 +45,10 @@ RUN curl -fsSL https://mise.run -o /tmp/mise-install \
     && MISE_VERSION="${MISE_VERSION}" sh /tmp/mise-install \
     && rm /tmp/mise-install
 
+COPY dev/bootstrap-sfw.sh /tmp/bootstrap-sfw.sh
 # The global Node runs agent tools. The project selects its application runtime.
 RUN mise use --global node@26.14 just@1.59.0 uv@0.13.15 npm:sfw@2.0.6 \
+    && mise exec -- bash /tmp/bootstrap-sfw.sh \
     && mise exec -- sfw npm install --global --prefix "$HOME/.local" \
         @openai/codex@0.177.4 @anthropic-ai/claude-code@2.1.346 \
     && mise reshim
