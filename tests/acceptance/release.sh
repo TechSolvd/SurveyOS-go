@@ -29,10 +29,17 @@
 # client shapes are rejected, and only different actions are checked as
 # non-interchangeable.
 #
-# Not covered here: the proposal_revisions table, accept_proposal_number (which
-# requires an accepted, evidenced revision) and the proposal.* commands, nor the
-# service-level acceptance transaction that moves the job from quote to research.
-# See the completion report.
+# F06 proposal contract at the data layer (proposal_revisions, document_evidence
+# and accept_proposal_number): term validation, sent terms frozen, atomic
+# supersession with one open offer, rejection and expiry permitting a new draft,
+# acceptance needing five complete decision facts and ready same-job proposal
+# evidence, an accepted revision immutable and irreplaceable with its evidence
+# protected from retirement, and acceptance retaining the digits.
+#
+# Not covered here: the proposal.* commands, the office-local expiry and
+# future-decision rules, the true concurrent race, and the service-level
+# acceptance transaction that moves the job from quote to research. See the
+# completion report.
 #
 # Two modes:
 #   release.sh --emit-sql   Print the transactional PostgreSQL cases, and nothing
@@ -479,6 +486,396 @@ BEGIN
 END
 $t$;
 
+-- F06 proposal contract (migration 00010 and the document evidence links of
+-- migration 00007): sent terms, supersession, rejection, acceptance, and the
+-- evidence constraints. Expiry in office-local calendar days and the race
+-- itself are service-level; the data layer is asserted through the states that
+-- make the outcomes unambiguous.
+CREATE FUNCTION pg_temp.g(n integer) RETURNS uuid LANGUAGE sql IMMUTABLE AS $fn$
+SELECT ('e5000000-0000-4000-8000-00000000600' || n)::uuid
+$fn$;
+
+CREATE FUNCTION pg_temp.rev_sql(project uuid, rev integer, fee text DEFAULT '1000.00',
+    deposit text DEFAULT '100.00', recipient text DEFAULT 'Pat Prospect',
+    valid text DEFAULT '2043-12-31', number_project uuid DEFAULT NULL)
+RETURNS text LANGUAGE sql STABLE AS $fn$
+SELECT format($q$INSERT INTO proposal_revisions (project_id, proposal_number, revision, recipient, scope,
+        deliverables, timeline, assumptions, exclusions, fee, deposit, valid_until)
+    VALUES (%L, %L, %s, %L, 'Scope', 'Deliverables', 'Timeline', '', '', %s, %s, %L)$q$,
+    project,
+    (SELECT i.job_number FROM project_identifiers AS i
+      WHERE i.project_id = coalesce(number_project, project) AND i.job_number ~ '^P-'),
+    rev, recipient, fee, deposit, valid)
+$fn$;
+
+CREATE FUNCTION pg_temp.rid(project uuid, rev integer) RETURNS uuid LANGUAGE sql STABLE AS $fn$
+SELECT id FROM proposal_revisions WHERE project_id = project AND revision = rev
+$fn$;
+
+CREATE FUNCTION pg_temp.send_sql(rev uuid) RETURNS text LANGUAGE sql IMMUTABLE AS $fn$
+SELECT format($q$UPDATE proposal_revisions SET status = 'sent', sent_at = clock_timestamp() WHERE id = %L$q$, rev)
+$fn$;
+
+CREATE FUNCTION pg_temp.dec_sql(rev uuid, st text, decision uuid, maker text,
+    decided timestamptz, recorded timestamptz, recorder uuid)
+RETURNS text LANGUAGE sql IMMUTABLE AS $fn$
+SELECT format($q$UPDATE proposal_revisions SET status = %L, decision_id = %L, decision_maker = %L,
+        decided_at = %L, recorded_by = %L, recorded_at = %L WHERE id = %L$q$,
+    st, decision, maker, decided, recorder, recorded, rev)
+$fn$;
+
+CREATE FUNCTION pg_temp.link_sql(decision uuid, project uuid, doc uuid, ver uuid)
+RETURNS text LANGUAGE sql IMMUTABLE AS $fn$
+SELECT format($q$INSERT INTO document_evidence (decision_id, project_id, document_id, version_id)
+    VALUES (%L, %L, %L, %L)$q$, decision, project, doc, ver)
+$fn$;
+
+CREATE FUNCTION pg_temp.make_version(project uuid, cat text, ver_state text, OUT doc uuid, OUT ver uuid)
+LANGUAGE plpgsql AS $fn$
+BEGIN
+    doc := gen_random_uuid();
+    ver := gen_random_uuid();
+    INSERT INTO documents (id, office_id, project_id, category, title)
+    VALUES (doc, 'e5000000-0000-4000-8000-00000000000a', project, cat, 'E5 evidence');
+    INSERT INTO document_versions (id, document_id, number, filename, mime, backend_id, object_key,
+        sha256, size, created_by, state, scanned_at)
+    VALUES (ver, doc, 1, 'evidence.pdf', 'application/pdf', 'e5000000-0000-4000-8000-0000000000bb',
+        'k' || replace(ver::text, '-', ''), decode(repeat('ab', 32), 'hex'), 10,
+        'e5000000-0000-4000-8000-0000000000a2', ver_state,
+        CASE WHEN ver_state = 'quarantine' THEN NULL ELSE statement_timestamp() END);
+END
+$fn$;
+
+-- Four proposal-origin jobs at quote, and one private storage backend.
+DO $t$
+BEGIN
+    INSERT INTO storage_backends (id, name, kind, bucket)
+    VALUES ('e5000000-0000-4000-8000-0000000000bb', 'E5 backend', 'local', 'e5');
+    FOR i IN 1..4 LOOP
+        EXECUTE pg_temp.project_sql(pg_temp.g(i), true, 'quote', NULL, timestamptz '2043-03-01 12:00:00+00');
+    END LOOP;
+END
+$t$;
+
+-- F06.A Terms are validated before an offer exists, and a refused draft leaves
+-- no revision.
+DO $t$
+BEGIN
+    PERFORM pg_temp.expect_error('negative fee', pg_temp.rev_sql(pg_temp.g(1), 1, fee := '-1', deposit := '0'), ARRAY['23514']);
+    PERFORM pg_temp.expect_error('negative deposit', pg_temp.rev_sql(pg_temp.g(1), 1, deposit := '-0.01'), ARRAY['23514']);
+    PERFORM pg_temp.expect_error('deposit above the fee', pg_temp.rev_sql(pg_temp.g(1), 1, fee := '100', deposit := '100.01'), ARRAY['23514']);
+    PERFORM pg_temp.expect_error('excess fee precision', pg_temp.rev_sql(pg_temp.g(1), 1, fee := '10.001', deposit := '1'), ARRAY['23514']);
+    PERFORM pg_temp.expect_error('excess deposit precision', pg_temp.rev_sql(pg_temp.g(1), 1, fee := '100', deposit := '1.001'), ARRAY['23514']);
+    PERFORM pg_temp.expect_error('fee above the maximum', pg_temp.rev_sql(pg_temp.g(1), 1, fee := '1000000000000', deposit := '0'), ARRAY['23514']);
+    PERFORM pg_temp.expect_error('blank recipient', pg_temp.rev_sql(pg_temp.g(1), 1, recipient := '   '), ARRAY['23514']);
+    PERFORM pg_temp.expect_error('unbounded validity', pg_temp.rev_sql(pg_temp.g(1), 1, valid := 'infinity'), ARRAY['23514']);
+    PERFORM pg_temp.expect_error('revision zero', pg_temp.rev_sql(pg_temp.g(1), 0), ARRAY['23514']);
+    PERFORM pg_temp.expect_error('another job''s proposal number', pg_temp.rev_sql(pg_temp.g(1), 1, number_project := pg_temp.g(2)), ARRAY['23503']);
+    IF EXISTS (SELECT FROM proposal_revisions) THEN
+        RAISE EXCEPTION 'a refused draft left a revision';
+    END IF;
+    -- Boundaries are valid: the largest fee fully deposited, and a free offer.
+    EXECUTE pg_temp.rev_sql(pg_temp.g(1), 1, fee := '999999999999.99', deposit := '999999999999.99');
+    EXECUTE pg_temp.rev_sql(pg_temp.g(4), 1, fee := '0', deposit := '0');
+    IF (SELECT status FROM proposal_revisions WHERE project_id = pg_temp.g(1)) <> 'draft'
+       OR (SELECT proposal_number FROM proposal_revisions WHERE project_id = pg_temp.g(1))
+          <> (SELECT job_number FROM projects WHERE id = pg_temp.g(1)) THEN
+        RAISE EXCEPTION 'a new revision is a draft under the original proposal number';
+    END IF;
+END
+$t$;
+
+-- F06.A/B on job 1: sent terms are frozen, supersession is atomic, a stale
+-- decision is refused, and an acceptance needs complete, ready evidence.
+DO $t$
+DECLARE
+    r1 uuid := pg_temp.rid(pg_temp.g(1), 1);
+    r2 uuid;
+    staff uuid := 'e5000000-0000-4000-8000-0000000000a2';
+    evid uuid := 'e5000000-0000-4000-8000-0000000007d1';
+    d record;
+    v record;
+    sent2 timestamptz;
+    decided timestamptz;
+    assign text;
+    st text;
+BEGIN
+    PERFORM pg_temp.expect_error('sent without a send time',
+        format('UPDATE proposal_revisions SET status = ''sent'' WHERE id = %L', r1), ARRAY['23514']);
+    PERFORM pg_temp.expect_error('send time on a draft',
+        format('UPDATE proposal_revisions SET sent_at = clock_timestamp() WHERE id = %L', r1), ARRAY['23514']);
+    EXECUTE pg_temp.send_sql(r1);
+
+    -- Sent terms are frozen, and so is the send time and the history.
+    FOREACH assign IN ARRAY ARRAY[
+        'recipient = ''Other''', 'scope = ''Other''', 'deliverables = ''Other''', 'timeline = ''Other''',
+        'assumptions = ''Other''', 'exclusions = ''Other''', 'fee = 1', 'deposit = 0',
+        'valid_until = date ''2044-01-01''', 'revision = 9', 'created_at = created_at - interval ''1 second''',
+        'sent_at = sent_at + interval ''1 second''', 'sent_at = NULL'] LOOP
+        PERFORM pg_temp.expect_error('freeze sent terms: ' || assign,
+            format('UPDATE proposal_revisions SET %s WHERE id = %L', assign, r1), ARRAY['23514']);
+    END LOOP;
+    PERFORM pg_temp.expect_error('delete a sent offer',
+        format('DELETE FROM proposal_revisions WHERE id = %L', r1), ARRAY['23514']);
+
+    -- One open offer per job: a replacement cannot be added beside it.
+    PERFORM pg_temp.expect_error('second open offer', pg_temp.rev_sql(pg_temp.g(1), 2), ARRAY['23505']);
+    PERFORM pg_temp.expect_error('reuse a revision number', pg_temp.rev_sql(pg_temp.g(1), 1), ARRAY['23505']);
+
+    -- Supersede and replace in one step; the older terms and send time remain.
+    UPDATE proposal_revisions SET status = 'superseded' WHERE id = r1;
+    EXECUTE pg_temp.rev_sql(pg_temp.g(1), 2, fee := '2000.00', deposit := '200.00');
+    r2 := pg_temp.rid(pg_temp.g(1), 2);
+    IF (SELECT count(*) FROM proposal_revisions WHERE project_id = pg_temp.g(1)) <> 2
+       OR (SELECT count(*) FROM proposal_revisions WHERE project_id = pg_temp.g(1)
+            AND status IN ('draft', 'sent', 'accepted')) <> 1
+       OR NOT EXISTS (SELECT FROM proposal_revisions WHERE id = r1 AND status = 'superseded'
+                       AND sent_at IS NOT NULL AND fee = 999999999999.99 AND revision = 1) THEN
+        RAISE EXCEPTION 'supersession must keep the older revision intact beside one open replacement';
+    END IF;
+    PERFORM pg_temp.expect_error('revive a superseded offer',
+        format('UPDATE proposal_revisions SET status = ''sent'' WHERE id = %L', r1), ARRAY['23514']);
+    PERFORM pg_temp.expect_error('delete a superseded offer',
+        format('DELETE FROM proposal_revisions WHERE id = %L', r1), ARRAY['23514']);
+
+    -- Evidence must be a ready, unretired proposal version of this very job.
+    SELECT * INTO d FROM pg_temp.make_version(pg_temp.g(1), 'proposal', 'ready');
+    SELECT * INTO v FROM pg_temp.make_version(pg_temp.g(1), 'proposal', 'quarantine');
+    PERFORM pg_temp.expect_error('quarantined evidence', pg_temp.link_sql(gen_random_uuid(), pg_temp.g(1), v.doc, v.ver), ARRAY['23503']);
+    SELECT * INTO v FROM pg_temp.make_version(pg_temp.g(1), 'proposal', 'rejected');
+    PERFORM pg_temp.expect_error('rejected evidence', pg_temp.link_sql(gen_random_uuid(), pg_temp.g(1), v.doc, v.ver), ARRAY['23503']);
+    SELECT * INTO v FROM pg_temp.make_version(pg_temp.g(1), 'operational', 'ready');
+    PERFORM pg_temp.expect_error('wrong-category evidence', pg_temp.link_sql(gen_random_uuid(), pg_temp.g(1), v.doc, v.ver), ARRAY['23503']);
+    SELECT * INTO v FROM pg_temp.make_version(pg_temp.g(4), 'proposal', 'ready');
+    PERFORM pg_temp.expect_error('evidence of another job', pg_temp.link_sql(gen_random_uuid(), pg_temp.g(1), v.doc, v.ver), ARRAY['23503']);
+    PERFORM pg_temp.expect_error('evidence document and version of different jobs',
+        pg_temp.link_sql(gen_random_uuid(), pg_temp.g(4), d.doc, v.ver), ARRAY['23503']);
+    SELECT * INTO v FROM pg_temp.make_version(pg_temp.g(1), 'proposal', 'ready');
+    UPDATE document_versions SET retired_at = statement_timestamp() WHERE id = v.ver;
+    PERFORM pg_temp.expect_error('retired evidence', pg_temp.link_sql(gen_random_uuid(), pg_temp.g(1), v.doc, v.ver), ARRAY['23503']);
+    IF EXISTS (SELECT FROM document_evidence) THEN
+        RAISE EXCEPTION 'refused evidence left a link';
+    END IF;
+
+    -- The valid evidence is linked; a decision on an unsent draft is refused.
+    EXECUTE pg_temp.link_sql(evid, pg_temp.g(1), d.doc, d.ver);
+    PERFORM pg_temp.expect_error('decision on a draft',
+        pg_temp.dec_sql(r2, 'accepted', evid, 'Pat Prospect', statement_timestamp(), statement_timestamp(), staff),
+        ARRAY['23514']);
+    PERFORM pg_temp.expect_error('stale decision on the superseded revision',
+        pg_temp.dec_sql(r1, 'accepted', evid, 'Pat Prospect', clock_timestamp(), clock_timestamp(), staff),
+        ARRAY['23514']);
+
+    EXECUTE pg_temp.send_sql(r2);
+    SELECT sent_at INTO sent2 FROM proposal_revisions WHERE id = r2;
+    decided := sent2 + interval '1 minute';
+
+    -- A decision is five facts together and none may be missing or invalid.
+    PERFORM pg_temp.expect_error('acceptance without any decision fact', pg_temp.dec_sql(r2, 'accepted', NULL, NULL, NULL, NULL, NULL), ARRAY['23514']);
+    PERFORM pg_temp.expect_error('acceptance without a decision maker', pg_temp.dec_sql(r2, 'accepted', evid, NULL, decided, decided, staff), ARRAY['23514']);
+    PERFORM pg_temp.expect_error('acceptance by a blank decision maker', pg_temp.dec_sql(r2, 'accepted', evid, '  ', decided, decided, staff), ARRAY['23514']);
+    PERFORM pg_temp.expect_error('acceptance without a recorder', pg_temp.dec_sql(r2, 'accepted', evid, 'Pat Prospect', decided, decided, NULL), ARRAY['23514']);
+    PERFORM pg_temp.expect_error('acceptance without evidence', pg_temp.dec_sql(r2, 'accepted', NULL, 'Pat Prospect', decided, decided, staff), ARRAY['23514']);
+    PERFORM pg_temp.expect_error('acceptance without a decision time', pg_temp.dec_sql(r2, 'accepted', evid, 'Pat Prospect', NULL, decided, staff), ARRAY['23514']);
+    PERFORM pg_temp.expect_error('acceptance before issue', pg_temp.dec_sql(r2, 'accepted', evid, 'Pat Prospect', sent2 - interval '1 second', decided, staff), ARRAY['23514']);
+    PERFORM pg_temp.expect_error('recording before the decision', pg_temp.dec_sql(r2, 'accepted', evid, 'Pat Prospect', decided, decided - interval '1 second', staff), ARRAY['23514']);
+    PERFORM pg_temp.expect_error('unbounded decision time', pg_temp.dec_sql(r2, 'accepted', evid, 'Pat Prospect', 'infinity', 'infinity', staff), ARRAY['23514']);
+    PERFORM pg_temp.expect_error('unknown evidence', pg_temp.dec_sql(r2, 'accepted', gen_random_uuid(), 'Pat Prospect', decided, decided, staff), ARRAY['23503']);
+    PERFORM pg_temp.expect_error('unknown recorder', pg_temp.dec_sql(r2, 'accepted', evid, 'Pat Prospect', decided, decided, gen_random_uuid()), ARRAY['23503']);
+    FOREACH st IN ARRAY ARRAY['sent', 'expired', 'superseded', 'draft'] LOOP
+        PERFORM pg_temp.expect_error('decision facts on status ' || st, pg_temp.dec_sql(r2, st, evid, 'Pat Prospect', decided, decided, staff), ARRAY['23514']);
+    END LOOP;
+    IF NOT EXISTS (SELECT FROM proposal_revisions WHERE id = r2 AND status = 'sent' AND decision_id IS NULL) THEN
+        RAISE EXCEPTION 'refused decisions must leave the offer sent and undecided';
+    END IF;
+
+    -- A failure after the evidence is linked leaves neither link nor decision.
+    BEGIN
+        SELECT * INTO v FROM pg_temp.make_version(pg_temp.g(1), 'proposal', 'ready');
+        EXECUTE pg_temp.link_sql('e5000000-0000-4000-8000-0000000007f1', pg_temp.g(1), v.doc, v.ver);
+        EXECUTE pg_temp.dec_sql(r2, 'accepted', 'e5000000-0000-4000-8000-0000000007f1', 'Pat Prospect',
+            sent2 - interval '1 second', sent2, staff);
+        RAISE EXCEPTION 'the refused decision was accepted' USING ERRCODE = 'E5002';
+    EXCEPTION WHEN check_violation THEN
+        NULL;
+    END;
+    IF EXISTS (SELECT FROM document_evidence WHERE decision_id = 'e5000000-0000-4000-8000-0000000007f1')
+       OR NOT EXISTS (SELECT FROM proposal_revisions WHERE id = r2 AND status = 'sent') THEN
+        RAISE EXCEPTION 'a failed decision left its evidence link or a decided offer';
+    END IF;
+
+    -- The conversion is guarded by an accepted revision.
+    PERFORM pg_temp.expect_error('number conversion before acceptance',
+        format('SELECT accept_proposal_number(%L, %s)', pg_temp.g(1), (SELECT version FROM projects WHERE id = pg_temp.g(1))),
+        ARRAY['23514']);
+    IF (SELECT job_number FROM projects WHERE id = pg_temp.g(1)) !~ '^P-' THEN
+        RAISE EXCEPTION 'a refused conversion changed the number';
+    END IF;
+
+    -- Accept with complete evidence.
+    EXECUTE pg_temp.dec_sql(r2, 'accepted', evid, 'Pat Prospect', decided, decided, staff);
+    IF NOT EXISTS (SELECT FROM proposal_revisions
+                    WHERE id = r2 AND status = 'accepted' AND decision_id = evid AND decision_maker = 'Pat Prospect'
+                      AND decided_at = decided AND recorded_by = staff AND recorded_at = decided AND sent_at = sent2
+                      AND fee = 2000.00 AND deposit = 200.00 AND revision = 2) THEN
+        RAISE EXCEPTION 'acceptance must record the sent revision with its decision facts';
+    END IF;
+
+    -- After acceptance nothing replaces, reopens or rewrites the contract.
+    PERFORM pg_temp.expect_error('replace the accepted revision', pg_temp.rev_sql(pg_temp.g(1), 3), ARRAY['23505']);
+    PERFORM pg_temp.expect_error('stale replacement request', pg_temp.rev_sql(pg_temp.g(1), 2), ARRAY['23505']);
+    FOREACH st IN ARRAY ARRAY['draft', 'sent', 'superseded', 'expired', 'rejected', 'accepted'] LOOP
+        PERFORM pg_temp.expect_error('accepted revision to ' || st,
+            format('UPDATE proposal_revisions SET status = %L WHERE id = %L', st, r2), ARRAY['23514']);
+    END LOOP;
+    PERFORM pg_temp.expect_error('rewrite the decision maker',
+        format('UPDATE proposal_revisions SET decision_maker = ''Someone Else'' WHERE id = %L', r2), ARRAY['23514']);
+    PERFORM pg_temp.expect_error('delete the accepted revision',
+        format('DELETE FROM proposal_revisions WHERE id = %L', r2), ARRAY['23514']);
+    PERFORM pg_temp.expect_error('a second decision on one evidence record',
+        format($q$UPDATE proposal_revisions SET decision_id = %L WHERE id = %L$q$, evid, r1), ARRAY['23514']);
+    PERFORM pg_temp.expect_error('retire referenced evidence',
+        format('UPDATE document_versions SET retired_at = statement_timestamp() WHERE id = %L', d.ver), ARRAY['23503', '23514']);
+    IF (SELECT count(*) FROM proposal_revisions WHERE project_id = pg_temp.g(1) AND status IN ('draft', 'sent', 'accepted')) <> 1
+       OR NOT EXISTS (SELECT FROM document_versions WHERE id = d.ver AND retired_at IS NULL AND available) THEN
+        RAISE EXCEPTION 'the accepted contract and its evidence must be unchanged';
+    END IF;
+END
+$t$;
+
+-- Acceptance retains the digits on the same project, keeps the P- identifier
+-- under the accepted revision, and consumes no number; it happens once.
+DO $t$
+DECLARE
+    before text := pg_temp.ledger();
+    old text := (SELECT job_number FROM projects WHERE id = pg_temp.g(1));
+    ver bigint := (SELECT version FROM projects WHERE id = pg_temp.g(1));
+    got text;
+BEGIN
+    got := accept_proposal_number(pg_temp.g(1), ver);
+    IF got IS DISTINCT FROM right(old, 6)
+       OR (SELECT job_number FROM projects WHERE id = pg_temp.g(1)) <> got
+       OR pg_temp.ledger() <> before
+       OR (SELECT count(*) FROM project_identifiers WHERE project_id = pg_temp.g(1)) <> 2
+       OR NOT EXISTS (SELECT FROM proposal_revisions WHERE project_id = pg_temp.g(1)
+                       AND revision = 2 AND status = 'accepted' AND proposal_number = old) THEN
+        RAISE EXCEPTION 'acceptance must keep the digits, the project and the original identifier';
+    END IF;
+    PERFORM pg_temp.expect_error('accept the same project twice',
+        format('SELECT accept_proposal_number(%L, %s)', pg_temp.g(1), (SELECT version FROM projects WHERE id = pg_temp.g(1))), NULL);
+    PERFORM pg_temp.expect_error('convert a job without an accepted revision',
+        format('SELECT accept_proposal_number(%L, 1)', pg_temp.g(4)), NULL);
+    IF pg_temp.ledger() <> before THEN
+        RAISE EXCEPTION 'a refused acceptance consumed a number';
+    END IF;
+END
+$t$;
+
+-- F06.C Rejection leaves the job in quote with its proposal number, keeps the
+-- history, and permits a new draft; so does expiry. Evidence cannot be shared.
+DO $t$
+DECLARE
+    staff uuid := 'e5000000-0000-4000-8000-0000000000a2';
+    r1 uuid;
+    r2 uuid;
+    r3 uuid;
+    d record;
+    d2 record;
+    sent1 timestamptz;
+    before text;
+BEGIN
+    EXECUTE pg_temp.rev_sql(pg_temp.g(2), 1);
+    r1 := pg_temp.rid(pg_temp.g(2), 1);
+    EXECUTE pg_temp.send_sql(r1);
+    SELECT sent_at INTO sent1 FROM proposal_revisions WHERE id = r1;
+    SELECT * INTO d FROM pg_temp.make_version(pg_temp.g(2), 'proposal', 'ready');
+    EXECUTE pg_temp.link_sql('e5000000-0000-4000-8000-0000000007e1', pg_temp.g(2), d.doc, d.ver);
+    EXECUTE pg_temp.dec_sql(r1, 'rejected', 'e5000000-0000-4000-8000-0000000007e1', 'Pat Prospect',
+        sent1 + interval '1 minute', sent1 + interval '2 minutes', staff);
+    IF NOT EXISTS (SELECT FROM proposal_revisions WHERE id = r1 AND status = 'rejected' AND decision_id IS NOT NULL
+                    AND decided_at = sent1 + interval '1 minute' AND recorded_at = sent1 + interval '2 minutes')
+       OR (SELECT stage FROM projects WHERE id = pg_temp.g(2)) <> 'quote'
+       OR (SELECT job_number FROM projects WHERE id = pg_temp.g(2)) !~ '^P-' THEN
+        RAISE EXCEPTION 'rejection must record the decision and leave the job in quote under its proposal number';
+    END IF;
+
+    -- A rejected offer is final but does not block a counteroffer.
+    PERFORM pg_temp.expect_error('number conversion after rejection',
+        format('SELECT accept_proposal_number(%L, %s)', pg_temp.g(2), (SELECT version FROM projects WHERE id = pg_temp.g(2))),
+        ARRAY['23514']);
+    PERFORM pg_temp.expect_error('accept after rejection',
+        format('UPDATE proposal_revisions SET status = ''accepted'' WHERE id = %L', r1), ARRAY['23514']);
+    PERFORM pg_temp.expect_error('resend a rejected offer',
+        format('UPDATE proposal_revisions SET status = ''sent'' WHERE id = %L', r1), ARRAY['23514']);
+    PERFORM pg_temp.expect_error('supersede a rejected offer',
+        format('UPDATE proposal_revisions SET status = ''superseded'' WHERE id = %L', r1), ARRAY['23514']);
+    EXECUTE pg_temp.rev_sql(pg_temp.g(2), 2, fee := '1500.00', deposit := '150.00');
+    r2 := pg_temp.rid(pg_temp.g(2), 2);
+    IF (SELECT proposal_number FROM proposal_revisions WHERE id = r2) <> (SELECT proposal_number FROM proposal_revisions WHERE id = r1) THEN
+        RAISE EXCEPTION 'a counteroffer keeps the original proposal number';
+    END IF;
+
+    -- The counteroffer expires without a decision; expiry carries no decision facts
+    -- and is final; yet another draft is allowed.
+    EXECUTE pg_temp.send_sql(r2);
+    SELECT * INTO d2 FROM pg_temp.make_version(pg_temp.g(2), 'proposal', 'ready');
+    EXECUTE pg_temp.link_sql('e5000000-0000-4000-8000-0000000007e2', pg_temp.g(2), d2.doc, d2.ver);
+    PERFORM pg_temp.expect_error('expiry carrying decision facts',
+        pg_temp.dec_sql(r2, 'expired', 'e5000000-0000-4000-8000-0000000007e2', 'Pat Prospect', clock_timestamp(), clock_timestamp(), staff),
+        ARRAY['23514']);
+    UPDATE proposal_revisions SET status = 'expired' WHERE id = r2;
+    PERFORM pg_temp.expect_error('accept an expired offer',
+        pg_temp.dec_sql(r2, 'accepted', 'e5000000-0000-4000-8000-0000000007e2', 'Pat Prospect', clock_timestamp(), clock_timestamp(), staff),
+        ARRAY['23514']);
+    PERFORM pg_temp.expect_error('resend an expired offer',
+        format('UPDATE proposal_revisions SET status = ''sent'' WHERE id = %L', r2), ARRAY['23514']);
+    EXECUTE pg_temp.rev_sql(pg_temp.g(2), 3);
+    r3 := pg_temp.rid(pg_temp.g(2), 3);
+    EXECUTE pg_temp.send_sql(r3);
+
+    -- One evidence record decides one revision, and only for its own job.
+    PERFORM pg_temp.expect_error('reuse the rejection evidence',
+        pg_temp.dec_sql(r3, 'accepted', 'e5000000-0000-4000-8000-0000000007e1', 'Pat Prospect', clock_timestamp(), clock_timestamp(), staff),
+        ARRAY['23505']);
+    PERFORM pg_temp.expect_error('another job''s evidence for a decision',
+        pg_temp.dec_sql(pg_temp.rid(pg_temp.g(4), 1), 'rejected', 'e5000000-0000-4000-8000-0000000007e1', 'Pat Prospect', clock_timestamp(), clock_timestamp(), staff),
+        ARRAY['23503', '23514']);
+    IF (SELECT count(*) FROM proposal_revisions WHERE project_id = pg_temp.g(2)) <> 3
+       OR (SELECT count(*) FROM proposal_revisions WHERE project_id = pg_temp.g(2) AND status IN ('draft', 'sent', 'accepted')) <> 1
+       OR (SELECT stage FROM projects WHERE id = pg_temp.g(2)) <> 'quote' THEN
+        RAISE EXCEPTION 'the history keeps every revision with one open offer and the job in quote';
+    END IF;
+
+    -- A losing, stale decision after supersession leaves the replacement alone.
+    before := pg_temp.ledger();
+    UPDATE proposal_revisions SET status = 'superseded' WHERE id = r3;
+    EXECUTE pg_temp.rev_sql(pg_temp.g(2), 4);
+    PERFORM pg_temp.expect_error('stale acceptance after supersession',
+        pg_temp.dec_sql(r3, 'accepted', 'e5000000-0000-4000-8000-0000000007e2', 'Pat Prospect', clock_timestamp(), clock_timestamp(), staff),
+        ARRAY['23514']);
+    IF (SELECT status FROM proposal_revisions WHERE project_id = pg_temp.g(2) AND revision = 4) <> 'draft'
+       OR EXISTS (SELECT FROM proposal_revisions WHERE project_id = pg_temp.g(2) AND status = 'accepted')
+       OR pg_temp.ledger() <> before THEN
+        RAISE EXCEPTION 'either a new open revision or one accepted revision must remain';
+    END IF;
+END
+$t$;
+
+-- Revisions are append-only history of the job and its identifiers.
+DO $t$
+BEGIN
+    IF EXISTS (SELECT FROM proposal_revisions AS r
+                WHERE NOT EXISTS (SELECT FROM project_identifiers AS i
+                                   WHERE i.project_id = r.project_id AND i.job_number = r.proposal_number)) THEN
+        RAISE EXCEPTION 'every revision must keep an identifier of its own job';
+    END IF;
+    IF EXISTS (SELECT FROM proposal_revisions WHERE status IN ('draft', 'sent', 'accepted')
+                GROUP BY project_id HAVING count(*) > 1) THEN
+        RAISE EXCEPTION 'a job has at most one open or accepted revision';
+    END IF;
+END
+$t$;
+
 -- 9. Final invariant. The conversion primitive only preserves identity, so the
 --    surrounding acceptance moves each accepted job from quote to research in
 --    the same transaction. Model that step, then require that in the fixture
@@ -567,7 +964,9 @@ done < <(grep -E -i '^[[:space:]]*CREATE[[:space:]]+(OR[[:space:]]+REPLACE[[:spa
 
 for literal in \
     allocate_job_number_at convert_proposal_number project_identifiers job_allocations \
-    annual_job_counters "'research'" "'quote'" "'23514'" "'23505'" "'42501'" 'RAISE EXCEPTION'; do
+    annual_job_counters "'research'" "'quote'" "'23514'" "'23505'" "'42501'" 'RAISE EXCEPTION' \
+    proposal_revisions accept_proposal_number document_evidence "'superseded'" "'rejected'" "'accepted'" \
+    "'23503'"; do
     grep -qF -- "$literal" "$work/code.sql" || fail "SQL lacks expected content: $literal"
 done
 
