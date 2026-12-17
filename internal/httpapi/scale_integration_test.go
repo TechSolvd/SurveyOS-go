@@ -88,7 +88,8 @@ func scaleLogin(t *testing.T, pool *pgxpool.Pool, actors []scaleActor, stats *sc
 
 func TestEmployeeScale(t *testing.T) {
 	var stats scaleStats
-	actors := scaleSeed(t, &stats)
+	var plans scalePlans
+	actors := scaleSeed(t, &stats, &plans)
 	require.Len(t, actors, 25)
 	// Each five requests include one time write. Three requests per second
 	// per employee offer 75 requests per second to the shared server.
@@ -99,10 +100,12 @@ func TestEmployeeScale(t *testing.T) {
 	}
 	scalePhase(t, actors, &stats, warm, false)
 	scalePhase(t, actors, &stats, measure, true)
+	plans.explain(t)
 }
 
 type scaleStats struct {
-	mu sync.Mutex
+	mu       sync.Mutex
+	handlers sync.WaitGroup
 	scaleSamples
 }
 
@@ -110,6 +113,8 @@ type scaleStats struct {
 // Keep setup requests out of both phases.
 func (s *scaleStats) handler(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		s.handlers.Add(1)
+		defer s.handlers.Done()
 		start := time.Now()
 		next.ServeHTTP(w, r)
 		elapsed := time.Since(start)
@@ -153,6 +158,8 @@ func scalePhase(t *testing.T, actors []scaleActor, stats *scaleStats, count int,
 	}
 	wg.Wait()
 	require.NoError(t, ctx.Err())
+	// A client can finish reading a flushed response before the handler returns.
+	stats.handlers.Wait()
 	wait, err := scaleRemaining(count, time.Since(start))
 	require.NoError(t, err)
 	time.Sleep(wait)

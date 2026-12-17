@@ -300,3 +300,9 @@ database work, excluding client pacing and TLS transport. Smoke results
 are diagnostic only. Only a complete full run with passing latency and
 scope checks counts as N07 performance evidence. A phase fails if its
 requests cannot finish within the scheduled window.
+
+After measurement, the runner explains the first observed dashboard page,
+totals, personal effort and time overlap queries using the original SQL
+and bindings in a read-only transaction. These fresh plans reflect the
+post-run dataset. The recorded time interval is now occupied. Timing the
+handler separately keeps plan collection outside the latency samples.

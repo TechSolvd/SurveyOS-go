@@ -20,7 +20,7 @@ echo "mode=$1 revision=$revision"
 echo "Host kernel=$(uname -r) logical_cpus=$(nproc)"
 LC_ALL=C lscpu | grep '^Model name:'
 echo 'Shared quota 4 CPUs, 8 GiB including PostgreSQL and clients'
-docker version --format 'Docker {{.Server.Version}}'
+docker version --format 'Docker version {{.Server.Version}}'
 docker compose version
 trap '"${compose[@]}" down || exit 1' EXIT
 "${compose[@]}" up --pull never -d --wait db

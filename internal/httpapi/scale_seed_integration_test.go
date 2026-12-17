@@ -3,8 +3,12 @@
 package httpapi
 
 import (
+	"context"
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/google/uuid"
@@ -22,7 +26,7 @@ type scaleActor struct {
 
 // The owner provisions only the disposable database. The HTTP workload and
 // query plans use the same restricted role as the employee integration tests.
-func scaleSeed(t *testing.T, stats *scaleStats) []scaleActor {
+func scaleSeed(t *testing.T, stats *scaleStats, plans *scalePlans) []scaleActor {
 	t.Helper()
 	owner, pool := runtimeDatabase(t)
 	seed := runtimeFixtures(t, owner)
@@ -62,9 +66,14 @@ func scaleSeed(t *testing.T, stats *scaleStats) []scaleActor {
 		(SELECT count(*) FROM time_entries),current_setting('server_version')`).Scan(&offices, &staff, &jobs, &entries, &version)
 	require.NoError(t, err)
 	require.Equal(t, []int{2, 25, 10000, 100000}, []int{offices, staff, jobs, entries})
-	t.Logf("PostgreSQL %s, offices=%d employees=%d active jobs=%d time entries=%d", version, offices, staff, jobs, entries)
-	scalePlans(t, pool, actors[0])
-	scaleLogin(t, pool, actors, stats)
+	t.Logf("PostgreSQL %s", version)
+	t.Logf("offices=%d employees=%d active jobs=%d time entries=%d", offices, staff, jobs, entries)
+	config := pool.Config()
+	config.ConnConfig.Tracer = plans
+	plans.pool, err = pgxpool.NewWithConfig(t.Context(), config)
+	require.NoError(t, err)
+	t.Cleanup(plans.pool.Close)
+	scaleLogin(t, plans.pool, actors, stats)
 	return actors
 }
 
@@ -108,26 +117,57 @@ func scaleJobs(t *testing.T, owner *pgxpool.Pool, a *scaleActor) {
 	require.Equal(t, int64(4000), a.workedMinutes)
 }
 
-// Representative employee dashboard effort aggregation and time-entry
-// overlap probe. Keep diagnostics outside both warmup and measurement.
-func scalePlans(t *testing.T, pool *pgxpool.Pool, a scaleActor) {
+// Keep only the four read queries of interest. Session lookups, command
+// receipts, audit data and credentials never enter the diagnostic output.
+type scalePlans struct {
+	pool    *pgxpool.Pool
+	queries sync.Map
+}
+
+func (p *scalePlans) TraceQueryStart(ctx context.Context, _ *pgx.Conn, data pgx.TraceQueryStartData) context.Context {
+	var name string
+	switch {
+	case strings.HasPrefix(data.SQL, "WITH visible AS") && strings.Contains(data.SQL, "FROM matched v ORDER BY"):
+		name = "Dashboard rows"
+	case strings.HasPrefix(data.SQL, "WITH visible AS") && strings.Contains(data.SQL, "FROM matched"):
+		name = "Dashboard totals"
+	case strings.HasPrefix(data.SQL, "SELECT e.activity,e.billable,sum("):
+		name = "Dashboard personal effort"
+	case strings.HasPrefix(data.SQL, "SELECT $3::timestamptz>statement_timestamp(), EXISTS("):
+		name = "Time entry overlap"
+	default:
+		return ctx
+	}
+	if _, captured := p.queries.Load(name); !captured {
+		// The dashboard reuses the same map for totals, paging and recent jobs.
+		data.Args = slices.Clone(data.Args)
+		if len(data.Args) == 1 {
+			if named, ok := data.Args[0].(pgx.NamedArgs); ok {
+				data.Args[0] = maps.Clone(named)
+			}
+		}
+		p.queries.LoadOrStore(name, data)
+	}
+	return ctx
+}
+
+func (*scalePlans) TraceQueryEnd(context.Context, *pgx.Conn, pgx.TraceQueryEndData) {}
+
+// Replay only reads with their original bindings after measurement. These
+// are fresh plans on the populated database, not cached plans or latencies.
+func (p *scalePlans) explain(t *testing.T) {
 	t.Helper()
-	plan := func(label, query string, args ...any) {
-		t.Helper()
-		rows, err := pool.Query(t.Context(), "EXPLAIN (ANALYZE, BUFFERS) "+query, args...)
+	tx, err := p.pool.BeginTx(t.Context(), pgx.TxOptions{AccessMode: pgx.ReadOnly})
+	require.NoError(t, err)
+	defer tx.Rollback(context.Background())
+	for _, name := range []string{"Dashboard rows", "Dashboard totals", "Dashboard personal effort", "Time entry overlap"} {
+		captured, ok := p.queries.Load(name)
+		require.True(t, ok, "missing workload query: %s", name)
+		query := captured.(pgx.TraceQueryStartData)
+		rows, err := tx.Query(t.Context(), "EXPLAIN (ANALYZE, BUFFERS) "+query.SQL, query.Args...)
 		require.NoError(t, err)
 		lines, err := pgx.CollectRows(rows, pgx.RowTo[string])
 		require.NoError(t, err)
-		t.Logf("%s:\n%s", label, strings.Join(lines, "\n"))
+		t.Logf("%s:\n%s", name, strings.Join(lines, "\n"))
 	}
-	plan("Dashboard personal effort", `SELECT e.activity,e.billable,
-		sum((extract(epoch FROM (e.ended_at-e.started_at))/60)::bigint)::bigint
-		FROM time_entries e JOIN projects p ON p.office_id=e.office_id AND p.id=e.project_id
-		WHERE e.office_id=$1 AND p.archived_at IS NULL AND e.voided_at IS NULL AND e.staff_id=$2
-		AND EXISTS(SELECT FROM project_assignments a WHERE a.office_id=e.office_id
-			AND a.project_id=e.project_id AND a.staff_id=e.staff_id)
-		GROUP BY e.activity,e.billable`, a.officeID, a.staffID)
-	plan("Time entry overlap", `SELECT EXISTS(SELECT FROM time_entries
-		WHERE staff_id=$1 AND voided_at IS NULL AND started_at<timestamptz '2024-01-01 00:01 UTC'
-			AND ended_at>timestamptz '2024-01-01 00:00 UTC')`, a.staffID)
 }
