@@ -174,3 +174,34 @@ func TestVisitAssignmentRemoval(t *testing.T) {
 	f.check("SELECT status='completed' FROM schedule_events")
 	f.check("SELECT staff_id=$1 FROM event_assignments", f.worker)
 }
+
+func TestVisitCursorSurvivesArchive(t *testing.T) {
+	f := setupCommands(t)
+	jobs := map[string]Result{}
+	for _, worker := range []string{f.worker, f.colleague} {
+		p := visitProject(f, f.north, f.manager, worker)
+		in := Input{Title: "Tie", Activity: "field", StartsAt: "2030-01-01T09:00:00.123456Z", EndsAt: "2030-01-01T10:00:00Z", StaffIDs: []string{worker}}
+		p = f.do("visit.create", p, "", in)
+		jobs[p.ID] = p
+	}
+	filter := work.Filter{OfficeID: f.north, Queue: "office", Limit: 1}
+	page, err := f.store.Visits(f.ctx, f.manager, filter)
+	require.NoError(t, err)
+	require.Len(t, page.Rows, 1)
+	require.Equal(t, 2, page.Total)
+	require.NotEmpty(t, page.NextCursor)
+	first := page.Rows[0]
+	filter.Cursor = page.NextCursor
+	p := f.do("visit.status", jobs[first.ProjectID], first.ID, Input{Status: "completed"})
+	p = f.do("project.stage", p, "", Input{Stage: "cancelled", Reason: "Cancelled"})
+	f.do("project.archive", p, "", Input{})
+	next, err := f.store.Visits(f.ctx, f.manager, filter)
+	require.NoError(t, err)
+	require.Equal(t, 1, next.Total)
+	require.Len(t, next.Rows, 1)
+	require.Greater(t, next.Rows[0].ID, first.ID)
+	require.Empty(t, next.NextCursor)
+	filter.Limit = 2
+	_, err = f.store.Visits(f.ctx, f.manager, filter)
+	require.ErrorIs(t, err, access.ErrInvalid)
+}

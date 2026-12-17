@@ -2,9 +2,11 @@ package work
 
 import (
 	"context"
+	"encoding/binary"
 	"time"
 
 	"github.com/TechSolvd/SurveyOS-go/internal/access"
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -101,11 +103,19 @@ func (s *Store) Visits(ctx context.Context, hash [32]byte, f Filter) (VisitPage,
 		default:
 			return access.ErrInvalid
 		}
-		offset, err := pageOffset(f, sc.staff, "visits")
-		if err != nil {
-			return err
-		}
 		args := sc.visitArgs(f.Queue != "mine")
+		// Resume strictly after the previous row even if it has been archived.
+		// PostgreSQL timestamps preserve microseconds. The UUID breaks ties.
+		after := ""
+		if f.Cursor != "" {
+			pos, err := readPosition(f, sc.staff, "visits", 8+16)
+			if err != nil {
+				return err
+			}
+			args["lastStart"] = time.UnixMicro(int64(binary.BigEndian.Uint64(pos))).UTC()
+			args["lastID"] = uuid.UUID(pos[8:]).String()
+			after = " AND (e.starts_at,e.id) > (@lastStart,@lastID)"
+		}
 		args["project"], args["from"], args["until"], args["unstaffed"] = f.ProjectID, f.From, f.Until, f.Queue == "unstaffed"
 		const filtered = visibleVisits + `
 			AND (@project='' OR p.id=NULLIF(@project,'')::uuid)
@@ -113,14 +123,21 @@ func (s *Store) Visits(ctx context.Context, hash [32]byte, f Filter) (VisitPage,
 			AND (@until='' OR e.starts_at<NULLIF(@until,'')::timestamptz)
 			AND (NOT @unstaffed OR (e.status='planned' AND NOT EXISTS
 				(SELECT FROM event_assignments a WHERE a.event_id=e.id)))`
-		err = sc.tx.QueryRow(ctx, "SELECT count(*)"+filtered, args).Scan(&page.Total)
+		err := sc.tx.QueryRow(ctx, "SELECT count(*)"+filtered, args).Scan(&page.Total)
 		if err != nil {
 			return err
 		}
-		args["limit"], args["offset"] = f.Limit, int64(offset)
-		page.Rows, err = collect[Visit](ctx, sc.tx, "SELECT "+visitColumns+filtered+orderedVisits+" LIMIT @limit OFFSET @offset", args)
-		if int(offset)+len(page.Rows) < page.Total {
-			page.NextCursor = pageToken(f, sc.staff, "visits", offset+uint32(f.Limit))
+		args["limit"] = f.Limit + 1
+		page.Rows, err = collect[Visit](ctx, sc.tx, "SELECT "+visitColumns+filtered+after+orderedVisits+" LIMIT @limit", args)
+		if err == nil && len(page.Rows) > f.Limit {
+			page.Rows = page.Rows[:f.Limit]
+			last := page.Rows[f.Limit-1]
+			id, parseErr := uuid.Parse(last.ID)
+			if parseErr != nil {
+				return parseErr
+			}
+			pos := binary.BigEndian.AppendUint64(nil, uint64(last.StartsAt.UnixMicro()))
+			page.NextCursor = signPosition(f, sc.staff, "visits", append(pos, id[:]...))
 		}
 		return err
 	})

@@ -187,7 +187,9 @@ For visits and time, use the project as parent. Supply childId for an existing
 visit or time entry. On `GET /visits`, select queue mine (project and crew
 assignment), office or unstaffed (coordinator). Filter by officeId, projectId
 and overlapping RFC 3339 bounds from and until. Order by startsAt and UUID.
-Use cursor and limit (1–100). Coordinators schedule assigned employees on
+Use cursor and limit (1–100). Visit cursors continue after the last start time
+and visit ID, even if the previous job leaves the queue between requests.
+Coordinators schedule assigned employees on
 working jobs. Keep notes private to coordinators. Check each offset against
 the office zone, including both midnights of an all-day visit. Treat planned
 and confirmed reservations as half-open across offices. An edit returns a

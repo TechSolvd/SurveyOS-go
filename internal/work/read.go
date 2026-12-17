@@ -155,14 +155,17 @@ func (s *Store) read(ctx context.Context, hash [32]byte, office string, director
 const pageSize = 25
 
 // Cursors are short-lived navigation state for this process, just like
-// login challenges. They carry only an offset and a keyed scope digest.
+// login challenges. Each position is bound to the viewer and request filters.
 var cursorKey = func() (key [32]byte) { rand.Read(key[:]); return }()
 
 func pageToken(f Filter, staff, resource string, offset uint32) string {
+	return signPosition(f, staff, resource, binary.BigEndian.AppendUint32(nil, offset))
+}
+
+func signPosition(f Filter, staff, resource string, prefix []byte) string {
 	f.Cursor = ""
 	payload, _ := json.Marshal([]any{f, staff, resource})
 	mac := hmac.New(sha256.New, cursorKey[:])
-	prefix := binary.BigEndian.AppendUint32(nil, offset)
 	mac.Write(prefix)
 	mac.Write(payload)
 	return base64.RawURLEncoding.EncodeToString(mac.Sum(prefix))
@@ -175,15 +178,23 @@ func pageOffset(f Filter, staff, resource string) (uint32, error) {
 	if f.Cursor == "" {
 		return 0, nil
 	}
+	position, err := readPosition(f, staff, resource, 4)
+	if err != nil {
+		return 0, err
+	}
+	return binary.BigEndian.Uint32(position), nil
+}
+
+func readPosition(f Filter, staff, resource string, size int) ([]byte, error) {
+	if len(f.Cursor) != base64.RawURLEncoding.EncodedLen(size+sha256.Size) {
+		return nil, access.ErrInvalid
+	}
 	data, err := base64.RawURLEncoding.Strict().DecodeString(f.Cursor)
-	if err != nil || len(data) != 36 {
-		return 0, access.ErrInvalid
+	if err != nil || len(data) != size+sha256.Size ||
+		!hmac.Equal([]byte(f.Cursor), []byte(signPosition(f, staff, resource, data[:size]))) {
+		return nil, access.ErrInvalid
 	}
-	offset := binary.BigEndian.Uint32(data)
-	if !hmac.Equal([]byte(f.Cursor), []byte(pageToken(f, staff, resource, offset))) {
-		return 0, access.ErrInvalid
-	}
-	return offset, nil
+	return data[:size], nil
 }
 
 func collect[T any](ctx context.Context, tx pgx.Tx, sql string, args ...any) ([]T, error) {
