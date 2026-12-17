@@ -349,6 +349,7 @@ export function Project({ id, back }: { id: string; back: () => void }) {
           )}
           <ProjectVisits project={data} />
           <Documents
+            workClosed={!editable(data.job)}
             versionCount={data.documentVersionCount}
             office={office}
             employee={employee}

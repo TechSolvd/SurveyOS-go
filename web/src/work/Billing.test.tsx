@@ -100,6 +100,7 @@ it("distinguishes failure, unavailable win rate and legitimate balances and clea
   await screen.findByText("50% · 1 of 2");
   expect(request.mock.calls[3]?.[0]).toContain("cursor=second");
   await click("Invoices · 1");
+  expect(screen.queryByRole("button", { name: "View billable effort" })).toBeNull();
   expect(
     screen.queryByRole("button", { name: /New invoice|Record receipt|Void invoice/ }),
   ).toBeNull();
@@ -179,4 +180,76 @@ it("sends a reasoned void for a draft and never offers payment on it", async () 
     id: invoice.id,
     input: { reason: "Duplicate draft" },
   });
+});
+
+it("opens the selected job's billing files without requiring dashboard access or a UUID entry", async () => {
+  const request = start(
+    employee,
+    { ...data, jobs: [job, { ...job, id: "prior", jobNumber: "260002", archived: true }] },
+    { version: job.version, versions: [] },
+  );
+  await click("Open billing");
+  await click("Billing files for 260001");
+  await screen.findByText("No documents in this category.");
+  expect(request.mock.calls[2]?.[0]).toBe(
+    "/api/v1/offices/north/projects/project/documents/billing",
+  );
+  expect(screen.getByRole("button", { name: "New document" })).toBeDefined();
+  expect(screen.queryByRole("button", { name: "Billing files for 260002" })).toBeNull();
+  expect(screen.queryByRole("button", { name: /Operational|Proposal evidence/ })).toBeNull();
+});
+
+it("validates billing search by Unicode code points and preserves results until a valid search", async () => {
+  const request = start(employee, data, { ...data, jobs: [], invoices: [] });
+  await click("Open billing");
+  await screen.findByText(/260001 · Parcel/);
+  const query = "é𐍈".repeat(100);
+  fill("Job, client or invoice number", query + "x");
+  await click("Search billing");
+  await screen.findByText(/200 search characters/);
+  expect(screen.getByText(/260001 · Parcel/)).toBeDefined();
+  expect(request).toHaveBeenCalledTimes(2);
+  fill("Job, client or invoice number", query);
+  await click("Search billing");
+  await screen.findByText("No matching billing records.");
+  expect(screen.queryByText(/200 search characters/)).toBeNull();
+  expect(new URL(request.mock.calls[2]![0], "https://example.invalid").searchParams.get("q")).toBe(
+    query,
+  );
+});
+
+it("refreshes the open billing panel after archiving from a coordinator's project view", async () => {
+  const terminal = {
+    ...job,
+    stage: "complete",
+    held: false,
+    openTasks: 0,
+    openVisits: 0,
+    createdAt: "2026-01-01T12:00:00Z",
+    stageEnteredAt: "2026-01-01T12:00:00Z",
+  };
+  const dashboard = { officeId: office.id, asOf: terminal.createdAt, rows: [terminal], total: 1 };
+  const request = start(
+    {
+      ...employee,
+      offices: [{ ...office, permissions: ["billing.read", "dashboard.read"], coordinator: true }],
+    },
+    dashboard,
+    { id: job.id, version: job.version },
+    { job: terminal, assignments: [], tasks: [], history: [] },
+    { ...data, invoices: [] },
+    { id: job.id, version: 4 },
+    { ...data, jobs: [{ ...job, archived: true, version: 4 }], invoices: [] },
+    { ...dashboard, rows: [], total: 0 },
+  );
+  fireEvent.click(await screen.findByText("260001"));
+  await click("Archive project");
+  await click("Open billing");
+  await click("Invoices · 0");
+  expect(screen.getByRole("button", { name: "New invoice" })).toBeDefined();
+  await click("Confirm archive");
+  await screen.findByText(/260001 · Parcel · Archived/);
+  await screen.findByText("No assigned work");
+  expect(request.mock.calls.filter(([url]) => url.startsWith("/api/v1/billing?"))).toHaveLength(2);
+  expect(screen.queryByRole("button", { name: /New invoice|Billing files for/ })).toBeNull();
 });

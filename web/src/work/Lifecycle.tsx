@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { getDashboard, type Dashboard, type Job } from "../api.gen";
-import { Editor, field, timestamp, useOffice, usePage, useRead } from "./shared";
+import { Editor, field, timestamp, useOffice, usePage, useSearchLimit, useRead } from "./shared";
 
 const actions = {
   hold: {
@@ -97,6 +97,7 @@ export function JobArchive() {
   const { office } = useOffice();
   const [search, setSearch] = useState("");
   const page = usePage();
+  const searchLimit = useSearchLimit();
   const params = {
     officeId: office.id,
     queue: "archive",
@@ -119,7 +120,9 @@ export function JobArchive() {
         className="line items-end"
         onSubmit={(event) => {
           event.preventDefault();
-          setSearch(field(new FormData(event.currentTarget), "q"));
+          const query = field(new FormData(event.currentTarget), "q");
+          if (!searchLimit.accepts(query)) return;
+          setSearch(query);
           page.reset();
         }}
       >
@@ -128,12 +131,12 @@ export function JobArchive() {
           <input
             name="q"
             type="search"
-            maxLength={200}
             placeholder="Job or proposal number, name, site or client"
           />
         </label>
         <button className="button primary">Search archive</button>
       </form>
+      {searchLimit.notice}
       {notice}
       {data && (
         <>

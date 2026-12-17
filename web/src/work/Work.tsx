@@ -10,7 +10,16 @@ import {
   type Dashboard,
   type GetDashboardParams,
 } from "../api.gen";
-import { Context, duties, useOffice, useRead, usePage, useWrite, timestamp } from "./shared";
+import {
+  Context,
+  duties,
+  useOffice,
+  useRead,
+  usePage,
+  useSearchLimit,
+  useWrite,
+  timestamp,
+} from "./shared";
 import { Leads, Reminders } from "./Leads";
 import { TimeTotals } from "./Effort";
 import { Directory } from "./Directory";
@@ -107,6 +116,7 @@ function Home({ hidden, due }: { hidden: boolean; due: () => void }) {
   const { office } = useOffice();
   const [filters, set] = useState<Filters>(() => initial(office));
   const page = usePage();
+  const searchLimit = useSearchLimit();
   const lastOpened = useRef("");
   function apply(values: Filters) {
     const route = new URL(location.href);
@@ -128,6 +138,7 @@ function Home({ hidden, due }: { hidden: boolean; due: () => void }) {
         onSubmit={(event) => {
           event.preventDefault();
           const values = Object.fromEntries(new FormData(event.currentTarget));
+          if (typeof values.q === "string" && !searchLimit.accepts(values.q.trim())) return;
           apply(
             Object.fromEntries(
               Object.entries(values).flatMap(([k, v]) =>
@@ -158,6 +169,7 @@ function Home({ hidden, due }: { hidden: boolean; due: () => void }) {
                 if (control instanceof HTMLInputElement || control instanceof HTMLSelectElement)
                   control.value = control.getAttribute("name") === "queue" ? "mine" : "";
               });
+              searchLimit.accepts("");
               apply({});
             }}
           >
@@ -183,6 +195,7 @@ function Home({ hidden, due }: { hidden: boolean; due: () => void }) {
           )}
         </div>
       </form>
+      {searchLimit.notice}
       <Results filters={filters} page={page} lastOpened={lastOpened} due={due} />
     </>
   );

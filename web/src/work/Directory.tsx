@@ -1,7 +1,7 @@
 import { useId, useState } from "react";
 import { useForm } from "@tanstack/react-form";
 import { listClients, type ClientRecord, type Contact, type ClientPage } from "../api.gen";
-import { Editor, field, useOffice, usePage, useRead, useWrite } from "./shared";
+import { Editor, field, useOffice, usePage, useSearchLimit, useRead, useWrite } from "./shared";
 import { Setup } from "./Project";
 
 function ClientEditor({
@@ -209,6 +209,7 @@ function Client({ record }: { record: ClientRecord }) {
 export function Directory({ hidden }: { hidden: boolean }) {
   const [q, set] = useState("");
   const page = usePage();
+  const searchLimit = useSearchLimit();
   if (hidden) return null;
   return (
     <>
@@ -217,7 +218,9 @@ export function Directory({ hidden }: { hidden: boolean }) {
         className="line items-end"
         onSubmit={(event) => {
           event.preventDefault();
-          set(field(new FormData(event.currentTarget), "q"));
+          const query = field(new FormData(event.currentTarget), "q");
+          if (!searchLimit.accepts(query)) return;
+          set(query);
           page.reset();
         }}
       >
@@ -232,6 +235,7 @@ export function Directory({ hidden }: { hidden: boolean }) {
         </label>
         <button className="button primary">Search</button>
       </form>
+      {searchLimit.notice}
       <Clients
         q={q}
         page={page}
