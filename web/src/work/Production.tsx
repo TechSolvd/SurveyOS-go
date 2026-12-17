@@ -77,9 +77,9 @@ function References({ item, records }: { item: ProductionRecord; records: Produc
       .map((r) => r.recordingId),
   );
   const recordings = records.filter((r) => r.recordType === "recording" && linked.has(r.id));
-  const missing = ["deed", "plat"].filter(
-    (kind) => !recordings.some((record) => record.kind?.toLowerCase().includes(kind)),
-  );
+  const missing = [];
+  if (!recordings.some((record) => /\bdeeds?\b/i.test(record.kind ?? ""))) missing.push("deed");
+  if (!recordings.some((record) => /\bplats?\b/i.test(record.kind ?? ""))) missing.push("plat");
   return (
     <>
       {recordings.map((record) => (

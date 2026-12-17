@@ -224,3 +224,34 @@ it("rejects competing limits without treating zero allowance as missing", async 
   await screen.findByText("Use only one area limit.");
   expect(request.mock.calls).toHaveLength(4);
 });
+
+it.each([
+  ["Unplatted tract", true],
+  ["Easement template", true],
+  ["Subdivision Plat", false],
+  ["Recorded plats", false],
+] as const)("checks the linked recording type %s for a plat reference", async (kind, missing) => {
+  const records = [
+    {
+      recordType: "adjoiner",
+      id: "a",
+      ownerName: "Neighbor",
+      source: "Map",
+      parcelReference: "0012",
+    },
+    { recordType: "recording", id: "r", kind, jurisdiction: "South", instrument: "01" },
+    {
+      recordType: "recording",
+      id: "d",
+      kind: "Warranty Deed",
+      jurisdiction: "South",
+      instrument: "02",
+    },
+    { recordType: "link", adjoinerId: "a", recordingId: "r" },
+    { recordType: "link", adjoinerId: "a", recordingId: "d" },
+  ];
+  await open(employee, { ...detail, production: { records } });
+  expect(screen.getByText("0012")).toBeDefined();
+  expect(Boolean(screen.queryByText("Review missing plat references."))).toBe(missing);
+  expect(screen.queryByText(/Review missing deed/)).toBeNull();
+});

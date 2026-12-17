@@ -37,7 +37,7 @@ const issue = {
   version: 1,
   history: [{ status: "open", version: 1, changedAt: instant }],
 };
-function start(coordinator = false) {
+function start(coordinator = false, module = issue.module, available = true) {
   const read = vi.fn(async (url: string, init?: RequestInit) => {
     if (url.includes("/me"))
       return Response.json({
@@ -56,7 +56,8 @@ function start(coordinator = false) {
     if (url.includes("/dashboard"))
       return Response.json({ officeId: "north", asOf: instant, rows: [job], total: 1 });
     if (url.includes("/project.view")) return Response.json({ id: job.id, version: 1 });
-    if (url.includes("/projects/")) return Response.json(detail);
+    if (url.includes("/projects/"))
+      return Response.json(available ? detail : { ...detail, production: { records: [] } });
     if (url.includes("/workers"))
       return Response.json([
         { staffId: "ada", displayName: "Ada" },
@@ -64,7 +65,7 @@ function start(coordinator = false) {
       ]);
     if (url.includes("/issues"))
       return Response.json({
-        rows: [{ ...issue, projectId: job.id, jobNumber: job.jobNumber }],
+        rows: [{ ...issue, module, projectId: job.id, jobNumber: job.jobNumber }],
         total: 1,
         activeCount: 1,
       });
@@ -136,3 +137,15 @@ it("limits linked triage to assigned workers and requires an owner before work",
     expect(read.mock.calls.some(([url]) => url.includes("queue=closed"))).toBe(true),
   );
 });
+
+it.each([" research ", "Survey production", "PRODUCTION"])(
+  "links %s to job readiness without inferring a score",
+  async (module) => {
+    start(false, module, false);
+    await click(/260001/);
+    await click("Project support");
+    await screen.findByText("Missing reference");
+    const guidance = screen.getByText("Research guidance").closest("details");
+    expect(guidance?.textContent).toContain("Research readiness for this job · Unavailable");
+  },
+);

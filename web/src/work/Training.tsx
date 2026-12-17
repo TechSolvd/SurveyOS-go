@@ -4,6 +4,18 @@ import type { ProjectDetail } from "../api.gen";
 // never records a staff score or changes a project or issue.
 const guidance = new Map([
   [
+    "Clients",
+    "Search before creating a client. Check the billing address and primary contact. Reuse the same client for additional jobs.",
+  ],
+  [
+    "Leads",
+    "Record the inquiry and next follow-up. When converting a qualified lead, check for an existing client and choose a direct job or a proposal.",
+  ],
+  [
+    "Job archive",
+    "Check that tasks and visits are closed, invoices have no drafts and the balance is clear. Restoring a job requires a reason and preserves its terminal stage.",
+  ],
+  [
     "Jobs",
     "Search by number, client or site. Direct jobs start in research. To find proposed work, search its P- number. Completing a task leaves the job stage unchanged.",
   ],
@@ -40,7 +52,11 @@ const guidance = new Map([
 export const modules = Array.from(guidance.keys());
 
 export function Training({ module, project }: { module?: string; project?: ProjectDetail }) {
-  const subject = module && guidance.has(module) ? module : "Support";
+  const name = module?.trim().toLowerCase();
+  const subject =
+    name === "production" || name === "survey production"
+      ? "Research"
+      : (modules.find((key) => key.toLowerCase() === name) ?? "Support");
   const readiness = project?.production?.readiness;
   return (
     <details className="training">
