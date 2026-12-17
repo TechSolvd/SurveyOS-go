@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/TechSolvd/SurveyOS-go/internal/access"
 	"github.com/TechSolvd/SurveyOS-go/internal/access/postgres"
@@ -168,7 +169,7 @@ func pageToken(f Filter, staff, resource string, offset uint32) string {
 }
 
 func pageOffset(f Filter, staff, resource string) (uint32, error) {
-	if len(f.Q) > 200 || strings.ContainsRune(f.Q, 0) {
+	if !utf8.ValidString(f.Q) || utf8.RuneCountInString(f.Q) > 200 || strings.ContainsRune(f.Q, 0) {
 		return 0, access.ErrInvalid
 	}
 	if f.Cursor == "" {
