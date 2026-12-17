@@ -81,7 +81,8 @@ The development image runs `sfw --version` before the first protected install.
 The pinned wrapper hides the cause of cold release discovery failures.
 The image logs the stage without printing download URLs and allows up to
 three attempts for discovery failures, transient HTTP download errors and
-timeouts. Integrity failures stop the build immediately. Package commands
+timeouts that exit with status 124. A forced kill or integrity failure
+stops the build immediately. Package commands
 run once through Socket Firewall.
 
 Run only the missing sign-ins. Follow each CLI's browser or device instructions

@@ -6,7 +6,7 @@ set -euo pipefail
 grep -Eq '^CapEff:[[:space:]]+0+$' /proc/self/status
 grep -Eq '^NoNewPrivs:[[:space:]]+1$' /proc/self/status
 
-bash tests/bootstrap-sfw.sh
+bash dev/test-bootstrap-sfw.sh
 
 # Detach disposable repositories from Git variables inherited from hooks.
 git_vars="$(git rev-parse --local-env-vars)"

@@ -17,6 +17,7 @@ case "$scenario" in
     discovery) reason='Unable to fetch latest release and no valid cached release found.' ;;
     408|429|503|403) reason="GET https://fixture.invalid/?sensitive failed with $scenario" ;;
     timeout) exit 124 ;;
+    killed) exit 137 ;;
     digest) reason='Downloaded file integrity check failed' ;;
     invalid) reason='Invalid digest in release asset' ;;
     blocked) reason='Policy denied' ;;
@@ -44,6 +45,7 @@ check 429 1 3 download
 check 503 1 3 download
 check 403 1 1 download
 check timeout 1 3 timeout
+check killed 1 1 stopped
 check digest 1 1 integrity
 check invalid 1 1 integrity
 check blocked 1 1 stopped
