@@ -115,7 +115,7 @@ function Workspace({ employee }: { employee: Employee }) {
     onSuccess: (_, owner) => endSession(client, owner),
   });
   return (
-    <PrivateCommands>
+    <PrivateCommands employee={employee}>
       <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
         <div>
           <p className="eyebrow mb-2 wrap-anywhere">{employee.displayName}</p>
