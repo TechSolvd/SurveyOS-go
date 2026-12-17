@@ -1516,6 +1516,10 @@ components:
         expected: {type: string}
         actual: {type: string}
         projectId: {type: string, format: uuid}
+        archivedStaffIds:
+          type: array
+          description: Present for coordinators on archived linked jobs. Intersect these assignments with eligible office workers.
+          items: {type: string}
         jobNumber: {type: string}
         assigneeId: {type: string, format: uuid}
         assigneeName: {type: string}

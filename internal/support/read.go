@@ -8,26 +8,27 @@ import (
 )
 
 type Issue struct {
-	ID           string        `json:"id"`
-	ProjectID    *string       `json:"projectId,omitempty"`
-	JobNumber    *string       `json:"jobNumber,omitempty"`
-	ReportedBy   string        `json:"reportedBy"`
-	ReporterName string        `json:"reporterName"`
-	ReportedAt   time.Time     `json:"reportedAt"`
-	Module       string        `json:"module"`
-	Kind         string        `json:"kind"`
-	Priority     string        `json:"priority"`
-	Title        string        `json:"title"`
-	Description  string        `json:"description"`
-	Reproduction *string       `json:"reproduction,omitempty"`
-	Expected     *string       `json:"expected,omitempty"`
-	Actual       *string       `json:"actual,omitempty"`
-	AssigneeID   *string       `json:"assigneeId,omitempty"`
-	AssigneeName *string       `json:"assigneeName,omitempty"`
-	Status       string        `json:"status"`
-	Resolution   *string       `json:"resolution,omitempty"`
-	Version      int64         `json:"version"`
-	History      []IssueChange `json:"history"`
+	ArchivedStaffIDs *[]string     `json:"archivedStaffIds,omitempty"`
+	ID               string        `json:"id"`
+	ProjectID        *string       `json:"projectId,omitempty"`
+	JobNumber        *string       `json:"jobNumber,omitempty"`
+	ReportedBy       string        `json:"reportedBy"`
+	ReporterName     string        `json:"reporterName"`
+	ReportedAt       time.Time     `json:"reportedAt"`
+	Module           string        `json:"module"`
+	Kind             string        `json:"kind"`
+	Priority         string        `json:"priority"`
+	Title            string        `json:"title"`
+	Description      string        `json:"description"`
+	Reproduction     *string       `json:"reproduction,omitempty"`
+	Expected         *string       `json:"expected,omitempty"`
+	Actual           *string       `json:"actual,omitempty"`
+	AssigneeID       *string       `json:"assigneeId,omitempty"`
+	AssigneeName     *string       `json:"assigneeName,omitempty"`
+	Status           string        `json:"status"`
+	Resolution       *string       `json:"resolution,omitempty"`
+	Version          int64         `json:"version"`
+	History          []IssueChange `json:"history"`
 }
 type IssueChange struct {
 	Version    int64     `json:"version"`
@@ -52,7 +53,7 @@ func List(ctx context.Context, tx pgx.Tx, office, actor string, coordinator bool
 		JOIN staff reporter ON reporter.id=i.reported_by
 		LEFT JOIN staff owner ON owner.id=i.assignee_id
 		WHERE i.office_id=@office AND (@project='' OR i.project_id=NULLIF(@project,'')::uuid)
-		AND (i.project_id IS NULL OR (p.id IS NOT NULL AND p.archived_at IS NULL))
+		AND (i.project_id IS NULL OR (p.id IS NOT NULL AND (@all OR p.archived_at IS NULL)))
 		AND (@all OR (i.reported_by=@actor AND (i.project_id IS NULL OR EXISTS
 			(SELECT FROM project_assignments a WHERE a.project_id=i.project_id AND a.office_id=i.office_id AND a.staff_id=@actor))))`
 	const active = "i.status IN ('open','in_progress')"
@@ -63,7 +64,10 @@ func List(ctx context.Context, tx pgx.Tx, office, actor string, coordinator bool
 		return Page{}, err
 	}
 	args["limit"], args["offset"] = limit, offset
-	rows, err := tx.Query(ctx, `SELECT i.id::text,i.project_id::text,p.job_number,i.reported_by::text,reporter.display_name,i.reported_at,
+	rows, err := tx.Query(ctx, `SELECT CASE WHEN @all AND p.archived_at IS NOT NULL THEN ARRAY(
+        SELECT DISTINCT a.staff_id::text FROM project_assignments a
+        WHERE a.office_id=i.office_id AND a.project_id=i.project_id ORDER BY 1) END,
+        i.id::text,i.project_id::text,p.job_number,i.reported_by::text,reporter.display_name,i.reported_at,
 		i.module,i.kind,i.priority,i.title,i.description,i.reproduction,i.expected,i.actual,i.assignee_id::text,owner.display_name,
 		i.status,i.resolution,i.version,
 		(SELECT jsonb_agg(jsonb_build_object('version',h.version,'status',h.status,'assigneeId',h.assignee_id,

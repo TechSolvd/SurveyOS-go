@@ -136,8 +136,10 @@ function Assignment({
   const { data, notice } = useRead<Worker[]>(["workers"], (init) =>
     listWorkers({ officeId: office.id }, init),
   );
-  const eligible = data?.filter(
-    (worker) => !project || project.assignments.some((a) => a.staffId === worker.staffId),
+  const eligible = data?.filter((worker) =>
+    issue.archivedStaffIds
+      ? issue.archivedStaffIds.includes(worker.staffId)
+      : !project || project.assignments.some((a) => a.staffId === worker.staffId),
   );
   return (
     <>
@@ -215,7 +217,7 @@ function Triage({ issue }: { issue: Issue }) {
   }
   if (issue.status === "closed") return null;
   if (mode === "assign")
-    return issue.projectId ? (
+    return issue.projectId && !issue.archivedStaffIds ? (
       <LinkedAssignment issue={issue} projectId={issue.projectId} close={close} />
     ) : (
       <Assignment issue={issue} close={close} />
@@ -291,7 +293,8 @@ function ReportCard({ issue, project }: { issue: Issue; project?: ProjectDetail 
         {timestamp(issue.reportedAt, office)}
       </p>
       <p>Owner · {owner(issue.assigneeId)}</p>
-      {projectId && !project && (
+      {issue.archivedStaffIds && <p>Archived job {issue.jobNumber}</p>}
+      {projectId && !project && !issue.archivedStaffIds && (
         <button
           className="link"
           disabled={view.locked}

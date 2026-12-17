@@ -37,7 +37,7 @@ func (c Change) checkProject(ctx context.Context, tx pgx.Tx) error {
 	if c.ProjectID == "" {
 		return nil
 	}
-	tag, err := tx.Exec(ctx, `SELECT 1 FROM projects WHERE office_id=$1 AND id=$2 AND archived_at IS NULL FOR SHARE`, c.Office, c.ProjectID)
+	tag, err := tx.Exec(ctx, `SELECT 1 FROM projects WHERE office_id=$1 AND id=$2 AND (archived_at IS NULL OR $3) FOR SHARE`, c.Office, c.ProjectID, c.Coordinator && c.Action != "issue.create")
 	if err != nil {
 		return err
 	}

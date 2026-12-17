@@ -37,7 +37,12 @@ const issue = {
   version: 1,
   history: [{ status: "open", version: 1, changedAt: instant }],
 };
-function start(coordinator = false, module = issue.module, available = true) {
+function start(
+  coordinator = false,
+  module = issue.module,
+  available = true,
+  archivedStaffIds?: string[],
+) {
   const read = vi.fn(async (url: string, init?: RequestInit) => {
     if (url.includes("/me"))
       return Response.json({
@@ -65,7 +70,7 @@ function start(coordinator = false, module = issue.module, available = true) {
       ]);
     if (url.includes("/issues"))
       return Response.json({
-        rows: [{ ...issue, module, projectId: job.id, jobNumber: job.jobNumber }],
+        rows: [{ ...issue, module, archivedStaffIds, projectId: job.id, jobNumber: job.jobNumber }],
         total: 1,
         activeCount: 1,
       });
@@ -149,3 +154,14 @@ it.each([" research ", "Survey production", "PRODUCTION"])(
     expect(guidance?.textContent).toContain("Research readiness for this job · Unavailable");
   },
 );
+
+it("keeps archived job triage scoped without reopening the job", async () => {
+  const read = start(true, "Research", true, ["ada"]);
+  await click("Support");
+  await screen.findByText("Archived job 260001");
+  expect(screen.queryByRole("button", { name: /Open linked job/ })).toBeNull();
+  await click("Assign owner");
+  await screen.findByRole("option", { name: "Ada" });
+  expect(screen.queryByRole("option", { name: "Other person" })).toBeNull();
+  expect(read.mock.calls.some(([url]) => url.includes("/projects/"))).toBe(false);
+});

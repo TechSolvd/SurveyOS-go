@@ -252,7 +252,11 @@ active or closed). Count active reports in the authorized scope independently
 of queue. Coordinators triage office reports. Employees see their own reports
 and require current assignment on linked projects. Use the issue ID and
 version for changes. Assign an eligible office employee with the required
-project assignment. Move open reports to in_progress, resolved with a
+project assignment. Archiving hides linked reports from employees and prevents
+new reports on that job. Coordinators retain the office triage queue and can
+close existing reports without restoring or modifying the job. For archived
+jobs, intersect archivedStaffIds with the active office worker list.
+Move open reports to in_progress, resolved with a
 resolution, then closed. Do not attach session or page context automatically.
 Training guidance explains project readiness without rating personnel.
 

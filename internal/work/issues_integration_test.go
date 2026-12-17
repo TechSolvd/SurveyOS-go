@@ -81,3 +81,36 @@ func TestIssuePaging(t *testing.T) {
 	_, err = f.store.Issues(f.ctx, f.employee, filter)
 	require.ErrorIs(t, err, access.ErrInvalid)
 }
+
+func TestArchivePreservesIssueTriage(t *testing.T) {
+	f := setupCommands(t)
+	p := visitProject(f, f.north, f.manager, f.worker)
+	in := Input{ProjectID: p.ID, Title: "Data issue", Description: "Check references", Kind: "data", Priority: "normal", Module: "Research"}
+	report := f.run(f.employee, workCommand(f.north, "issue.create", Result{}, "", in), nil)
+	p = f.do("project.stage", p, "", Input{Stage: "cancelled", Reason: "Withdrawn"})
+	p = f.do("project.archive", p, "", Input{})
+	filter := work.Filter{OfficeID: f.north, Queue: "active"}
+	own, err := f.store.Issues(f.ctx, f.employee, filter)
+	require.NoError(t, err)
+	require.Empty(t, own.Rows)
+	f.run(f.manager, workCommand(f.north, "issue.create", Result{}, "", in), access.ErrNotFound)
+	page, err := f.store.Issues(f.ctx, f.manager, filter)
+	require.NoError(t, err)
+	require.Equal(t, 1, page.ActiveCount)
+	require.Len(t, page.Rows, 1)
+	require.NotNil(t, page.Rows[0].ArchivedStaffIDs)
+	require.Equal(t, []string{f.worker}, *page.Rows[0].ArchivedStaffIDs)
+	f.run(f.manager, workCommand(f.north, "issue.assign", report, "", Input{AssigneeID: f.colleague}), access.ErrNotFound)
+	report = f.do("issue.assign", report, "", Input{AssigneeID: f.worker})
+	report = f.do("issue.status", report, "", Input{Status: "in_progress"})
+	report = f.do("issue.status", report, "", Input{Status: "resolved", Resolution: "Checked"})
+	f.do("issue.status", report, "", Input{Status: "closed"})
+	page, err = f.store.Issues(f.ctx, f.manager, filter)
+	require.NoError(t, err)
+	require.Zero(t, page.ActiveCount)
+	f.do("project.restore", p, "", Input{Reason: "Read history"})
+	own, err = f.store.Issues(f.ctx, f.employee, work.Filter{OfficeID: f.north})
+	require.NoError(t, err)
+	require.Len(t, own.Rows, 1)
+	require.Equal(t, "closed", own.Rows[0].Status)
+}

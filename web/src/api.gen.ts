@@ -768,6 +768,8 @@ export interface Issue {
   expected?: string;
   actual?: string;
   projectId?: string;
+  /** Present for coordinators on archived linked jobs. Intersect these assignments with eligible office workers. */
+  archivedStaffIds?: string[];
   jobNumber?: string;
   assigneeId?: string;
   assigneeName?: string;

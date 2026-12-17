@@ -436,26 +436,29 @@ type InvoiceStatus string
 
 // Issue defines model for Issue.
 type Issue struct {
-	Actual       *string             `json:"actual,omitempty"`
-	AssigneeId   *openapi_types.UUID `json:"assigneeId,omitempty"`
-	AssigneeName *string             `json:"assigneeName,omitempty"`
-	Description  string              `json:"description"`
-	Expected     *string             `json:"expected,omitempty"`
-	History      []IssueChange       `json:"history"`
-	Id           openapi_types.UUID  `json:"id"`
-	JobNumber    *string             `json:"jobNumber,omitempty"`
-	Kind         string              `json:"kind"`
-	Module       string              `json:"module"`
-	Priority     string              `json:"priority"`
-	ProjectId    *openapi_types.UUID `json:"projectId,omitempty"`
-	ReportedAt   time.Time           `json:"reportedAt"`
-	ReportedBy   openapi_types.UUID  `json:"reportedBy"`
-	ReporterName string              `json:"reporterName"`
-	Reproduction *string             `json:"reproduction,omitempty"`
-	Resolution   *string             `json:"resolution,omitempty"`
-	Status       string              `json:"status"`
-	Title        string              `json:"title"`
-	Version      int64               `json:"version"`
+	Actual *string `json:"actual,omitempty"`
+
+	// ArchivedStaffIds Present for coordinators on archived linked jobs. Intersect these assignments with eligible office workers.
+	ArchivedStaffIds *[]string           `json:"archivedStaffIds,omitempty"`
+	AssigneeId       *openapi_types.UUID `json:"assigneeId,omitempty"`
+	AssigneeName     *string             `json:"assigneeName,omitempty"`
+	Description      string              `json:"description"`
+	Expected         *string             `json:"expected,omitempty"`
+	History          []IssueChange       `json:"history"`
+	Id               openapi_types.UUID  `json:"id"`
+	JobNumber        *string             `json:"jobNumber,omitempty"`
+	Kind             string              `json:"kind"`
+	Module           string              `json:"module"`
+	Priority         string              `json:"priority"`
+	ProjectId        *openapi_types.UUID `json:"projectId,omitempty"`
+	ReportedAt       time.Time           `json:"reportedAt"`
+	ReportedBy       openapi_types.UUID  `json:"reportedBy"`
+	ReporterName     string              `json:"reporterName"`
+	Reproduction     *string             `json:"reproduction,omitempty"`
+	Resolution       *string             `json:"resolution,omitempty"`
+	Status           string              `json:"status"`
+	Title            string              `json:"title"`
+	Version          int64               `json:"version"`
 }
 
 // IssueChange defines model for IssueChange.
