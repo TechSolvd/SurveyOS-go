@@ -59,7 +59,9 @@ func (w *writer) lockProject(ctx context.Context, replay bool) (int64, error) {
 		if version != w.Version {
 			return 0, access.ErrStale
 		}
-		if closed || (held && !(w.Action == "visit.status" && w.Input.Status == "cancelled")) {
+		cancelling := (w.Action == "visit.status" && w.Input.Status == "cancelled") ||
+			(w.Action == "project.stage" && w.Input.Stage == "cancelled")
+		if closed || (held && !cancelling) {
 			return 0, access.ErrConflict
 		}
 	}

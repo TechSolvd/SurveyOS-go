@@ -344,7 +344,7 @@ export function Project({ id, back }: { id: string; back: () => void }) {
             <>
               <Lifecycle job={data.job} back={back} />
               <ProposalPanel project={data} />
-              {editable(data.job) && <StageChange job={data.job} />}
+              <StageChange key={data.job.held ? "held" : "active"} job={data.job} />
             </>
           )}
           <ProjectVisits project={data} />

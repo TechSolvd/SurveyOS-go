@@ -58,7 +58,9 @@ func (w *writer) transition(ctx context.Context) error {
 }
 
 func (w *writer) setStage(ctx context.Context, stage string) error {
-	tag, err := w.tx.Exec(ctx, `UPDATE projects SET stage=$3,stage_entered_at=statement_timestamp()
+	tag, err := w.tx.Exec(ctx, `UPDATE projects SET stage=$3,stage_entered_at=statement_timestamp(),
+        held_at=CASE WHEN $3 <> 'cancelled' THEN held_at END,
+        hold_reason=CASE WHEN $3 <> 'cancelled' THEN hold_reason END
         WHERE office_id=$1 AND id=$2 AND version=$4`, w.OfficeID, w.ID, stage, w.Version)
 	if err != nil {
 		return err

@@ -171,3 +171,17 @@ func TestArchiveInvoiceRace(t *testing.T) {
 		f.check("(SELECT archived_at IS NULL FROM projects) AND (SELECT status='draft' FROM invoices)")
 	}
 }
+
+func TestCancelDuringHold(t *testing.T) {
+	f := sentProposal(t)
+	p := f.do("project.hold", f.project, "", Input{Reason: "Weather"})
+	cancel := workCommand(f.north, "project.stage", p, "", Input{Stage: "cancelled", Reason: "Client withdrew"})
+	f.run(f.employee, cancel, access.ErrForbidden)
+	result := f.run(f.manager, cancel, nil)
+	require.Equal(t, p.Version+1, result.Version)
+	require.Equal(t, result, f.run(f.manager, cancel, nil))
+	f.check("SELECT stage='cancelled' AND held_at IS NULL AND hold_reason IS NULL FROM projects WHERE id=$1", p.ID)
+	f.check("SELECT status='superseded' FROM proposal_revisions WHERE id=$1", f.offer.ID)
+	f.check("SELECT held FROM project_history WHERE project_id=$1 AND version=$2", p.ID, p.Version)
+	f.check("SELECT NOT held AND stage='cancelled' FROM project_history WHERE project_id=$1 AND version=$2", p.ID, result.Version)
+}

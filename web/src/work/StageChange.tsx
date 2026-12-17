@@ -34,11 +34,17 @@ export function StageChange({ job }: { job: Job }) {
     setStage("");
   };
   const options = transitions[from || job.stage];
-  if (!options) return null;
+  if (!options || (job.held && job.stage === "delivered")) return null;
   if (!from)
     return (
-      <button className="button" onClick={() => setFrom(job.stage)}>
-        Change stage
+      <button
+        className="button"
+        onClick={() => {
+          setFrom(job.stage);
+          if (job.held) setStage("cancelled");
+        }}
+      >
+        {job.held ? "Cancel project" : "Change stage"}
       </button>
     );
 
@@ -71,20 +77,22 @@ export function StageChange({ job }: { job: Job }) {
             : undefined,
       })}
     >
-      <label className="field">
-        Next stage
-        <select required value={stage} onChange={(event) => setStage(event.target.value)}>
-          <option value="" disabled>
-            Choose an action
-          </option>
-          {options.map((option) => (
-            <option key={option} value={option}>
-              {stageLabel(from, option)}
+      {!job.held && (
+        <label className="field">
+          Next stage
+          <select required value={stage} onChange={(event) => setStage(event.target.value)}>
+            <option value="" disabled>
+              Choose an action
             </option>
-          ))}
-          {from !== "delivered" && <option value="cancelled">Cancel project</option>}
-        </select>
-      </label>
+            {options.map((option) => (
+              <option key={option} value={option}>
+                {stageLabel(from, option)}
+              </option>
+            ))}
+            {from !== "delivered" && <option value="cancelled">Cancel project</option>}
+          </select>
+        </label>
+      )}
       {reason && (
         <label key={reason} className="field">
           {reason}

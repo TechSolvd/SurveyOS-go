@@ -107,6 +107,10 @@ test("hold and resume preserve the stage, archive and restore preserve the termi
   await button("Confirm hold").click();
   await expect(page.getByText("Hold reason · Awaiting access")).toBeVisible();
   await expect(button("Change stage")).toHaveCount(0);
+  await button("Cancel project").click();
+  await expect(page.getByLabel("Cancellation reason")).toBeVisible();
+  await expect(page.getByLabel("Next stage")).toHaveCount(0);
+  await button("Cancel").click();
   await button("Resume project").click();
   await button("Confirm resume").click();
   await expect(page.getByText("260001 · research", { exact: true })).toBeVisible();
