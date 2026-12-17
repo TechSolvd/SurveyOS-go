@@ -48,6 +48,7 @@ test("an assigned employee records elapsed minutes, corrects billability, voids 
   ] as const;
   let step = 0;
   const button = (name: string) => page.getByRole("button", { name, exact: true });
+  const commandKeys = new Set<string>();
   await page.route("**/api/v1/**", (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
@@ -114,7 +115,10 @@ test("an assigned employee records elapsed minutes, corrects billability, voids 
     expect(request.method()).toBe("POST");
     expect(request.headers()["x-csrf-token"]).toBe("fixture");
     expect(request.headers()["if-match"]).toBe('"' + (step + 1) + '"');
-    expect(request.headers()["idempotency-key"]).toMatch(/^[a-f0-9-]{36}$/);
+    const key = request.headers()["idempotency-key"]!;
+    expect(key).toMatch(/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i);
+    expect(commandKeys.has(key)).toBe(false);
+    commandKeys.add(key);
     const [action, body] = actions[step]!;
     expect(path).toBe(`/api/v1/offices/${officeId}/commands/${action}`);
     expect(request.postDataJSON()).toEqual(body);

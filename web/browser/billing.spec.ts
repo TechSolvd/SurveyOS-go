@@ -36,6 +36,7 @@ test("billing reconciles a partial receipt, final payment and reversal without d
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
       true,
     );
+  const commandKeys = new Set<string>();
   await page.route("**/api/v1/**", (route) => {
     const request = route.request();
     const url = new URL(request.url());
@@ -106,7 +107,10 @@ test("billing reconciles a partial receipt, final payment and reversal without d
     const command = commands[version]!;
     expect(url.pathname).toBe("/api/v1/offices/" + officeId + "/commands/" + command.action);
     expect(request.headers()["if-match"]).toBe('"' + (version || job.version) + '"');
-    expect(request.headers()["idempotency-key"]).toMatch(/^[a-f0-9-]{36}$/);
+    const key = request.headers()["idempotency-key"]!;
+    expect(key).toMatch(/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i);
+    expect(commandKeys.has(key)).toBe(false);
+    commandKeys.add(key);
     expect(request.headers()["x-csrf-token"]).toBe("fixture");
     expect(request.postDataJSON()).toEqual(command.body);
     version++;

@@ -154,7 +154,11 @@ it("rejects zero and excess precision and retries a lost receipt with the same k
   await click("Retry");
   await screen.findByText("Welcome back");
   expect(request.mock.calls[2]).toEqual(request.mock.calls[3]);
-  expect(new Headers(request.mock.calls[2]?.[1]?.headers).get("If-Match")).toBe('"2"');
+  const headers = new Headers(request.mock.calls[2]?.[1]?.headers);
+  expect(headers.get("Idempotency-Key")).toMatch(
+    /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i,
+  );
+  expect(headers.get("If-Match")).toBe('"2"');
 });
 
 it("sends a reasoned void for a draft and never offers payment on it", async () => {
