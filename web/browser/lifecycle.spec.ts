@@ -7,6 +7,7 @@ test("hold and resume preserve the stage, archive and restore preserve the termi
   const staffId = "00000000-0000-4000-8000-000000000002";
   const id = "00000000-0000-4000-8000-000000000003";
   const asOf = "2026-01-05T15:00:00Z";
+  const task = { id: "00000000-0000-4000-8000-000000000004", title: "Review", status: "open" };
   const job = {
     id,
     version: 1,
@@ -17,7 +18,7 @@ test("hold and resume preserve the stage, archive and restore preserve the termi
     service: "Boundary",
     siteAddress: "22 Test Lane",
     held: false,
-    openTasks: 0,
+    openTasks: 1,
     openVisits: 0,
     createdAt: asOf,
     stageEnteredAt: asOf,
@@ -26,6 +27,7 @@ test("hold and resume preserve the stage, archive and restore preserve the termi
   };
   const expected = [
     ["project.hold", { reason: "Awaiting access" }],
+    ["task.status", { status: "cancelled" }],
     ["project.resume", {}],
     ["project.stage", { stage: "cancelled", reason: "Duplicate request" }],
     ["project.archive", {}],
@@ -66,7 +68,7 @@ test("hold and resume preserve the stage, archive and restore preserve the termi
     }
     if (url.pathname === "/api/v1/projects/" + id) {
       expect(job.archivedAt).toBeUndefined();
-      return json({ job, history: [], assignments: [], tasks: [] });
+      return json({ job, history: [], assignments: [], tasks: [task] });
     }
     const action = url.pathname.split("/").at(-1)!;
     if (action === "project.view") return json({ id, version: job.version });
@@ -76,11 +78,18 @@ test("hold and resume preserve the stage, archive and restore preserve the termi
     expect(request.headers()["idempotency-key"]).toBeTruthy();
     const [operation, input] = expected[job.version - 1]!;
     expect(action).toBe(operation);
-    expect(request.postDataJSON()).toEqual({ id, input });
+    expect(request.postDataJSON()).toEqual(
+      action === "task.status" ? { id, childId: task.id, input } : { id, input },
+    );
     switch (action) {
       case "project.hold":
         job.held = true;
         job.holdReason = "Awaiting access";
+        break;
+      case "task.status":
+        expect(job.held).toBe(true);
+        task.status = "cancelled";
+        job.openTasks = 0;
         break;
       case "project.resume":
         job.held = false;
@@ -110,6 +119,14 @@ test("hold and resume preserve the stage, archive and restore preserve the termi
   await button("Cancel project").click();
   await expect(page.getByLabel("Cancellation reason")).toBeVisible();
   await expect(page.getByLabel("Next stage")).toHaveCount(0);
+  await expect(button("Save stage")).toBeDisabled();
+  await expect(button("Start")).toHaveCount(0);
+  page.once("dialog", (dialog) => dialog.accept());
+  await button("Cancel task").click();
+  await expect(button("Cancel task")).toHaveCount(0);
+  await expect(button("Apply my draft to version 3")).toBeVisible();
+  await button("Apply my draft to version 3").click();
+  await expect(button("Save stage")).toBeEnabled();
   await button("Cancel").click();
   await button("Resume project").click();
   await button("Confirm resume").click();
@@ -132,5 +149,5 @@ test("hold and resume preserve the stage, archive and restore preserve the termi
   await expect(page.getByText("260001 · cancelled", { exact: true })).toBeVisible();
   await expect(button("Change stage")).toHaveCount(0);
   await expect(button("Add task")).toHaveCount(0);
-  expect(job.version).toBe(6);
+  expect(job.version).toBe(7);
 });

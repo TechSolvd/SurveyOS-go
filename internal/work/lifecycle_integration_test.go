@@ -185,3 +185,38 @@ func TestCancelDuringHold(t *testing.T) {
 	f.check("SELECT held FROM project_history WHERE project_id=$1 AND version=$2", p.ID, p.Version)
 	f.check("SELECT NOT held AND stage='cancelled' FROM project_history WHERE project_id=$1 AND version=$2", p.ID, result.Version)
 }
+
+func TestCancelTaskDuringHold(t *testing.T) {
+	for _, state := range []string{"open", "in_progress"} {
+		t.Run(state, func(t *testing.T) {
+			f := setupCommands(t)
+			p := visitProject(f, f.north, f.manager, f.worker)
+			task := Input{Title: "Survey", AssigneeID: f.worker}
+			p = f.do("task.create", p, "", task)
+			id := f.query("SELECT id::text FROM tasks")
+			progress := Input{Status: "in_progress"}
+			if state == "in_progress" {
+				p = f.do("task.status", p, id, progress)
+			}
+			cancel := Input{Status: "cancelled"}
+			stale := workCommand(f.north, "task.status", p, id, cancel)
+			p = f.do("project.hold", p, "", Input{Reason: "Weather"})
+			stop := Input{Stage: "cancelled", Reason: "Withdrawn"}
+			f.run(f.manager, workCommand(f.north, "project.stage", p, "", stop), access.ErrConflict)
+			f.run(f.manager, stale, access.ErrStale)
+			f.run(f.manager, workCommand(f.north, "task.status", p, id, progress), access.ErrConflict)
+			f.run(f.employee, workCommand(f.north, "task.status", p, id, Input{Status: "done"}), access.ErrConflict)
+			f.run(f.manager, workCommand(f.north, "task.edit", p, id, task), access.ErrConflict)
+			cmd := workCommand(f.north, "task.status", p, id, cancel)
+			f.run(f.employee, cmd, access.ErrForbidden)
+			result := f.run(f.manager, cmd, nil)
+			require.Equal(t, result, f.run(f.manager, cmd, nil))
+			require.Equal(t, p.Version+1, result.Version)
+			f.check("SELECT status='cancelled' FROM tasks WHERE id=$1", id)
+			f.check("SELECT held AND stage='research' FROM project_history WHERE project_id=$1 AND version=$2", p.ID, result.Version)
+			f.run(f.manager, workCommand(f.north, "task.status", result, id, cancel), access.ErrConflict)
+			f.do("project.stage", result, "", stop)
+			f.check("SELECT stage='cancelled' AND held_at IS NULL FROM projects WHERE id=$1", p.ID)
+		})
+	}
+}

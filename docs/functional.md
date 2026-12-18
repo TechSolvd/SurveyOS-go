@@ -144,7 +144,8 @@ and end-exclusive. Use exact USD cents for these scenarios and production invoic
 - **D.** Hold a nonterminal job with reason and resume to the same stage.
   Block advancement, new production activity and proposal decisions while
   held. Keep prior visits visible and flagged for rescheduling or cancellation.
-  Permit cancellation during a hold and reschedule after resuming.
+  Coordinators may cancel open or in-progress tasks and outstanding visits
+  during a hold. Resume before rescheduling visits or advancing tasks.
   Billing reconciliation remains possible on held and terminal jobs.
 - **E.** Archive only complete or cancelled jobs without outstanding balances
   or draft invoices. Exclude them from active work and recents. A coordinator

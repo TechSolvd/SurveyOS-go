@@ -50,6 +50,7 @@ export function StageChange({ job }: { job: Job }) {
 
   const reason = reasonLabel(from, stage);
   const closing = stage === "complete" || stage === "cancelled";
+  const resolve = job.held ? "Cancel" : "Complete or cancel";
   return (
     <Editor
       parent={job}
@@ -61,9 +62,9 @@ export function StageChange({ job }: { job: Job }) {
         from !== job.stage
           ? "The project stage changed. Close this form and review the current stage."
           : closing && job.openTasks > 0
-            ? "Complete or cancel all open tasks first."
+            ? `${resolve} all open tasks first.`
             : closing && (job.openVisits ?? 0) > 0
-              ? "Complete or cancel all open visits first."
+              ? `${resolve} all open visits first.`
               : undefined
       }
       input={(form) => ({
