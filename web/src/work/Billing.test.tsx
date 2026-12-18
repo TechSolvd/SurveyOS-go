@@ -257,3 +257,66 @@ it("refreshes the open billing panel after archiving from a coordinator's projec
   expect(request.mock.calls.filter(([url]) => url.startsWith("/api/v1/billing?"))).toHaveLength(2);
   expect(screen.queryByRole("button", { name: /New invoice|Billing files for/ })).toBeNull();
 });
+
+it.each(["archive", "restore"])("replaces a pending initial billing read on %s", async (action) => {
+  const archive = action === "archive";
+  const now = "2026-01-01T12:00:00Z";
+  const terminal = {
+    ...job,
+    stage: "complete",
+    held: false,
+    openTasks: 0,
+    openVisits: 0,
+    createdAt: now,
+    stageEnteredAt: now,
+    archivedAt: archive ? undefined : now,
+  };
+  const empty = { officeId: office.id, asOf: now, rows: [], total: 0 };
+  const dashboard = { ...empty, rows: [terminal], total: 1 };
+  const request = start(
+    {
+      ...employee,
+      offices: [{ ...office, permissions: ["billing.read", "dashboard.read"], coordinator: true }],
+    },
+    ...(archive
+      ? [
+          dashboard,
+          { id: job.id, version: 3 },
+          { job: terminal, assignments: [], tasks: [], history: [] },
+        ]
+      : [empty, dashboard]),
+  );
+  if (archive) {
+    fireEvent.click(await screen.findByText("260001"));
+    await click("Archive project");
+  } else {
+    await click("Job archive");
+    await click("Restore project");
+    fill("Restore reason", "Review records");
+  }
+
+  let finish!: (response: Response) => void;
+  const pending = new Promise<Response>((resolve) => {
+    finish = resolve;
+  });
+  request.mockImplementationOnce(() => pending);
+  await click("Open billing");
+  await screen.findByText("Loading…");
+  const first = request.mock.calls.at(-1);
+  expect(first?.[0]).toMatch(/^\/api\/v1\/billing\?/);
+  request.mockResolvedValueOnce(Response.json({ id: job.id, version: 4 }));
+  request.mockImplementation(async (url) =>
+    Response.json(
+      url.startsWith("/api/v1/billing?")
+        ? { ...data, jobs: [{ ...job, archived: archive, version: 4 }], invoices: [] }
+        : empty,
+    ),
+  );
+  await click("Confirm " + action);
+  await screen.findByText(archive ? "No assigned work" : "No archived jobs");
+  expect(first?.[1]?.signal?.aborted).toBe(true);
+  finish(Response.json({ ...data, jobs: [{ ...job, archived: !archive }], invoices: [] }));
+  await click("Invoices · 0");
+  expect(!!screen.queryByRole("button", { name: "New invoice" })).toBe(!archive);
+  expect(!!screen.queryByRole("button", { name: /Billing files for/ })).toBe(!archive);
+});
