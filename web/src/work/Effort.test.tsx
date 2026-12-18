@@ -49,14 +49,29 @@ const detail: ProjectDetail = {
   ],
 };
 
-function show(project = detail, coordinator = false, editable = true) {
+const withLiveEntry: ProjectDetail = {
+  ...detail,
+  timeEntries: [
+    {
+      id: "live",
+      startedAt: instant,
+      endedAt: "2025-01-05T13:15:00Z",
+      minutes: 15,
+      activity: "field",
+      billable: true,
+    },
+    ...(detail.timeEntries ?? []),
+  ],
+};
+
+function show(project = detail, coordinator = false, editable = true, employeeRole = true) {
   const office = {
     id: "office",
     name: "North",
     timeZone: "America/New_York",
     permissions: ["dashboard.read"],
     coordinator,
-    employee: true,
+    employee: employeeRole,
   };
   const employee = {
     userId: "user",
@@ -107,8 +122,49 @@ it.each([0, undefined])(
   },
 );
 
-it("blocks edits on held or closed work", () => {
+it("hides edit controls when the only entry is already voided", () => {
   show(detail, true, false);
+  expect(screen.queryByRole("button")).toBeNull();
+});
+
+it.each([
+  { stage: "field", held: true },
+  { stage: "complete", held: false },
+  { stage: "cancelled", held: false },
+])("allows reasoned changes to live time only on $stage jobs (held: $held)", (state) => {
+  show({ ...withLiveEntry, job: { ...job, ...state } }, true, false);
+  expect(screen.queryByRole("button", { name: "Record time" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Update points" })).toBeNull();
+  expect(screen.getByText(/Voided.*Duplicate/)).toBeTruthy();
+  for (const [open, submit] of [
+    ["Correct time", "Save correction"],
+    ["Void entry", "Confirm void"],
+  ] as const) {
+    fireEvent.click(screen.getByRole("button", { name: open }));
+    fireEvent.change(screen.getByLabelText("Reason for change"), { target: { value: "   " } });
+    fireEvent.click(screen.getByRole("button", { name: submit }));
+    expect(screen.getByRole("alert").textContent).toContain("Enter a reason");
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  }
+});
+
+it("keeps archived entries read-only", () => {
+  show({ ...withLiveEntry, job: { ...job, stage: "complete", archivedAt: instant } }, true, false);
+  expect(screen.queryByRole("button")).toBeNull();
+});
+
+it.each(["assignment", "employee role"])("hides personal entries after loss of %s", (loss) => {
+  show(
+    {
+      ...withLiveEntry,
+      job: { ...job, held: true },
+      assignments: loss === "assignment" ? [] : detail.assignments,
+    },
+    true,
+    false,
+    loss !== "employee role",
+  );
+  expect(screen.queryByText("My time entries")).toBeNull();
   expect(screen.queryByRole("button")).toBeNull();
 });
 

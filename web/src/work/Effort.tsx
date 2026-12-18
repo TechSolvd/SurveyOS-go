@@ -234,7 +234,7 @@ function TimeEditor({
   );
 }
 
-function Entry({ entry, job, editable }: { entry: TimeEntry; job: Job; editable: boolean }) {
+function Entry({ entry, job }: { entry: TimeEntry; job: Job }) {
   const { office } = useOffice();
   const [mode, setMode] = useState<"correct" | "void">();
   return (
@@ -253,7 +253,7 @@ function Entry({ entry, job, editable }: { entry: TimeEntry; job: Job; editable:
           Voided {timestamp(entry.voidedAt, office)} · {entry.voidReason}
         </p>
       ) : (
-        editable &&
+        !job.archivedAt &&
         (mode ? (
           <TimeEditor
             job={job}
@@ -316,7 +316,7 @@ export function ProjectEffort({
           {timeEntries?.length ? (
             <ul className="effort">
               {timeEntries.map((entry) => (
-                <Entry key={entry.id} job={job} entry={entry} editable={editable} />
+                <Entry key={entry.id} job={job} entry={entry} />
               ))}
             </ul>
           ) : (

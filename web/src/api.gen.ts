@@ -2324,7 +2324,10 @@ export const getRunCommandUrl = (officeId: string, action: string) => {
  * optional note. Use explicit offsets and minute-aligned past times.
  * time.correct adds childId and input.reason to the replacement.
  * time.void takes childId and input.reason. All three require current
- * employee assignment. project.points takes a coordinator's independent
+ * employee assignment. Corrections and voids of own entries remain
+ * available on held, complete and cancelled jobs until archived.
+ * New entries and point updates require an open job off hold.
+ * project.points takes a coordinator's independent
  * collectedPoints count. All four use project id and version.
  * project.production uses the current active
  * project id and version and one input.record. Use recordType research

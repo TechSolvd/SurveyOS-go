@@ -1,8 +1,20 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 test("an assigned employee records elapsed minutes, corrects billability, voids a duplicate and updates field progress", async ({
   page,
 }) => {
+  await exerciseTime(page);
+});
+
+test("assigned employees can correct and void existing time on hold", async ({ page }) => {
+  await exerciseTime(page, "held");
+});
+
+test("assigned employees can correct and void existing time after completion", async ({ page }) => {
+  await exerciseTime(page, "complete");
+});
+
+async function exerciseTime(page: Page, state: "active" | "held" | "complete" = "active") {
   const id = "00000000-0000-4000-8000-000000000001";
   const officeId = "00000000-0000-4000-8000-000000000002";
   const staffId = "00000000-0000-4000-8000-000000000003";
@@ -15,11 +27,11 @@ test("an assigned employee records elapsed minutes, corrects billability, voids 
     id,
     name: "Test survey",
     jobNumber: "250001",
-    stage: "field",
+    stage: state === "complete" ? "complete" : "field",
     clientName: "Example",
     service: "Boundary",
     siteAddress: "Test lane",
-    held: false,
+    held: state === "held",
     openTasks: 0,
     createdAt: asOf,
     stageEnteredAt: asOf,
@@ -46,7 +58,7 @@ test("an assigned employee records elapsed minutes, corrects billability, voids 
     ["time.void", { id, childId: second, input: { reason: "Duplicate" } }],
     ["project.points", { id, input: { collectedPoints: 125 } }],
   ] as const;
-  let step = 0;
+  let step = state === "active" ? 0 : 1;
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   const commandKeys = new Set<string>();
   await page.route("**/api/v1/**", (route) => {
@@ -75,7 +87,7 @@ test("an assigned employee records elapsed minutes, corrects billability, voids 
             name: "North",
             permissions: ["dashboard.read"],
             employee: true,
-            coordinator: true,
+            coordinator: state === "active",
             timeZone: "America/New_York",
           },
         ],
@@ -83,7 +95,7 @@ test("an assigned employee records elapsed minutes, corrects billability, voids 
     if (path === "/api/v1/dashboard")
       return json({
         officeId,
-        rows: [{ ...job, version: 1 }],
+        rows: [{ ...job, version: step + 1 }],
         total: 1,
         asOf,
         personalEffort: effort,
@@ -111,7 +123,7 @@ test("an assigned employee records elapsed minutes, corrects billability, voids 
                   { ...original, voidedAt: asOf, voidReason: "Internal work" },
                 ],
       });
-    if (path.endsWith("/project.view")) return json({ id, version: 1 });
+    if (path.endsWith("/project.view")) return json({ id, version: step + 1 });
     expect(request.method()).toBe("POST");
     expect(request.headers()["x-csrf-token"]).toBe("fixture");
     expect(request.headers()["if-match"]).toBe('"' + (step + 1) + '"');
@@ -128,13 +140,20 @@ test("an assigned employee records elapsed minutes, corrects billability, voids 
   await page.goto("/");
   await expect(page.getByText("My time across office assignments")).toBeVisible();
   await page.getByRole("button", { name: /250001/ }).click();
-  await button("Record time").click();
-  await page.getByRole("combobox", { name: "Activity", exact: true }).selectOption("field");
-  await page.getByLabel(/Work start/).fill("2025-01-05T10:00");
-  await page.getByLabel("Minutes worked").fill("45");
-  await page.getByLabel("Billable", { exact: true }).check();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await button("Save time").click();
+  if (state === "active") {
+    await button("Record time").click();
+    await page.getByRole("combobox", { name: "Activity", exact: true }).selectOption("field");
+    await page.getByLabel(/Work start/).fill("2025-01-05T10:00");
+    await page.getByLabel("Minutes worked").fill("45");
+    await page.getByLabel("Billable", { exact: true }).check();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+      true,
+    );
+    await button("Save time").click();
+  } else {
+    await expect(button("Correct time")).toBeVisible();
+    await expect(button("Record time")).toHaveCount(0);
+  }
   await button("Correct time").click();
   await page.getByLabel("Billable", { exact: true }).uncheck();
   await page.getByLabel("Reason for change").fill("Internal work");
@@ -146,10 +165,16 @@ test("an assigned employee records elapsed minutes, corrects billability, voids 
   await button("Confirm void").click();
   await expect(page.getByText(/Voided.*Duplicate/)).toBeVisible();
   await expect(button("Correct time")).toHaveCount(0);
+  if (state !== "active") {
+    await expect(button("Void entry")).toHaveCount(0);
+    await expect(button("Record time")).toHaveCount(0);
+    expect(step).toBe(3);
+    return;
+  }
   await button("Update points").click();
   await page.getByLabel("Total collected points").fill("125");
   await button("Save point count").click();
   await expect(page.getByText("Collected points · 125 of 100 · 125%")).toBeVisible();
   await expect(page.getByText("250001 · field")).toBeVisible();
   expect(step).toBe(4);
-});
+}

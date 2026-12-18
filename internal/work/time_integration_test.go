@@ -63,6 +63,78 @@ func TestTimeOwnershipCorrectionsAndRollbacks(t *testing.T) {
 	require.NoError(t, err)
 	require.Empty(t, detail.TimeEntries)
 	require.Equal(t, int64(45), detail.Effort.WorkedMinutes)
+
+	// Cancellation cannot restore the former assignee's access or transfer ownership.
+	project = f.do("project.stage", project, "", Input{Stage: "cancelled", Reason: "Client withdrew"})
+	input.Billable = true
+	input.Reason = "Client work"
+	for _, actor := range [][32]byte{f.employee, f.second} {
+		f.run(actor, workCommand(f.north, "time.correct", project, active, input), access.ErrNotFound)
+		f.run(actor, workCommand(f.north, "time.void", project, active, Input{Reason: "Duplicate"}), access.ErrNotFound)
+	}
+	f.check("SELECT voided_at IS NULL AND NOT billable FROM time_entries WHERE id=$1", active)
+}
+
+func TestTimeCorrectionsAfterWorkStops(t *testing.T) {
+	for _, state := range []string{"held", "complete", "cancelled", "archived"} {
+		t.Run(state, func(t *testing.T) {
+			f := setupCommands(t)
+			p := effortProject(f, f.north, f.manager)
+			record := Input{Activity: "field", StartedAt: "2024-01-01T08:00:00Z", EndedAt: "2024-01-01T09:00:00Z", Billable: true}
+			p = f.run(f.employee, workCommand(f.north, "time.create", p, "", record), nil)
+			original := f.query("SELECT id::text FROM time_entries")
+			before := p
+			switch state {
+			case "held":
+				p = f.do("project.hold", p, "", Input{Reason: "Weather"})
+			case "complete":
+				p = f.do("project.stage", p, "", Input{Stage: "drafting", Reason: "Office only"})
+				p = f.do("project.stage", p, "", Input{Stage: "review"})
+				p = f.do("project.stage", p, "", Input{Stage: "delivered", Outcome: "approved"})
+				p = f.do("project.stage", p, "", Input{Stage: "complete"})
+			case "cancelled", "archived":
+				p = f.do("project.stage", p, "", Input{Stage: "cancelled", Reason: "Client withdrew"})
+				if state == "archived" {
+					p = f.do("project.archive", p, "", Input{})
+				}
+			}
+			replacement := record
+			replacement.Billable = false
+			replacement.Reason = "Internal work"
+			correct := workCommand(f.north, "time.correct", p, original, replacement)
+			void := Input{Reason: "Wrong job"}
+			if state == "archived" {
+				f.run(f.employee, correct, access.ErrNotFound)
+				f.run(f.employee, workCommand(f.north, "time.void", p, original, void), access.ErrNotFound)
+				f.check("SELECT version=$1 AND archived_at IS NOT NULL FROM projects", p.Version)
+				f.check("SELECT count(*)=1 AND bool_and(voided_at IS NULL) FROM time_entries")
+				return
+			}
+
+			// Use a nonoverlapping interval so only the lifecycle guard can reject it.
+			record.StartedAt, record.EndedAt = "2024-01-01T09:00:00Z", "2024-01-01T10:00:00Z"
+			f.run(f.employee, workCommand(f.north, "time.create", p, "", record), access.ErrConflict)
+			f.run(f.employee, workCommand(f.north, "time.correct", before, original, replacement), access.ErrStale)
+			f.run(f.second, correct, access.ErrNotFound)
+			corrected := f.run(f.employee, correct, nil)
+			require.Equal(t, corrected, f.run(f.employee, correct, nil))
+			require.Equal(t, p.Version+1, corrected.Version)
+			f.check("SELECT void_reason='Internal work' AND billable FROM time_entries WHERE id=$1", original)
+			active := f.query("SELECT id::text FROM time_entries WHERE replaces_id=$1 AND voided_at IS NULL AND NOT billable", original)
+
+			f.run(f.employee, workCommand(f.north, "time.void", p, active, void), access.ErrStale)
+			remove := workCommand(f.north, "time.void", corrected, active, void)
+			f.run(f.second, remove, access.ErrNotFound)
+			voided := f.run(f.employee, remove, nil)
+			require.Equal(t, voided, f.run(f.employee, remove, nil))
+			require.Equal(t, p.Version+2, voided.Version)
+			f.check("SELECT count(*)=2 AND bool_and(voided_at IS NOT NULL) FROM time_entries")
+			f.check("SELECT void_reason='Wrong job' FROM time_entries WHERE id=$1", active)
+			f.check("SELECT count(*)=3 FROM audit_events WHERE action LIKE 'time.%'")
+			f.check("SELECT count(*)=2 FROM project_history WHERE project_id=$1 AND version>$2", p.ID, p.Version)
+			f.check("SELECT CASE WHEN held_at IS NOT NULL THEN 'held' ELSE stage END=$1 FROM projects", state)
+		})
+	}
 }
 
 func TestTimeRacesAcrossOffices(t *testing.T) {
