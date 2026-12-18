@@ -2318,6 +2318,9 @@ export const getRunCommandUrl = (officeId: string, action: string) => {
  * visit.create and visit.edit require title, activity, startsAt, endsAt
  * and staffIds. Specify the office-local offset at each boundary.
  * visit.edit and visit.status also require the visit childId.
+ * On hold, coordinators can cancel open or in-progress tasks and
+ * outstanding visits using task.status or visit.status with the project
+ * id, version, childId and input.status set to cancelled.
  * See docs/technical.md for the full allowlists.
  * For time.create supply activity, startedAt,
  * billable and exactly one of endedAt or positive whole minutes, plus

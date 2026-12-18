@@ -208,8 +208,9 @@ billableMinutes and billableFieldMinutes via `GET /billable-effort` with
 officeId and projectId. Point counts do not derive from scheduled or worked time.
 
 Coordinators can hold and resume without changing stage. Keep visits visible
-during a hold. Visits may be cancelled during the hold but require resumption
-before rescheduling. A coordinator may also cancel the job before delivery
+during a hold. Coordinators may cancel open or in-progress tasks and
+outstanding visits on hold. Resume before other task changes or rescheduling.
+A coordinator may also cancel the job before delivery
 once all tasks and visits are closed. Clear the hold in the same transaction
 and retain its history. No other stage transition is allowed on hold. Filter
 heldCount and openVisits with the dashboard rows. Keep holdReason restricted

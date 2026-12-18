@@ -59,7 +59,7 @@ func (w *writer) lockProject(ctx context.Context, replay bool) (int64, error) {
 		if version != w.Version {
 			return 0, access.ErrStale
 		}
-		cancelling := (w.Action == "visit.status" && w.Input.Status == "cancelled") ||
+		cancelling := ((w.Action == "visit.status" || w.Action == "task.status") && w.Input.Status == "cancelled") ||
 			(w.Action == "project.stage" && w.Input.Stage == "cancelled")
 		// A correction reconciles existing time without reopening production.
 		correcting := w.Action == "time.correct" || w.Action == "time.void"

@@ -227,7 +227,9 @@ function TaskRow({ task, project }: { task: WorkTask; project: ProjectDetail }) 
   const { send, locked, feedback } = useWrite(() => edit(false));
   const name = project.assignments.find((a) => a.staffId === task.assigneeId)?.displayName;
   const own = !!employee.staffId && task.assigneeId === employee.staffId;
-  const active = editable(project.job) && (task.status === "open" || task.status === "in_progress");
+  const active = task.status === "open" || task.status === "in_progress";
+  const canWork = editable(project.job);
+  const canCancel = office.coordinator && ongoing(project.job);
   const change = (status: string) =>
     send(
       "task.status",
@@ -245,26 +247,27 @@ function TaskRow({ task, project }: { task: WorkTask; project: ProjectDetail }) 
         </p>
       </div>
       {active &&
-        (editing ? (
+        (canCancel || (canWork && own)) &&
+        (canWork && editing ? (
           <TaskEditor task={task} project={project} close={() => edit(false)} />
         ) : (
           <fieldset disabled={locked} className="line">
-            {office.coordinator && (
+            {canWork && office.coordinator && (
               <button className="button" onClick={() => edit(true)}>
                 Edit task
               </button>
             )}
-            {office.coordinator && task.status === "open" && (
+            {canWork && office.coordinator && task.status === "open" && (
               <button className="button" onClick={() => change("in_progress")}>
                 Start
               </button>
             )}
-            {(office.coordinator || own) && (
+            {canWork && (office.coordinator || own) && (
               <button className="button" onClick={() => change("done")}>
                 Complete
               </button>
             )}
-            {office.coordinator && (
+            {canCancel && (
               <button
                 className="link"
                 onClick={() => {
@@ -281,8 +284,12 @@ function TaskRow({ task, project }: { task: WorkTask; project: ProjectDetail }) 
   );
 }
 
+function ongoing(job: Job) {
+  return !job.archivedAt && job.stage !== "complete" && job.stage !== "cancelled";
+}
+
 function editable(job: Job) {
-  return !job.held && job.stage !== "complete" && job.stage !== "cancelled";
+  return !job.held && ongoing(job);
 }
 
 function Summary({ job }: { job: Job }) {

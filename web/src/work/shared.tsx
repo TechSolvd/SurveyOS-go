@@ -180,6 +180,10 @@ export function useWrite(done: (result: WorkResult) => void) {
         response.status === 404 ||
         (action !== "project.view" && [200, 201, 409, 412].includes(response.status))
       ) {
+        // An initial billing request has no cached data, so TanStack would
+        // reuse its pre-command response even during an explicit refetch.
+        const billingKey = [...prefix(context), "billing"];
+        await client.cancelQueries({ queryKey: billingKey });
         // Conversion and archival remove the current resource. Keep its
         // editor mounted until success navigates to the new view. If
         // the editor already closed, refresh the active view instead.
@@ -194,7 +198,7 @@ export function useWrite(done: (result: WorkResult) => void) {
         // Billing can remain open alongside the editor during navigation.
         if (navigating)
           await client.refetchQueries({
-            queryKey: [...prefix(context), "billing"],
+            queryKey: billingKey,
             type: "active",
           });
       }

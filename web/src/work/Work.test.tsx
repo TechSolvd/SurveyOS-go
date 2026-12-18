@@ -735,8 +735,38 @@ it("shows scoped hold and visit counts while keeping lifecycle controls coordina
   await click(/260001/);
   await screen.findByText("Check plats");
   expect(
-    screen.queryByRole("button", { name: /resume project|complete|add task|change stage/i }),
+    screen.queryByRole("button", {
+      name: /resume project|complete|cancel task|add task|change stage/i,
+    }),
   ).toBeNull();
+});
+
+it("lets coordinators cancel unfinished tasks during a hold while keeping other edits blocked", async () => {
+  const held = { ...job, held: true, openVisits: 1 };
+  const tasks = [
+    detail.tasks[0],
+    { ...detail.tasks[1], status: "in_progress" },
+    { id: "closed", title: "Submitted", status: "done" },
+    { id: "cancelled", title: "Duplicate", status: "cancelled" },
+  ];
+  start(coordinator, home, { id: job.id, version: 3 }, { ...detail, job: held, tasks });
+  await click(/260001/);
+  await click(/^cancel project$/i);
+  await screen.findByText("Cancel all open tasks first.");
+  expect(screen.getByRole("button", { name: "Save stage" }).hasAttribute("disabled")).toBe(true);
+  expect(screen.getAllByRole("button", { name: "Cancel task" })).toHaveLength(2);
+  expect(
+    screen.queryByRole("button", { name: /^(add task|edit task|start|complete)$/i }),
+  ).toBeNull();
+});
+
+it("directs coordinators to cancel open visits on a held job", async () => {
+  const held = { ...job, held: true, openTasks: 0, openVisits: 1 };
+  start(coordinator, home, { id: job.id, version: 3 }, { ...detail, job: held, tasks: [] });
+  await click(/260001/);
+  await click(/^cancel project$/i);
+  await screen.findByText("Cancel all open visits first.");
+  expect(screen.getByRole("button", { name: "Save stage" }).hasAttribute("disabled")).toBe(true);
 });
 
 it("prevents closing a project with an open visit", async () => {
