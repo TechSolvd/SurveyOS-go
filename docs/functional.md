@@ -146,6 +146,8 @@ and end-exclusive. Use exact USD cents for these scenarios and production invoic
   held. Keep prior visits visible and flagged for rescheduling or cancellation.
   Coordinators may cancel open or in-progress tasks and outstanding visits
   during a hold. Resume before rescheduling visits or advancing tasks.
+  Once all tasks and visits are closed, a coordinator may cancel the job
+  before delivery without resuming it.
   Billing reconciliation remains possible on held and terminal jobs.
 - **E.** Archive only complete or cancelled jobs without outstanding balances
   or draft invoices. Exclude them from active work and recents. A coordinator
